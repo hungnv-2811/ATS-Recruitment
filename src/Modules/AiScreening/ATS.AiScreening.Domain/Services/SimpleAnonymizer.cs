@@ -45,17 +45,46 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
     private static string Redact(string text)
     {
         text = SocialLinkRegex().Replace(text, "[LINK]");
+        text = UrlRegex().Replace(text, "[LINK]");
+        text = ObfuscatedEmailRegex().Replace(text, "[EMAIL]");
         text = EmailRegex().Replace(text, "[EMAIL]");
         text = NameLabelRegex().Replace(text, m => m.Groups["label"].Value + "[NAME]");
+        text = ReferenceLabelRegex().Replace(text, m => m.Groups["label"].Value + "[REFERENCE]");
+        text = SelfIntroNameRegex().Replace(text, m => RedactNameGroup(m, "lead"));
+        text = HonorificNameRegex().Replace(text, m => RedactNameGroup(m, "lead"));
         text = BirthDateLabelRegex().Replace(text, m => m.Groups["label"].Value + "[DOB]");
+        text = BirthYearRegex().Replace(text, "[DOB]");
         text = FullDateRegex().Replace(text, "[DATE]");
+        text = AgeLabelRegex().Replace(text, m => m.Groups["label"].Value + "[AGE]");
+        text = AgeRegex().Replace(text, "[AGE]");
+        text = GenderLabelRegex().Replace(text, m => m.Groups["label"].Value + "[GENDER]");
+        // CCCD/CMND truoc SDT: 12 chu so bat dau bang 0 khong duoc de regex SDT cat doi.
+        text = NationalIdRegex().Replace(text, "[ID]");
         text = PhoneRegex().Replace(text, "[PHONE]");
         text = AddressLabelRegex().Replace(text, m => m.Groups["label"].Value + "[ADDRESS]");
         text = StreetAddressRegex().Replace(text, "[ADDRESS]");
+        text = AdminAreaRegex().Replace(text, "[ADDRESS]");
         text = SchoolSuffixRegex().Replace(text, "[SCHOOL]");
         text = SchoolRegex().Replace(text, "[SCHOOL]");
         text = RedactLeadingName(text);
         return text;
+    }
+
+    // Tu chuc danh hay dung sau "Tôi là ..." / "anh ..." — gap tu nay thi KHONG phai ten nguoi.
+    private static readonly HashSet<string> RoleWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Developer", "Engineer", "Intern", "Fresher", "Junior", "Senior", "Backend", "Frontend", "Fullstack",
+        "Tester", "QA", "Designer", "Manager", "Lead", "Leader", "Team", "Sinh", "Lập", "Kỹ", "Nhân",
+        "Chuyên", "Trưởng", "Giám", "Thực", "Software", "Data", "DevOps", "Mobile", "Web",
+    };
+
+    /// <summary>Thay nhom <c>name</c> bang [NAME] neu no giong ten nguoi (khong chua ky nang, khong chua tu chuc danh).</summary>
+    private static string RedactNameGroup(Match m, string keepGroup)
+    {
+        var name = m.Groups["name"].Value;
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var isName = words.All(w => !RoleWords.Contains(w)) && SkillCatalog.ExtractKnownSkills(name).Count == 0;
+        return isName ? m.Groups[keepGroup].Value + "[NAME]" : m.Value;
     }
 
     /// <summary>
@@ -116,6 +145,46 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
     // "RMIT University", "FPT University" — ten truong dung TRUOC tu khoa.
     [GeneratedRegex(@"\b(?:[A-Z][\w&]*[ \t]+){1,4}(?:University|College|Academy)\b(?![ \t]+of\b)", RegexOptions.CultureInvariant)]
     private static partial Regex SchoolSuffixRegex();
+
+    // Moi URL con lai (portfolio, blog ten mien rieng): khong mang ky nang, de lo danh tinh.
+    [GeneratedRegex(@"\bhttps?://[^\s,;)\]]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UrlRegex();
+
+    // "binhtt [at] gmail [dot] com", "an (at) gmail.com", "an[@]mail.vn".
+    [GeneratedRegex(@"[\w.\-+]+\s*[\[(]\s*(?:at|@)\s*[\])]\s*[\w\-]+(?:\s*(?:[\[(]\s*(?:dot|\.)\s*[\])]|\.)\s*[\w\-]+)+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ObfuscatedEmailRegex();
+
+    [GeneratedRegex(@"(?im)(?<label>\b(?:người\s*tham\s*chiếu|nguoi\s*tham\s*chieu|tham\s*chiếu|references?|referees?)\s*[:\-]\s*)[^\r\n]+")]
+    private static partial Regex ReferenceLabelRegex();
+
+    // "Tôi là Lê Minh Châu", "mình là ...", "My name is ..." — 2–5 tu viet hoa chu dau.
+    [GeneratedRegex(@"(?<lead>(?i:\b(?:tôi\s+là|toi\s+la|mình\s+là|minh\s+la|em\s+là|em\s+la|tên\s+tôi\s+là|my\s+name\s+is|i\s+am|i'm)\s+))(?<name>\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*){1,4})", RegexOptions.CultureInvariant)]
+    private static partial Regex SelfIntroNameRegex();
+
+    // "anh Phạm Quốc Dũng", "chị Trần Thị Lan", "Mr. John Smith".
+    [GeneratedRegex(@"(?<lead>\b(?:anh|chị|ông|bà|Mr\.?|Ms\.?|Mrs\.?)\s+)(?<name>\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*){1,4})", RegexOptions.CultureInvariant)]
+    private static partial Regex HonorificNameRegex();
+
+    // "sinh năm 2003", "SN 2003", "born in 2003".
+    [GeneratedRegex(@"(?i)\b(?:sinh\s*năm|sinh\s*nam|sn|born\s*in)\s*[:\-]?\s*(?:19|20)\d{2}\b", RegexOptions.CultureInvariant)]
+    private static partial Regex BirthYearRegex();
+
+    [GeneratedRegex(@"(?im)(?<label>\b(?:tuổi|tuoi|age)\s*[:\-]\s*)[^\r\n]+")]
+    private static partial Regex AgeLabelRegex();
+
+    [GeneratedRegex(@"(?i)\b\d{2}\s*(?:tuổi|tuoi|years?\s*old)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex AgeRegex();
+
+    [GeneratedRegex(@"(?im)(?<label>\b(?:giới\s*tính|gioi\s*tinh|gender|sex)\s*[:\-]\s*)[^\r\n]+")]
+    private static partial Regex GenderLabelRegex();
+
+    // CCCD 12 so, CMND 9 so co nhan; 12 chu so lien tiep dung rieng cung coi la CCCD.
+    [GeneratedRegex(@"(?i)(?:\b(?:cccd|cmnd|cmt|căn\s*cước|can\s*cuoc|số\s*định\s*danh|so\s*dinh\s*danh|id\s*card)\s*[:\-]?\s*\d{9,12}\b|(?<!\d)\d{12}(?!\d))", RegexOptions.CultureInvariant)]
+    private static partial Regex NationalIdRegex();
+
+    // "Phường Dịch Vọng, Cầu Giấy, Hà Nội", "quận Hoàn Kiếm": don vi hanh chinh + ten viet hoa, ca cac doan ", Ten" theo sau.
+    [GeneratedRegex(@"(?i:\b(?:phường|phuong|xã|quận|quan|huyện|huyen|tỉnh|tinh|thành\s*phố|thanh\s*pho|tp\.?|district|ward))\s+\p{Lu}[^\r\n,;]{0,40}(?:,\s*\p{Lu}[^\r\n,;]{0,30}){0,3}", RegexOptions.CultureInvariant)]
+    private static partial Regex AdminAreaRegex();
 
     [GeneratedRegex(@"\A\s*(?<line>[^\r\n:]+)")]
     private static partial Regex FirstLineRegex();

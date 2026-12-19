@@ -18,6 +18,11 @@ else
                la ket qua lan truoc, khong phai ket qua moi. *@
             <span class="score-rescoring" title="Điểm và nguồn của lần chấm trước">· điểm cũ, đang chấm lại</span>
         }
+        @if (IsProvisional)
+        {
+            @* QĐ-C2: diem tang duoi AI la TAM THOI — ca ung vien va HR deu thay nhan nay. *@
+            <span class="score-provisional" title="Chưa có điểm AI cho cặp CV–tin này; điểm sẽ được thay khi AI chấm được">tạm thời</span>
+        }
         @if (ShowHint && IsKeyword)
         {
             <span class="score-hint">độ chính xác thấp — nên đọc CV trực tiếp</span>
@@ -40,6 +45,8 @@ else
     public bool ShowHint { get; set; }
 
     private bool IsKeyword => AdapterUsed == "Keyword";
+
+    private bool IsProvisional => AdapterUsed is "Keyword" or "Embedding";
 
     private bool IsRescoring => ScreeningStatus is "Pending" or "Processing";
 

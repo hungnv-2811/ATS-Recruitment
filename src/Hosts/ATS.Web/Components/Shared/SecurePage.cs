@@ -70,6 +70,12 @@ public abstract class SecurePage : ComponentBase, IDisposable
     /// <summary>Tai du lieu cua trang — chi chay khi nguoi xem dung vai.</summary>
     protected virtual Task OnAuthorizedAsync() => Task.CompletedTask;
 
+    /// <summary>
+    /// Dat true TRUOC khi trang tu ket thuc phien co chu dich (vd. xoa tai khoan) de con o lai hien
+    /// thong bao ket qua, thay vi bi day ve trang dang nhap.
+    /// </summary>
+    protected bool StayOnSignOut { get; set; }
+
     private void RedirectToLogin()
     {
         var returnUrl = Nav.ToBaseRelativePath(Nav.Uri);
@@ -78,7 +84,7 @@ public abstract class SecurePage : ComponentBase, IDisposable
 
     private void OnSessionChanged()
     {
-        if (Session.Current is null)
+        if (Session.Current is null && !StayOnSignOut)
         {
             _ = InvokeAsync(RedirectToLogin);
         }

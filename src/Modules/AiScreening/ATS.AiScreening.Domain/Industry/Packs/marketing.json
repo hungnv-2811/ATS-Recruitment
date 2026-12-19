@@ -1,0 +1,225 @@
+{
+  "id": "marketing",
+  "name": "Marketing",
+  "version": 1,
+  "promptContext": "Vị trí thuộc ngành Marketing. Đánh giá theo kỹ năng marketing (kênh, công cụ, số liệu chiến dịch như ngân sách, CPA, ROAS, tăng trưởng) và kết quả đo được trong CV, không đánh giá theo kỹ năng lập trình.",
+  "notes": "Pack muc DEMO: chung minh kien truc Industry Pack (ADR-4). Chua benchmark do chinh xac — khong dung de khang dinh chat luong cham diem nganh Marketing.",
+  "skills": [
+    {
+      "name": "SEO",
+      "aliases": [
+        "SEO",
+        "Search Engine Optimization",
+        "tối ưu công cụ tìm kiếm"
+      ]
+    },
+    {
+      "name": "Google Ads",
+      "aliases": [
+        "Google Ads",
+        "Google AdWords",
+        "AdWords",
+        "SEM"
+      ]
+    },
+    {
+      "name": "Facebook Ads",
+      "aliases": [
+        "Facebook Ads",
+        "Meta Ads",
+        "FB Ads",
+        "quảng cáo Facebook"
+      ]
+    },
+    {
+      "name": "TikTok Ads",
+      "aliases": [
+        "TikTok Ads",
+        "quảng cáo TikTok"
+      ]
+    },
+    {
+      "name": "Content Marketing",
+      "aliases": [
+        "Content Marketing",
+        "Content Writing",
+        "Copywriting",
+        "viết content",
+        "viết nội dung"
+      ]
+    },
+    {
+      "name": "Social Media",
+      "aliases": [
+        "Social Media",
+        "Social Media Marketing",
+        "quản trị fanpage",
+        "Fanpage"
+      ]
+    },
+    {
+      "name": "Email Marketing",
+      "aliases": [
+        "Email Marketing",
+        "Mailchimp"
+      ]
+    },
+    {
+      "name": "Google Analytics",
+      "aliases": [
+        "Google Analytics",
+        "GA4"
+      ]
+    },
+    {
+      "name": "Google Tag Manager",
+      "aliases": [
+        "Google Tag Manager",
+        "GTM"
+      ]
+    },
+    {
+      "name": "Marketing Automation",
+      "aliases": [
+        "Marketing Automation",
+        "HubSpot"
+      ]
+    },
+    {
+      "name": "CRM",
+      "aliases": [
+        "CRM",
+        "Salesforce"
+      ]
+    },
+    {
+      "name": "Branding",
+      "aliases": [
+        "Branding",
+        "Brand Management",
+        "quản trị thương hiệu",
+        "xây dựng thương hiệu"
+      ]
+    },
+    {
+      "name": "PR",
+      "aliases": [
+        "PR",
+        "Public Relations",
+        "quan hệ công chúng"
+      ],
+      "caseSensitive": true
+    },
+    {
+      "name": "Event Marketing",
+      "aliases": [
+        "Event Marketing",
+        "tổ chức sự kiện"
+      ]
+    },
+    {
+      "name": "Market Research",
+      "aliases": [
+        "Market Research",
+        "nghiên cứu thị trường"
+      ]
+    },
+    {
+      "name": "Influencer Marketing",
+      "aliases": [
+        "Influencer Marketing",
+        "KOL",
+        "KOC"
+      ]
+    },
+    {
+      "name": "Affiliate Marketing",
+      "aliases": [
+        "Affiliate Marketing",
+        "Affiliate"
+      ]
+    },
+    {
+      "name": "E-commerce",
+      "aliases": [
+        "E-commerce",
+        "thương mại điện tử",
+        "Shopee",
+        "Lazada",
+        "TikTok Shop"
+      ]
+    },
+    {
+      "name": "Performance Marketing",
+      "aliases": [
+        "Performance Marketing"
+      ]
+    },
+    {
+      "name": "Digital Marketing",
+      "aliases": [
+        "Digital Marketing"
+      ]
+    },
+    {
+      "name": "Trade Marketing",
+      "aliases": [
+        "Trade Marketing"
+      ]
+    },
+    {
+      "name": "Canva",
+      "aliases": [
+        "Canva"
+      ]
+    },
+    {
+      "name": "Photoshop",
+      "aliases": [
+        "Photoshop",
+        "Adobe Photoshop"
+      ]
+    },
+    {
+      "name": "Illustrator",
+      "aliases": [
+        "Illustrator",
+        "Adobe Illustrator"
+      ]
+    },
+    {
+      "name": "Video Editing",
+      "aliases": [
+        "Video Editing",
+        "Premiere",
+        "Adobe Premiere",
+        "CapCut",
+        "dựng video"
+      ]
+    },
+    {
+      "name": "Excel",
+      "aliases": [
+        "Excel"
+      ]
+    },
+    {
+      "name": "Power BI",
+      "aliases": [
+        "Power BI",
+        "PowerBI"
+      ]
+    },
+    {
+      "name": "Tieng Anh",
+      "aliases": [
+        "IELTS",
+        "TOEIC",
+        "TOEFL",
+        "English",
+        "tiếng Anh",
+        "tieng Anh"
+      ]
+    }
+  ]
+}

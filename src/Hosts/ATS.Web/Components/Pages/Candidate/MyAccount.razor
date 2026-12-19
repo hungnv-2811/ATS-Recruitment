@@ -1,0 +1,100 @@
+@page "/me/account"
+@inherits SecurePage
+@inject AuthApi Auth
+
+<PageTitle>Tài khoản & dữ liệu · ATS</PageTitle>
+
+@if (_done is not null)
+{
+    @* Da dang xuat (session bi xoa) nen trang nay hien ngoai PageGuard. *@
+    <section class="panel">
+        <h1>Đã xoá tài khoản</h1>
+        <p>
+            Hệ thống đã xoá dữ liệu cá nhân của bạn: họ tên, email, @_done.CvCount CV (cả file),
+            và ghi chú của nhà tuyển dụng trên @_done.ApplicationCount hồ sơ đã nộp.
+        </p>
+        <p class="muted">
+            Trạng thái các hồ sơ đã nộp vẫn được giữ làm lịch sử tuyển dụng của tổ chức, nhưng không còn
+            gắn với tên hay liên hệ của bạn. Bạn có thể đăng ký lại bằng chính email này bất cứ lúc nào.
+        </p>
+        <a class="btn" href="">Về trang chủ</a>
+    </section>
+}
+else
+{
+    <PageGuard State="Guard">
+        <div class="page-head">
+            <h1>Tài khoản & dữ liệu</h1>
+        </div>
+
+        <section class="panel">
+            <h2>Thông tin đăng nhập</h2>
+            <p>@CurrentUser.FullName · <span class="muted">@CurrentUser.Email</span></p>
+        </section>
+
+        <section class="panel danger-panel">
+            <h2>Xoá tài khoản và dữ liệu cá nhân</h2>
+            <p>
+                Theo Luật Bảo vệ dữ liệu cá nhân và Nghị định 356/2025/NĐ-CP, bạn có quyền yêu cầu xoá dữ liệu
+                cá nhân của mình. Khi xoá:
+            </p>
+            <ul>
+                <li><strong>Bị xoá:</strong> họ tên, email, số điện thoại, địa chỉ, toàn bộ CV (cả file gốc và nội dung),
+                    ghi chú của nhà tuyển dụng về bạn.</li>
+                <li><strong>Được giữ, không còn gắn với bạn:</strong> trạng thái và thời điểm của các hồ sơ đã nộp —
+                    là lịch sử tuyển dụng của tổ chức.</li>
+                <li><strong>Không hoàn tác được.</strong> Bạn sẽ bị đăng xuất ngay; có thể đăng ký lại bằng chính email này.</li>
+            </ul>
+
+            <div class="form-row">
+                <label>
+                    Nhập lại mật khẩu để xác nhận
+                    <input type="password" @bind="_password" @bind:event="oninput" autocomplete="current-password" />
+                </label>
+                <label class="checkbox">
+                    <input type="checkbox" @bind="_understood" />
+                    Tôi hiểu việc này không hoàn tác được
+                </label>
+                <button type="button" class="btn btn-danger" disabled="@(!CanSubmit)" @onclick="DeleteAsync">
+                    @if (_deleting)
+                    {
+                        <Spinner />
+                    }
+                    Xoá tài khoản và dữ liệu
+                </button>
+            </div>
+            <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
+        </section>
+    </PageGuard>
+}
+
+@code {
+    private string _password = string.Empty;
+    private bool _understood;
+    private bool _deleting;
+    private string? _error;
+    private DeleteAccountResponse? _done;
+
+    protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
+
+    private bool CanSubmit => _understood && !string.IsNullOrEmpty(_password) && !_deleting;
+
+    private async Task DeleteAsync()
+    {
+        _deleting = true;
+        _error = null;
+        StayOnSignOut = true;
+        var result = await Auth.DeleteMyAccountAsync(_password);
+        _deleting = false;
+        _password = string.Empty;
+
+        if (result is { IsSuccess: true, Value: { } done })
+        {
+            _done = done;
+            return;
+        }
+
+        StayOnSignOut = false;
+        _error = result.StatusCode == 400 ? "Mật khẩu không đúng." : result.Error;
+    }
+}

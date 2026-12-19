@@ -65,6 +65,41 @@ public sealed class PreviewScoreHandlerTests
         Assert.Equal(1, scoring.Calls);
     }
 
+    [Theory]
+    [InlineData(81, "Strong")]
+    [InlineData(60, "Partial")]
+    [InlineData(20, "Low")]
+    public async Task Ket_qua_kem_huong_dan_doc_diem_theo_nguong(int score, string level)
+    {
+        var cv = _recruitment.AddCv(_candidate);
+        var job = _recruitment.AddJob(Guid.NewGuid());
+        var handler = Handler(StubScoring.Returning(AdapterNames.OpenAi, score), new CountingQuota());
+
+        var result = await handler.HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(level, result.Value.Guidance.Level);
+        Assert.Equal(75, result.Value.Guidance.RecommendThreshold);
+        Assert.False(result.Value.Guidance.KeywordStuffingSuspected);
+    }
+
+    [Fact]
+    public async Task Trung_cache_van_tinh_huong_dan_doc_diem()
+    {
+        var stuffed = "Backend. " + string.Join(' ', Enumerable.Repeat("Docker", 8));
+        var cv = _recruitment.AddCv(_candidate, stuffed);
+        var job = _recruitment.AddJob(Guid.NewGuid());
+        var handler = Handler(StubScoring.Returning(AdapterNames.OpenAi, 90), new CountingQuota());
+        var request = new ScorePreviewRequest(cv.CvId, job.JobId);
+
+        await handler.HandleAsync(_candidate, request);
+        var second = await handler.HandleAsync(_candidate, request);
+
+        Assert.True(second.Value.CacheHit);
+        Assert.True(second.Value.Guidance.KeywordStuffingSuspected);
+        Assert.Contains("Docker", second.Value.Guidance.RepeatedSkills);
+    }
+
     [Fact]
     public async Task Het_luot_thi_QuotaExceeded_va_khong_goi_AI()
     {

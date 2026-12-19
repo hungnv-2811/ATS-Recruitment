@@ -64,6 +64,25 @@ public sealed class Cv : Entity<Guid>
         return AllowedFileTypes.Contains(ext) ? ext : null;
     }
 
+    /// <summary>Gia tri FilePath cua CV da xoa noi dung — khong phai duong dan that, khong doc duoc.</summary>
+    public const string ErasedFilePath = "(erased)";
+
+    public const string ErasedName = "CV đã xoá";
+
+    public bool IsErased => FilePath == ErasedFilePath;
+
+    /// <summary>
+    /// Xoa noi dung CV nhung giu dong — chi dung khi CV con duoc don ung tuyen tro toi (FK Restrict).
+    /// File tren dia do tang Application xoa SAU khi luu DB.
+    /// </summary>
+    public void Erase()
+    {
+        Name = ErasedName;
+        FilePath = ErasedFilePath;
+        ExtractedText = string.Empty;
+        IsDefault = false;
+    }
+
     public void MarkDefault() => IsDefault = true;
 
     public void UnmarkDefault() => IsDefault = false;

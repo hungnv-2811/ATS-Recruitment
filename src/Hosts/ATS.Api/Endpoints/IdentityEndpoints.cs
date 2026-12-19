@@ -5,7 +5,7 @@ using ATS.Identity.Application.Contracts;
 
 namespace ATS.Api.Endpoints;
 
-/// <summary>/api/auth/*, /api/me, /api/admin/users — TV2 so huu.</summary>
+/// <summary>/api/auth/*, /api/me, /api/me/delete, /api/admin/users — TV2 so huu.</summary>
 /// <remarks>
 /// Endpoint chi goi Application service (IAuthService, IUserAdminService) — khong cham DbContext
 /// (ArchitectureTests quy tac 3). Route/DTO dung docs/contracts.md muc 8.3.
@@ -23,6 +23,10 @@ public static class IdentityEndpoints
         auth.MapPost("/reset-password", ResetPasswordAsync);
 
         app.MapGet("/api/me", GetMeAsync).WithTags("Auth").RequireAuthorization();
+
+        // UC-12 (ND 356/2025): ung vien tu xoa tai khoan va du lieu ca nhan. POST thay vi DELETE vi
+        // can than request (mat khau xac nhan) — nhieu proxy/thu vien bo than cua DELETE.
+        app.MapPost("/api/me/delete", DeleteMyAccountAsync).WithTags("Auth").RequireAuthorization(AuthPolicies.CandidateOnly);
 
         var admin = app.MapGroup("/api/admin/users").WithTags("Admin").RequireAuthorization(AuthPolicies.AdminOnly);
         admin.MapGet("/", ListUsersAsync);
@@ -46,6 +50,13 @@ public static class IdentityEndpoints
 
     private static async Task<IResult> GetMeAsync(ClaimsPrincipal user, IAuthService auth, CancellationToken ct)
         => (await auth.GetMeAsync(user.GetUserId(), ct)).Match(r => Results.Ok(r));
+
+    private static async Task<IResult> DeleteMyAccountAsync(
+        DeleteAccountRequest request,
+        ClaimsPrincipal user,
+        IAccountErasureService accounts,
+        CancellationToken ct)
+        => (await accounts.DeleteMyAccountAsync(user.GetUserId(), request, ct)).Match(r => Results.Ok(r));
 
     private static async Task<IResult> ListUsersAsync(IUserAdminService admin, CancellationToken ct)
         => (await admin.ListUsersAsync(ct)).Match(r => Results.Ok(r));

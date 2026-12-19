@@ -28,10 +28,20 @@ public sealed class Candidate : Entity<Guid>
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public const string ErasedFullName = "Ứng viên đã xoá dữ liệu";
+
     public static Candidate Create(Guid userId, string fullName, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
         return new Candidate(Guid.CreateVersion7(), userId, fullName.Trim(), now);
+    }
+
+    /// <summary>Xoa thong tin dinh danh, giu dong vi don ung tuyen tro toi (NC-12).</summary>
+    public void Erase()
+    {
+        FullName = ErasedFullName;
+        Phone = null;
+        Address = null;
     }
 }
 

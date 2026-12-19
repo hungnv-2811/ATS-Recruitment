@@ -38,6 +38,13 @@ public sealed class UserAdminService : IUserAdminService
             return Result.Failure(Error.NotFound("Khong tim thay tai khoan."));
         }
 
+        // Chu tai khoan da xoa du lieu (UC-12): mo khoa lai cung khong ai dang nhap duoc, va doi vai se
+        // tao lai ho so moi tu ten "Tai khoan da xoa" — chan han de tranh hieu nham la khoi phuc duoc.
+        if (user.IsErased)
+        {
+            return Result.Failure(Error.Validation("Tai khoan nay da xoa du lieu theo yeu cau cua chu tai khoan, khong the khoi phuc."));
+        }
+
         Domain.Role? newRole = null;
         if (request.Role is not null)
         {

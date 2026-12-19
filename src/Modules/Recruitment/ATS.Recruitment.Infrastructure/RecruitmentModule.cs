@@ -50,6 +50,8 @@ public static class RecruitmentModule
         // Cau noi voi Identity (chi o tang Infrastructure).
         services.AddScoped<IUserProfileProvisioner, RecruitmentProfileProvisioner>();
         services.AddScoped<IUserDirectory, IdentityUserDirectory>();
+        services.AddScoped<CandidateDataEraser>();
+        services.AddScoped<IUserDataEraser, RecruitmentUserDataEraser>();
 
         return services;
     }

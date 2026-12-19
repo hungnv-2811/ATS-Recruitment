@@ -28,6 +28,13 @@ public sealed record UserDto(Guid Id, string Email, string FullName, string Role
 
 public sealed record UpdateUserRequest(bool? IsActive, string? Role);
 
+/// <summary>Nhap lai mat khau de xac nhan xoa (UC-12).</summary>
+public sealed record DeleteAccountRequest(string Password);
+
+/// <param name="CvCount">So CV da xoa.</param>
+/// <param name="ApplicationCount">So don da xoa ghi chu; trang thai don giu lai lam lich su, khong dinh danh.</param>
+public sealed record DeleteAccountResponse(int CvCount, int ApplicationCount);
+
 /// <summary>Dang ky, dang nhap, quen/dat lai mat khau, thong tin user dang dang nhap.</summary>
 public interface IAuthService
 {
@@ -44,6 +51,11 @@ public interface IAuthService
 }
 
 /// <summary>Quan tri tai khoan — chi Admin (khoa/mo, doi vai).</summary>
+public interface IAccountErasureService
+{
+    Task<Result<DeleteAccountResponse>> DeleteMyAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken ct = default);
+}
+
 public interface IUserAdminService
 {
     Task<Result<IReadOnlyList<UserDto>>> ListUsersAsync(CancellationToken ct = default);

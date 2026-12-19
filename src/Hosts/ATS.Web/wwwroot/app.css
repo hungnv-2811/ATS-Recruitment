@@ -401,6 +401,7 @@ a.card-title:hover { color: var(--primary); text-decoration: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---- Diem AI + nguon (ScoreBadge) ---- */
+.score-provisional { font-size: 0.75rem; padding: 0 0.35rem; border: 1px dashed currentColor; border-radius: 4px; opacity: 0.8; }
 .score-badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .score-value {
     display: inline-grid;
@@ -435,6 +436,26 @@ a.card-title:hover { color: var(--primary); text-decoration: none; }
 .big-score { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
 .big-score small { font-size: 1rem; color: var(--muted); font-weight: 500; }
 .apply-row { margin-top: 1.25rem; }
+.fit-guidance {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    border-left: 4px solid var(--border);
+    background: var(--surface);
+}
+.fit-guidance.fit-strong { border-left-color: var(--success); }
+.fit-guidance.fit-partial { border-left-color: var(--warning-fg); }
+.fit-guidance.fit-low { border-left-color: var(--danger); }
+.fit-disclaimer { margin: 0.75rem 0 0; }
+.activity-line { display: flex; align-items: center; gap: 0.45rem; margin: -0.25rem 0 1rem; color: var(--muted); font-size: 0.9rem; }
+.activity-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); display: inline-block; }
+.activity-dot.is-active { background: var(--success); }
+.danger-panel { border-top: 4px solid var(--danger); }
+.danger-panel ul { margin: 0.5rem 0 1rem; padding-left: 1.2rem; }
+.danger-panel li { margin-bottom: 0.35rem; }
 
 .job-detail {
     background: var(--surface);

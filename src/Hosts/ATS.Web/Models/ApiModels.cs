@@ -14,6 +14,10 @@ public sealed record ForgotPasswordRequest(string Email);
 
 public sealed record ResetPasswordRequest(string Token, string NewPassword);
 
+public sealed record DeleteAccountRequest(string Password);
+
+public sealed record DeleteAccountResponse(int CvCount, int ApplicationCount);
+
 public sealed record AuthResponse(
     string AccessToken,
     DateTimeOffset ExpiresAt,
@@ -109,7 +113,9 @@ public sealed record ApplicationDetailDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string? ScreeningStatus);
+    string? ScreeningStatus,
+    DateTimeOffset? CandidateLastActiveAt = null,
+    bool? CandidateRecentlyActive = null);
 
 public sealed record ChangeStatusRequest(string Status, string? Note);
 
@@ -155,7 +161,15 @@ public sealed record ScorePreviewResponse(
     IReadOnlyList<string>? Gaps,
     string AdapterUsed,
     bool CacheHit,
-    int PreviewRemainingToday);
+    int PreviewRemainingToday,
+    FitGuidanceDto? Guidance);
+
+/// <param name="Level">"Strong" | "Partial" | "Low".</param>
+public sealed record FitGuidanceDto(
+    string Level,
+    int RecommendThreshold,
+    bool KeywordStuffingSuspected,
+    IReadOnlyList<string>? RepeatedSkills);
 
 public sealed record QuotaDto(
     int PreviewUsedToday,

@@ -121,6 +121,28 @@ else
                         {
                             <p><span class="text-danger">✗ Còn thiếu</span> @string.Join(", ", _preview.Gaps)</p>
                         }
+
+                        @if (_preview.Guidance is { } guidance)
+                        {
+                            <div class="fit-guidance fit-@guidance.Level.ToLowerInvariant()">
+                                <strong>@GuidanceTitle(guidance)</strong>
+                                <span>@GuidanceText(guidance)</span>
+                            </div>
+
+                            @if (guidance.KeywordStuffingSuspected)
+                            {
+                                <div class="warning-line">
+                                    CV của bạn lặp lại từ khoá của tin nhiều lần@(guidance.RepeatedSkills is { Count: > 0 } repeated ? $" ({string.Join(", ", repeated)})" : "").
+                                    Điểm cao nhờ lặp từ không giúp bạn qua vòng người đọc. Hãy giữ mỗi kỹ năng ở chỗ có dự án hoặc kinh nghiệm chứng minh,
+                                    và đừng thêm kỹ năng bạn chưa thật sự có.
+                                </div>
+                            }
+                        }
+
+                        <p class="muted small fit-disclaimer">
+                            Điểm thể hiện mức khớp giữa CV và yêu cầu của tin theo cách chấm của hệ thống —
+                            không phải xác suất bạn được tuyển. Quyết định nộp là của bạn.
+                        </p>
                     </div>
                 }
 
@@ -262,6 +284,20 @@ else
     }
 
     private void CancelPreview() => _previewCts?.Cancel();
+
+    private static string GuidanceTitle(FitGuidanceDto guidance) => guidance.Level switch
+    {
+        "Strong" => "Khuyến nghị nộp",
+        "Partial" => "Khớp một phần",
+        _ => "Khớp còn ít",
+    };
+
+    private static string GuidanceText(FitGuidanceDto guidance) => guidance.Level switch
+    {
+        "Strong" => $"Điểm từ {guidance.RecommendThreshold} trở lên — CV đã thể hiện phần lớn yêu cầu của tin.",
+        "Partial" => $"Dưới mức khuyến nghị {guidance.RecommendThreshold}. Xem mục \"Còn thiếu\": nếu bạn có kỹ năng đó mà CV chưa ghi, hãy bổ sung bằng dự án cụ thể rồi xem lại.",
+        _ => "CV mới thể hiện ít yêu cầu của tin. Bạn vẫn có thể nộp, nhưng nên cân nhắc tin khác hoặc bổ sung CV trước.",
+    };
 
     private static string? ReadResetsAt(ApiResult result)
         => result.Problem is { } problem

@@ -209,6 +209,7 @@ public sealed class ApplicationService : IApplicationService
         var cv = await _cvs.GetByIdAsync(application.CvId, ct);
         var score = (await ReadScoresAsync([application], ct)).GetValueOrDefault(application.Id);
         var email = await _userDirectory.GetEmailAsync(candidate.UserId, ct);
+        var lastActive = isHrOwner ? await CandidateLastActiveAtAsync(candidate.Id, ct) : null;
 
         return new ApplicationDetailDto(
             application.Id,
@@ -225,7 +226,18 @@ public sealed class ApplicationService : IApplicationService
             score?.Score,
             score?.Summary,
             score?.AdapterUsed,
-            score?.ScreeningStatus ?? PendingScreeningStatus);
+            score?.ScreeningStatus ?? PendingScreeningStatus,
+            lastActive,
+            isHrOwner ? CandidateActivity.IsRecentlyActive(lastActive, _clock.GetUtcNow()) : null);
+    }
+
+    private async Task<DateTimeOffset?> CandidateLastActiveAtAsync(Guid candidateId, CancellationToken ct)
+    {
+        var applications = await _applications.ListByCandidateAsync(candidateId, ct);
+        var cvs = await _cvs.ListByCandidateAsync(candidateId, ct);
+        return CandidateActivity.LastActiveAt(
+            applications.Select(a => a.AppliedAt),
+            cvs.Select(c => c.UploadedAt));
     }
 
     public async Task<Result<CvFile>> GetCvFileAsync(Guid callerUserId, Guid applicationId, CancellationToken ct = default)
@@ -240,6 +252,11 @@ public sealed class ApplicationService : IApplicationService
         if (cv is null)
         {
             return Result.Failure<CvFile>(Error.NotFound("Khong tim thay CV."));
+        }
+
+        if (cv.IsErased)
+        {
+            return Result.Failure<CvFile>(Error.NotFound("Ung vien da xoa CV nay theo yeu cau xoa du lieu ca nhan."));
         }
 
         Stream content;

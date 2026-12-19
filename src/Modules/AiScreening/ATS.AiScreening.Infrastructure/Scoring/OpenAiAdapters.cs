@@ -8,7 +8,7 @@ using OpenAI.Embeddings;
 namespace ATS.AiScreening.Infrastructure.Scoring;
 
 /// <summary>
-/// Tang 1 — gpt-4o-mini (mac dinh, <c>OpenAI:Model</c>), structured output JSON strict, prompt <c>scoring-v1</c>.
+/// Tang 1 — gpt-4o-mini (mac dinh, <c>OpenAI:Model</c>), structured output JSON strict, prompt <c>scoring-v2</c>.
 /// </summary>
 /// <remarks>
 /// Retry (3 lan, exponential backoff) va timeout mang do <c>OpenAIClientOptions</c> lo — cau hinh o

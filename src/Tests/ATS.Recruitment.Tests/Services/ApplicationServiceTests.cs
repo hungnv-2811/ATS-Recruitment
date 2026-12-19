@@ -165,6 +165,51 @@ public sealed class ApplicationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task HR_thay_hoat_dong_gan_nhat_cua_ung_vien_ung_vien_thi_khong()
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+        _app.Clock.Advance(TimeSpan.FromDays(3));
+        await _app.UploadCvAsync(candidate, "CV moi");
+        var lastAction = _app.Clock.GetUtcNow();
+        _app.Clock.Advance(TimeSpan.FromDays(2));
+
+        var asHr = await _app.Service<IApplicationService>().GetDetailAsync(hr, app.Id);
+        var asCandidate = await _app.Service<IApplicationService>().GetDetailAsync(candidate, app.Id);
+
+        Assert.Equal(lastAction, asHr.Value.CandidateLastActiveAt);
+        Assert.True(asHr.Value.CandidateRecentlyActive);
+        Assert.Null(asCandidate.Value.CandidateLastActiveAt);
+        Assert.Null(asCandidate.Value.CandidateRecentlyActive);
+    }
+
+    [Fact]
+    public async Task Qua_30_ngay_khong_hoat_dong_thi_khong_con_tinh_la_dang_tim_viec()
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+        _app.Clock.Advance(TimeSpan.FromDays(31));
+
+        var asHr = await _app.Service<IApplicationService>().GetDetailAsync(hr, app.Id);
+
+        Assert.False(asHr.Value.CandidateRecentlyActive);
+    }
+
+    [Fact]
+    public async Task HR_doi_trang_thai_khong_tinh_la_ung_vien_hoat_dong()
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+        var applied = (await _app.Service<IApplicationService>().GetDetailAsync(hr, app.Id)).Value.CandidateLastActiveAt;
+        _app.Clock.Advance(TimeSpan.FromDays(5));
+        await _app.Service<IApplicationService>().ChangeStatusAsync(hr, app.Id, new ChangeStatusRequest("Screening", null));
+
+        var asHr = await _app.Service<IApplicationService>().GetDetailAsync(hr, app.Id);
+
+        Assert.Equal(applied, asHr.Value.CandidateLastActiveAt);
+    }
+
+    [Fact]
     public async Task Lich_su_ung_tuyen_cua_ung_vien_kem_diem_AI()
     {
         var (_, candidate, job, cv) = await SetupAsync();

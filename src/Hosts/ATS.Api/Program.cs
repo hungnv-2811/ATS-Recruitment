@@ -140,6 +140,9 @@ var app = builder.Build();
 // gia trong khi HR thay diem that cho cung mot ho so.
 // ---------------------------------------------------------------------------
 app.Logger.LogInformation("AiProvider cua API = {AiProvider}. Gia tri nay PHAI trung voi worker.", aiProvider);
+app.Logger.LogInformation(
+    "Industry Pack cua API = {Industry}. Gia tri nay PHAI trung voi worker (Ai__Industry).",
+    ATS.AiScreening.Domain.Services.SkillCatalog.ActivePack.Id);
 
 // ---------------------------------------------------------------------------
 // Ap migration luc khoi dong — CHI khi duoc bat tuong minh.
@@ -194,6 +197,7 @@ app.MapGet("/health", () => Results.Ok(new
     status = "healthy",
     service = "ATS.Api",
     aiProvider,
+    industry = ATS.AiScreening.Domain.Services.SkillCatalog.ActivePack.Id,
     utc = DateTimeOffset.UtcNow,
 }))
 .WithName("Health")

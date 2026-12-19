@@ -97,6 +97,27 @@ public sealed class AiScore : Entity<Guid>
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// QĐ-C2: lan cham LAI bi loi thi KHONG xoa diem chinh thuc da co. Con diem → giu nguyen diem, nguon,
+    /// ly do; tro lai <c>Scored</c> va ghi ly do loi de HR biet lan cham lai khong thanh. Chua co diem → <see cref="MarkFailed"/>.
+    /// </summary>
+    public void MarkRetryFailed(string reason, DateTimeOffset now)
+    {
+        if (Score is null || AdapterUsed is null)
+        {
+            MarkFailed(reason, now);
+            return;
+        }
+
+        var note = "Lần chấm lại lỗi, giữ điểm trước: " + reason;
+        ScreeningStatus = ScreeningStatus.Scored;
+        FailureReason = note.Length > 500 ? note[..500] : note;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Diem hien tai chua phai tang AI (xem <see cref="ScoreTier"/>).</summary>
+    public bool IsProvisional => ScoreTier.IsProvisional(AdapterUsed);
+
     public void MarkFailed(string reason, DateTimeOffset now)
     {
         Score = null;

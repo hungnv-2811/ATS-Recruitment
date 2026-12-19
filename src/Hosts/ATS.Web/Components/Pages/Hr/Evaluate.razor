@@ -55,6 +55,10 @@
                 Nhận xét
                 <InputTextArea @bind-Value="_form.Comment" rows="5" />
                 <ValidationMessage For="() => _form.Comment" />
+                <span class="muted small">
+                    Nhận xét về năng lực, đừng ghi thông tin cá nhân (số điện thoại, địa chỉ, chuyện riêng):
+                    nhận xét được giữ cả khi ứng viên xoá dữ liệu cá nhân (UC-12).
+                </span>
             </label>
 
             <fieldset class="span-2">

@@ -79,7 +79,8 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
 
         if (failure is not null)
         {
-            score.MarkFailed(failure, _clock.GetUtcNow());
+            // QĐ-C2: loi o lan cham lai khong duoc xoa diem chinh thuc da co.
+            score.MarkRetryFailed(failure, _clock.GetUtcNow());
         }
 
         await _scores.UpsertAsync(score, ct).ConfigureAwait(false);

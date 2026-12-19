@@ -5,6 +5,7 @@ using ATS.AiScreening.Application.Abstractions;
 using ATS.AiScreening.Application.Handlers;
 using ATS.AiScreening.Application.Ports;
 using ATS.AiScreening.Application.Scoring;
+using ATS.AiScreening.Domain.Industry;
 using ATS.AiScreening.Domain.Ports;
 using ATS.AiScreening.Domain.Services;
 using ATS.AiScreening.Infrastructure.CrossModule;
@@ -59,11 +60,16 @@ public static class AiScreeningModule
         var chatModel = configuration["OpenAI:Model"] ?? "gpt-4o-mini";
         var embeddingModel = configuration["OpenAI:EmbeddingModel"] ?? "text-embedding-3-small";
 
+        // ADR-4: chon Industry Pack cho ca tien trinh. api va worker doc cung Ai__Industry (x-app-common).
+        // Pack sai ten thi DUNG khoi dong (ArgumentException) — chay nham nganh con te hon khong chay.
+        var pack = IndustryPacks.Load(configuration["Ai:Industry"] ?? IndustryPack.DefaultId);
+        SkillCatalog.Activate(pack);
+
         var options = new AiScreeningOptions
         {
             Provider = provider,
             ModelVersion = isFake ? "fake-v1" : chatModel,
-            PromptVersion = Prompts.ScoringVersion,
+            PromptVersion = Prompts.ScoringVersionFor(pack),
             PreviewLimitPerDay = configuration.GetValue("Ai:PreviewLimitPerDay", 20),
             BatchLimitPerDay = configuration.GetValue("Ai:BatchLimitPerDay", 5),
             PreviewTimeoutSeconds = Math.Max(1, configuration.GetValue("Ai:PreviewTimeoutSeconds", 30)),

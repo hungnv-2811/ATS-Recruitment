@@ -24,6 +24,15 @@
             <h1>@_app.CandidateName <span class="muted">· @_app.JobTitle</span></h1>
             <StatusPill Status="@_app.Status" />
         </div>
+        @if (_app.CandidateLastActiveAt is { } lastActive)
+        {
+            @* NC-11: chi de HR lien he kip thoi — KHONG anh huong thu tu xep hang. *@
+            <p class="activity-line" title="Lần gần nhất ứng viên nộp đơn hoặc tải CV. Không ảnh hưởng thứ tự xếp hạng.">
+                <span class="activity-dot @(_app.CandidateRecentlyActive == true ? "is-active" : "")"></span>
+                Hoạt động gần nhất: @Labels.Date(lastActive)
+                @(_app.CandidateRecentlyActive == true ? "· đang tìm việc (trong 30 ngày)" : "· ít hoạt động hơn 30 ngày")
+            </p>
+        }
 
         <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
 

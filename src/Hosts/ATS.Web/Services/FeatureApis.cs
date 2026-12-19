@@ -37,6 +37,18 @@ public sealed class AuthApi(ApiClient api, AuthSession session)
 
     public Task<ApiResult> ResetPasswordAsync(string token, string newPassword)
         => api.PostAsync("api/auth/reset-password", new ResetPasswordRequest(token, newPassword));
+
+    /// <summary>UC-12: xoa tai khoan + du lieu ca nhan. Thanh cong thi dang xuat ngay — token da bi thu hoi.</summary>
+    public async Task<ApiResult<DeleteAccountResponse>> DeleteMyAccountAsync(string password)
+    {
+        var result = await api.PostAsync<DeleteAccountResponse>("api/me/delete", new DeleteAccountRequest(password));
+        if (result.IsSuccess)
+        {
+            await session.SignOutAsync();
+        }
+
+        return result;
+    }
 }
 
 public sealed class CvApi(ApiClient api)

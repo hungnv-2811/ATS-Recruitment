@@ -80,6 +80,32 @@ public sealed class User : Entity<Guid>
         SecurityStamp = NewStamp();
     }
 
+    /// <summary>Duoi email cua tai khoan da xoa du lieu. ".invalid" la TLD danh rieng (RFC 2606) — khong bao gio gui duoc mail.</summary>
+    public const string ErasedEmailDomain = "erased.invalid";
+
+    public const string ErasedFullName = "Tài khoản đã xoá";
+
+    /// <summary>Tai khoan da xoa du lieu ca nhan theo yeu cau cua chinh chu (NC-12, ND 356/2025).</summary>
+    public bool IsErased => Email.EndsWith("@" + ErasedEmailDomain, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Xoa du lieu ca nhan nhung GIU dong (users khong xoa vat ly — database-design muc 5): email, ho ten
+    /// thay bang gia tri khong dinh danh; mat khau thay bang hash ngau nhien khong ai biet; khoa tai khoan
+    /// va doi SecurityStamp de moi JWT dang luu hanh mat hieu luc ngay.
+    /// </summary>
+    /// <param name="unusablePasswordHash">Hash cua mot chuoi ngau nhien da bo di — tang Application tao.</param>
+    public void Erase(string unusablePasswordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(unusablePasswordHash);
+
+        // Email giu UNIQUE: dung chinh Id. Chu cu duoc giai phong — dang ky lai bang email do van duoc.
+        Email = $"deleted-{Id:N}@{ErasedEmailDomain}";
+        FullName = ErasedFullName;
+        PasswordHash = unusablePasswordHash;
+        IsActive = false;
+        SecurityStamp = NewStamp();
+    }
+
     public void ChangeRole(Role role)
     {
         if (Role == role)

@@ -111,6 +111,12 @@ public sealed class Application : Entity<Guid>
         return Result.Success();
     }
 
+    /// <summary>
+    /// Xoa ghi chu HR khi ung vien xoa du lieu (NC-12): ghi chu tu do co the chua thong tin ca nhan.
+    /// Trang thai va moc thoi gian giu lai — la lich su tuyen dung, khong dinh danh ai.
+    /// </summary>
+    public void EraseHrNote() => HrNote = null;
+
     private Result SetNote(string? note)
     {
         if (note is null)

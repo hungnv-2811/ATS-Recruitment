@@ -94,6 +94,10 @@ public sealed record RankedApplicationDto(
     string ScreeningStatus);
 
 /// <param name="HrNote">Chi HR chu tin thay; ung vien nhan null.</param>
+/// <param name="CandidateLastActiveAt">
+/// Lan gan nhat ung vien nop don hoac tai CV (NC-11). Chi HR chu tin thay; ung vien nhan null.
+/// </param>
+/// <param name="CandidateRecentlyActive">Hoat dong trong 30 ngay qua. Chi HR chu tin thay.</param>
 public sealed record ApplicationDetailDto(
     Guid Id,
     Guid JobId,
@@ -109,7 +113,9 @@ public sealed record ApplicationDetailDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string ScreeningStatus);
+    string ScreeningStatus,
+    DateTimeOffset? CandidateLastActiveAt = null,
+    bool? CandidateRecentlyActive = null);
 
 // ---- Interview ------------------------------------------------------------------------
 

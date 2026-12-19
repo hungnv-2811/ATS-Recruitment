@@ -7,6 +7,7 @@ namespace ATS.AiScreening.Application.Contracts;
 
 public sealed record ScorePreviewRequest(Guid CvId, Guid JobId);
 
+/// <param name="Guidance">Huong dan doc diem (nguong 75, canh bao nhoi tu khoa) — xem Scoring.FitGuidance.</param>
 public sealed record ScorePreviewResponse(
     int Score,
     string Summary,
@@ -14,7 +15,18 @@ public sealed record ScorePreviewResponse(
     IReadOnlyList<string> Gaps,
     string AdapterUsed,
     bool CacheHit,
-    int PreviewRemainingToday);
+    int PreviewRemainingToday,
+    FitGuidanceDto Guidance);
+
+/// <param name="Level">"Strong" (&gt;= nguong) | "Partial" (50–nguong) | "Low" (&lt; 50).</param>
+/// <param name="RecommendThreshold">Nguong khuyen nghi nop (75), gui kem de UI khong viet cung con so.</param>
+/// <param name="KeywordStuffingSuspected">Heuristic nghi CV lap tu khoa de lay diem. Chi de nhac ung vien.</param>
+/// <param name="RepeatedSkills">Ky nang cua JD bi lap qua nhieu lan trong CV (co the rong ke ca khi nghi nhoi theo ti le).</param>
+public sealed record FitGuidanceDto(
+    string Level,
+    int RecommendThreshold,
+    bool KeywordStuffingSuspected,
+    IReadOnlyList<string> RepeatedSkills);
 
 public sealed record QuotaDto(
     int PreviewUsedToday,

@@ -2,6 +2,7 @@ using ATS.Identity.Application.Ports;
 using ATS.Identity.Domain;
 using ATS.Identity.Domain.Ports;
 using ATS.Recruitment.Application.Ports;
+using ATS.Recruitment.Application.Services;
 using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 
@@ -51,6 +52,28 @@ internal sealed class IdentityUserDirectory : IUserDirectory
 
     public IdentityUserDirectory(IUserRepository users) => _users = users;
 
+    // Tai khoan da xoa du lieu (UC-12): email chi la gia tri thay the "deleted-...@erased.invalid",
+    // tra null de HR khong thay mot dia chi trong nhu that.
     public async Task<string?> GetEmailAsync(Guid userId, CancellationToken ct = default)
-        => (await _users.GetByIdAsync(userId, ct))?.Email;
+        => await _users.GetByIdAsync(userId, ct) is { IsErased: false } user ? user.Email : null;
+}
+
+/// <summary>Cau noi UC-12: Identity yeu cau xoa du lieu ca nhan, Recruitment lam phan cua minh.</summary>
+internal sealed class RecruitmentUserDataEraser : IUserDataEraser
+{
+    private readonly CandidateDataEraser _eraser;
+
+    public RecruitmentUserDataEraser(CandidateDataEraser eraser) => _eraser = eraser;
+
+    public async Task<UserDataErasure> EraseAsync(Guid userId, CancellationToken ct = default)
+    {
+        var result = await _eraser.EraseAsync(userId, ct);
+        return new UserDataErasure(result.CvCount, result.ApplicationCount, result.FilePaths);
+    }
+
+    public Task PurgeFilesAsync(UserDataErasure erasure, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(erasure);
+        return _eraser.PurgeFilesAsync(erasure.FilePaths, ct);
+    }
 }

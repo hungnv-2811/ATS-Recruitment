@@ -86,6 +86,7 @@ public sealed class PreviewScoreHandler
             result.Gaps,
             result.AdapterUsed,
             outcome.CacheHit,
-            status.PreviewRemainingToday);
+            status.PreviewRemainingToday,
+            FitGuidance.Evaluate(result.Score.Value, anonymized, jd));
     }
 }

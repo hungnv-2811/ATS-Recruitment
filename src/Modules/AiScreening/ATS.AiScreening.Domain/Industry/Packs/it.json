@@ -1,0 +1,509 @@
+{
+  "id": "it",
+  "name": "Công nghệ thông tin",
+  "version": 1,
+  "promptContext": "",
+  "notes": "Pack mac dinh (pilot). Danh sach chuyen nguyen van tu SkillCatalog.cs truoc ADR-4 — test IndustryPackTests giu dung thu tu va noi dung.",
+  "skills": [
+    {
+      "name": "C#",
+      "aliases": [
+        "C#",
+        "CSharp",
+        "C Sharp"
+      ]
+    },
+    {
+      "name": ".NET",
+      "aliases": [
+        ".NET",
+        "dotnet",
+        ".NET Core",
+        ".NET Framework"
+      ]
+    },
+    {
+      "name": "ASP.NET Core",
+      "aliases": [
+        "ASP.NET Core",
+        "ASP.NET",
+        "ASP.NET MVC",
+        "Web API"
+      ]
+    },
+    {
+      "name": "Entity Framework",
+      "aliases": [
+        "Entity Framework",
+        "EF Core"
+      ]
+    },
+    {
+      "name": "LINQ",
+      "aliases": [
+        "LINQ"
+      ]
+    },
+    {
+      "name": "Blazor",
+      "aliases": [
+        "Blazor"
+      ]
+    },
+    {
+      "name": "Java",
+      "aliases": [
+        "Java"
+      ]
+    },
+    {
+      "name": "Spring Boot",
+      "aliases": [
+        "Spring Boot",
+        "Spring"
+      ]
+    },
+    {
+      "name": "Kotlin",
+      "aliases": [
+        "Kotlin"
+      ]
+    },
+    {
+      "name": "Python",
+      "aliases": [
+        "Python"
+      ]
+    },
+    {
+      "name": "Django",
+      "aliases": [
+        "Django"
+      ]
+    },
+    {
+      "name": "Flask",
+      "aliases": [
+        "Flask"
+      ]
+    },
+    {
+      "name": "FastAPI",
+      "aliases": [
+        "FastAPI"
+      ]
+    },
+    {
+      "name": "JavaScript",
+      "aliases": [
+        "JavaScript",
+        "ECMAScript",
+        "ES6"
+      ]
+    },
+    {
+      "name": "TypeScript",
+      "aliases": [
+        "TypeScript"
+      ]
+    },
+    {
+      "name": "Node.js",
+      "aliases": [
+        "Node.js",
+        "NodeJS",
+        "Node"
+      ]
+    },
+    {
+      "name": "React",
+      "aliases": [
+        "React",
+        "ReactJS",
+        "React.js"
+      ]
+    },
+    {
+      "name": "React Native",
+      "aliases": [
+        "React Native"
+      ]
+    },
+    {
+      "name": "Angular",
+      "aliases": [
+        "Angular"
+      ]
+    },
+    {
+      "name": "Vue.js",
+      "aliases": [
+        "Vue.js",
+        "VueJS",
+        "Vue"
+      ]
+    },
+    {
+      "name": "Next.js",
+      "aliases": [
+        "Next.js",
+        "NextJS"
+      ]
+    },
+    {
+      "name": "HTML",
+      "aliases": [
+        "HTML",
+        "HTML5"
+      ]
+    },
+    {
+      "name": "CSS",
+      "aliases": [
+        "CSS",
+        "CSS3",
+        "SCSS",
+        "SASS"
+      ]
+    },
+    {
+      "name": "Tailwind CSS",
+      "aliases": [
+        "Tailwind CSS",
+        "Tailwind"
+      ]
+    },
+    {
+      "name": "PHP",
+      "aliases": [
+        "PHP"
+      ]
+    },
+    {
+      "name": "Laravel",
+      "aliases": [
+        "Laravel"
+      ]
+    },
+    {
+      "name": "Go",
+      "aliases": [
+        "Golang",
+        "Go"
+      ],
+      "caseSensitive": true
+    },
+    {
+      "name": "Rust",
+      "aliases": [
+        "Rust"
+      ]
+    },
+    {
+      "name": "Ruby",
+      "aliases": [
+        "Ruby",
+        "Ruby on Rails",
+        "Rails"
+      ]
+    },
+    {
+      "name": "Swift",
+      "aliases": [
+        "Swift"
+      ]
+    },
+    {
+      "name": "Flutter",
+      "aliases": [
+        "Flutter",
+        "Dart"
+      ]
+    },
+    {
+      "name": "Android",
+      "aliases": [
+        "Android"
+      ]
+    },
+    {
+      "name": "iOS",
+      "aliases": [
+        "iOS"
+      ]
+    },
+    {
+      "name": "SQL",
+      "aliases": [
+        "SQL",
+        "T-SQL",
+        "PL/SQL"
+      ]
+    },
+    {
+      "name": "PostgreSQL",
+      "aliases": [
+        "PostgreSQL",
+        "Postgres"
+      ]
+    },
+    {
+      "name": "MySQL",
+      "aliases": [
+        "MySQL",
+        "MariaDB"
+      ]
+    },
+    {
+      "name": "SQL Server",
+      "aliases": [
+        "SQL Server",
+        "MSSQL"
+      ]
+    },
+    {
+      "name": "Oracle",
+      "aliases": [
+        "Oracle"
+      ]
+    },
+    {
+      "name": "MongoDB",
+      "aliases": [
+        "MongoDB",
+        "Mongo"
+      ]
+    },
+    {
+      "name": "Redis",
+      "aliases": [
+        "Redis"
+      ]
+    },
+    {
+      "name": "Elasticsearch",
+      "aliases": [
+        "Elasticsearch",
+        "ElasticSearch",
+        "ELK"
+      ]
+    },
+    {
+      "name": "RabbitMQ",
+      "aliases": [
+        "RabbitMQ"
+      ]
+    },
+    {
+      "name": "Kafka",
+      "aliases": [
+        "Kafka"
+      ]
+    },
+    {
+      "name": "Docker",
+      "aliases": [
+        "Docker"
+      ]
+    },
+    {
+      "name": "Kubernetes",
+      "aliases": [
+        "Kubernetes",
+        "K8s"
+      ]
+    },
+    {
+      "name": "AWS",
+      "aliases": [
+        "AWS",
+        "Amazon Web Services"
+      ]
+    },
+    {
+      "name": "Azure",
+      "aliases": [
+        "Azure"
+      ]
+    },
+    {
+      "name": "GCP",
+      "aliases": [
+        "GCP",
+        "Google Cloud"
+      ]
+    },
+    {
+      "name": "Linux",
+      "aliases": [
+        "Linux",
+        "Ubuntu"
+      ]
+    },
+    {
+      "name": "Git",
+      "aliases": [
+        "Git",
+        "GitHub",
+        "GitLab"
+      ]
+    },
+    {
+      "name": "CI/CD",
+      "aliases": [
+        "CI/CD",
+        "GitHub Actions",
+        "Jenkins",
+        "GitLab CI"
+      ]
+    },
+    {
+      "name": "Terraform",
+      "aliases": [
+        "Terraform"
+      ]
+    },
+    {
+      "name": "REST API",
+      "aliases": [
+        "REST API",
+        "RESTful",
+        "REST"
+      ]
+    },
+    {
+      "name": "GraphQL",
+      "aliases": [
+        "GraphQL"
+      ]
+    },
+    {
+      "name": "gRPC",
+      "aliases": [
+        "gRPC"
+      ]
+    },
+    {
+      "name": "Microservices",
+      "aliases": [
+        "Microservices",
+        "Microservice"
+      ]
+    },
+    {
+      "name": "Clean Architecture",
+      "aliases": [
+        "Clean Architecture",
+        "DDD",
+        "Domain-Driven Design"
+      ]
+    },
+    {
+      "name": "Unit Testing",
+      "aliases": [
+        "Unit Testing",
+        "Unit Test",
+        "xUnit",
+        "NUnit",
+        "JUnit",
+        "Jest",
+        "TDD"
+      ]
+    },
+    {
+      "name": "Selenium",
+      "aliases": [
+        "Selenium",
+        "Playwright",
+        "Cypress"
+      ]
+    },
+    {
+      "name": "Machine Learning",
+      "aliases": [
+        "Machine Learning",
+        "ML"
+      ]
+    },
+    {
+      "name": "Deep Learning",
+      "aliases": [
+        "Deep Learning"
+      ]
+    },
+    {
+      "name": "TensorFlow",
+      "aliases": [
+        "TensorFlow"
+      ]
+    },
+    {
+      "name": "PyTorch",
+      "aliases": [
+        "PyTorch"
+      ]
+    },
+    {
+      "name": "Pandas",
+      "aliases": [
+        "Pandas"
+      ]
+    },
+    {
+      "name": "NumPy",
+      "aliases": [
+        "NumPy"
+      ]
+    },
+    {
+      "name": "Power BI",
+      "aliases": [
+        "Power BI",
+        "PowerBI"
+      ]
+    },
+    {
+      "name": "Tableau",
+      "aliases": [
+        "Tableau"
+      ]
+    },
+    {
+      "name": "Excel",
+      "aliases": [
+        "Excel"
+      ]
+    },
+    {
+      "name": "Figma",
+      "aliases": [
+        "Figma"
+      ]
+    },
+    {
+      "name": "Agile",
+      "aliases": [
+        "Agile",
+        "Scrum",
+        "Kanban"
+      ]
+    },
+    {
+      "name": "Jira",
+      "aliases": [
+        "Jira"
+      ]
+    },
+    {
+      "name": "Tieng Anh",
+      "aliases": [
+        "IELTS",
+        "TOEIC",
+        "TOEFL",
+        "English",
+        "tiếng Anh",
+        "tieng Anh"
+      ]
+    }
+  ]
+}

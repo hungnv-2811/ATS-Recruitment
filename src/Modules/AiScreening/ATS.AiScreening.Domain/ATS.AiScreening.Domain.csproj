@@ -4,4 +4,9 @@
     <ProjectReference Include="../../../Shared/ATS.SharedKernel/ATS.SharedKernel.csproj" />
   </ItemGroup>
 
+  <!-- Industry Pack (ADR-4): moi nganh mot file JSON, nhung vao assembly. Them nganh = them file. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Industry/Packs/*.json" LogicalName="IndustryPacks.%(Filename).json" />
+  </ItemGroup>
+
 </Project>
