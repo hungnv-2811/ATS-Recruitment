@@ -303,3 +303,78 @@ khi chốt phiên bản, để không "học thuộc" mẫu); báo cáo recall k
   của EEOC ([Bloomberg Law](https://news.bloomberglaw.com/employee-benefits/new-york-city-targets-ai-use-in-hiring-anti-bias-law-explained)).
 
 **Còn mở:** tập 200 mẫu và tập CV tổng hợp có nhãn chưa có; đây là việc của giai đoạn Kiểm thử.
+
+## 3.10. Chốt tiếp 20/12/2026 (QĐ-D1…D8)
+
+Tám chỗ còn mập mờ sau §3.9, chốt để mở đường sang Thiết kế. Mỗi quyết định có **căn cứ** và **hệ quả
+kỹ thuật**. Các quyết định này là phương án nhóm chọn, chưa phải kết quả đo; chỗ nào cần kiểm lại trên
+code thì ghi ở `tieu-chi-danh-gia-code.md`.
+
+### QĐ-D1 — `ra-soat.md` đã được thay thế
+
+Bốn câu Q1–Q4 của bản rà soát đã có câu trả lời ở `khao-sat.md` §2.2 và §3.9. Giữ bảng S1–S9 vì vẫn chỉ
+đúng chỗ code đang nợ. Đầu `ra-soat.md` có ghi chú.
+
+### QĐ-D2 — Thứ tự làm phần còn nợ theo rủi ro, không theo module
+
+Chưa có số giờ công còn lại của nhóm, nên chốt **thứ tự**, không chốt lịch. Nguyên tắc: luật và điểm khác
+biệt cốt lõi trước, hiệu năng sau, kiểm toán định kỳ cuối. Thứ tự và ước lượng giờ ở `ke-hoach-uu-tien.md`.
+Khi có số giờ công, cắt từ cuối danh sách lên, không cắt nhóm P1.
+
+### QĐ-D3 — Tập mẫu NFR-04: lai (LLM sinh thân CV, người chèn PII), 150 phát triển + 50 kiểm tra
+
+| Căn cứ | Nội dung |
+|---|---|
+| Không dùng CV thật | Repo công khai, không commit được PII thật; xin đồng ý 200 người tốn công và rủi ro pháp lý |
+| Không dùng CV thuần LLM | PII sinh ra quá chuẩn, thiếu ca khó (email `[at]`, SĐT có khoảng trắng, năm sinh ẩn trong câu) |
+| Cách làm | LLM sinh thân CV (học vấn, kỹ năng, kinh nghiệm). Người gán nhãn chèn PII theo danh mục ca khó: tên có/không dấu, email chuẩn và dạng né, SĐT 10/11 số có khoảng trắng hoặc dấu chấm, CCCD 9/12 số, địa chỉ ngắn/dài, năm sinh và tuổi ẩn trong câu, giới tính ghi tắt |
+| Chia tập | **150 phát triển + 50 kiểm tra giữ riêng.** 50 thay vì 40 để mỗi nhóm có định dạng có ≥ 50 lần xuất hiện, đủ để khẳng định "100%" có ý nghĩa |
+| Ai làm | **TV4** (AI & Test) giữ tập phát triển và sửa regex. **TV2** soạn và giữ tập kiểm tra; TV4 không mở tập này cho tới lúc chốt phiên bản. Người viết regex không được thấy tập kiểm tra, nếu không thì con số đo là học thuộc |
+| Gán nhãn | Chia đều 4 người, mỗi người ~50 mẫu; mỗi mẫu một người khác đọc lại |
+| Ước lượng | 15–20 giờ cả nhóm |
+
+### QĐ-D4 — FR-20: "không nộp" = không có đơn cho cặp (CV, tin) trong 72 giờ
+
+| Căn cứ | Nội dung |
+|---|---|
+| Vấn đề | §2.2 Q3 chốt đo MT1 bằng nhật ký xem trước nhưng không nêu khung thời gian |
+| 24 giờ | Ngắn: nhiều người xem rồi hôm sau mới nộp |
+| Tới khi tin đóng | Chuẩn nhất nhưng demo không có tin đóng |
+| **Chốt** | **72 giờ** |
+| Định nghĩa | Một lượt xem trước `(cvId, jobId)` là **"nộp"** nếu trong 72 giờ có `Application(jobId, cvId)`; **"nộp CV khác"** nếu có `Application(jobId, cvId khác)`; còn lại là **"không nộp"** |
+| Hệ quả | Nhật ký FR-19 phải lưu `cv_id` và `job_id`, không chỉ `cv_hash`; báo cáo MT1 là truy vấn nối trái nhật ký với `applications` |
+
+### QĐ-D5 — Nâng tầng điểm theo cơ chế bị động
+
+| Căn cứ | Nội dung |
+|---|---|
+| Không chọn chủ động | Worker tự chấm lại điểm "tạm thời" khi AI hoạt động lại → tiêu tiền không ai yêu cầu, trái RB2 |
+| **Chốt** | Điểm chính thức chỉ đổi khi **có một lần chấm** (ứng viên xem trước, HR chạy lô) cho ra tầng cao hơn tầng đang lưu. Không có tiến trình tự chấm lại |
+| Câu phải kiểm trên code | Khi ứng viên xem trước được điểm AI (đã vào cache), điểm Từ khoá "tạm thời" đang lưu ở hồ sơ của HR có được thay ở lần đọc kế tiếp không, hay phải đợi HR chạy lô? Hai cách đều hợp QĐ-D5; phải chọn một và ghi vào FR-22 |
+
+### QĐ-D6 — Nhật ký FR-19 khi ứng viên xoá tài khoản (UC-12): ẩn danh, không xoá
+
+| Căn cứ | Nội dung |
+|---|---|
+| Luật BVDLCN | Ứng viên có quyền xoá dữ liệu cá nhân |
+| EU AI Act | Phải lưu vết quyết định AI; luật VN cho giữ ở dạng ẩn danh |
+| **Chốt** | Khi UC-12 chạy: `user_id`, `cv_id` của các dòng nhật ký thuộc ứng viên đó đặt `NULL`, thêm `anonymized_at`; giữ `job_id`, `cv_hash`, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm |
+| Lưu ý | `cv_hash` không phải PII trực tiếp nhưng dò ngược được nếu có lại đúng file CV; bảng nhật ký chỉ HR chủ tin và Admin đọc |
+
+### QĐ-D7 — Hàng đợi Worker (NFR-08): Redis Streams + consumer group
+
+| Căn cứ | Nội dung |
+|---|---|
+| Không chọn LIST + LMOVE (`ra-soat` S1) | Phải tự viết cơ chế trả việc quá hạn bằng tiến trình quét danh sách đang xử lý; tiến trình đó cũng có thể chết |
+| **Chốt Streams** | `XREADGROUP` + `XACK` có sẵn xác nhận; `XAUTOCLAIM` có sẵn lấy lại việc quá hạn; không cần thêm hạ tầng (vẫn Redis 7, RB4) |
+| Hệ quả | Thay `RedisScreeningQueue` (đang `RPOP`). Việc chưa `XACK` quá **120 giây** được Worker khác lấy lại. Bộ đếm tiến độ phải idempotent (một hồ sơ đếm một lần dù chấm lại) để không vượt 100% |
+| Phải đo | TN-Q1/Q2 chạy lại: 0 việc mất, 0 hồ sơ kẹt "Đang chấm" |
+
+### QĐ-D8 — MT4 bằng hai lần chạy đổi `AI_INDUSTRY`, có xác nhận của giảng viên
+
+| Căn cứ | Nội dung |
+|---|---|
+| Khớp Q2 | Industry Pack theo hệ thống (`Ai:Industry`) |
+| Cách demo | Lần 1 `AI_INDUSTRY=it`, lần 2 `AI_INDUSTRY=marketing`, cùng một bộ CV và tin mẫu, cho thấy điểm và kỹ năng thiếu đổi theo ngành |
+| Việc trước bảo vệ | Hỏi giảng viên: *"Hội đồng có chấp nhận chứng minh mục tiêu đa ngành bằng hai lần khởi động đổi cấu hình `AI_INDUSTRY`, hay cần một hệ thống chạy đồng thời hai ngành?"* Lưu câu trả lời vào `docs/` |
+| Nếu cần đồng thời | Phương án lùi: thêm cột `jobs.industry`, chọn pack theo tin (bỏ Q2); ước lượng 1–2 tuần |

@@ -1,5 +1,9 @@
 # Rà soát: mục tiêu ↔ code — giữ hay sửa
 
+> **Đã được thay thế (20/12/2026).** Bốn câu Q1–Q4 ở mục 4 đã chốt ở `khao-sat.md` §2.2
+> (Q1 = a cả hai phía, Q2 = a theo hệ thống, Q3 = a nhật ký xem trước điểm) và `phan-tich.md` §3.9,
+> §3.10. File này giữ lại để tra bảng **S1–S9** (chỗ code đang nợ); mục 4 không còn mở.
+
 > Bản 1 · 19/12/2026 · Nhóm 3. Đối chiếu `docs/project-brief.md` (mục tiêu, OKR, USP), `docs/use-cases.md`
 > với code trên nhánh `main` và kết quả `docs/kiem-chung/`. Mỗi dòng phải có bằng chứng; "trông ổn" không tính.
 
