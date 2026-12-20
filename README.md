@@ -2,13 +2,29 @@
 
 Đồ án môn **Chuyên đề tổng hợp (607708)** — Nhóm 3.
 
-Hệ thống hỗ trợ **HR** và **Ứng viên** cùng lúc: ứng viên quản lý nhiều CV và tự ứng tuyển; HR
-đăng tin và sàng lọc hồ sơ. Ở giữa là **AI trợ lý hai chiều**: chấm điểm phù hợp CV ↔ JD cho cả
-hai phía nhìn thấy, và sinh bộ câu hỏi phỏng vấn từ hồ sơ của ứng viên khi HR lên lịch phỏng vấn.
+> **SmartATS là hệ quản lý tuyển dụng open-source, kiến trúc đa ngành (industry-pluggable), pilot
+> cho IT fresher/junior tại Việt Nam.** Ứng viên biết CV khớp JD bao nhiêu và thiếu gì *trước khi
+> nộp*; HR xếp hạng CV với lý do rõ ràng; dữ liệu cá nhân được bảo vệ ở **cấp kiểu dữ liệu**
+> (compile-time); mở ngành mới chỉ cần thêm **1 Industry Pack**.
 
-Điểm khác biệt so với các cổng tuyển dụng phổ biến (TopCV, ITviec, VietnamWorks) không nằm ở
-"chợ việc" — mà ở lớp AI phục vụ song song HR và ứng viên, trên nền **bảo vệ dữ liệu cá nhân
-được ép ở mức compiler** (kiểu `AnonymizedCv` — không có PII thì mới gửi được lên LLM).
+Bối cảnh, vấn đề, người dùng và mục tiêu đo được: [`docs/project-brief.md`](docs/project-brief.md).
+
+### Khác gì các sản phẩm đã có
+
+AI chấm độ phù hợp CV ↔ JD **không còn là điểm khác biệt** — khảo sát ngày 08–13/12/2026
+([`docs/khao-sat.md`](docs/khao-sat.md), chương 1) cho thấy TopCV (Toppy AI), ITviec (AI Match),
+Workable và Jobscan đều đã có. SmartATS khác ở **cách làm**:
+
+| | TopCV | ITviec | Workable | Jobscan | **SmartATS** |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Nhãn nguồn điểm công khai (AI / Ngữ nghĩa / Từ khoá) | | | | | x |
+| CV phải ẩn danh mới gửi được lên AI — **compiler chặn**, không chỉ là chính sách | | | | | x |
+| Fallback 3 tầng, tầng cuối không cần mạng | | | | | x |
+| Phục vụ fresher | x | ("không áp dụng cho vị trí fresher") | x | x | x |
+| Ứng viên xem điểm trước khi nộp, miễn phí | trả phí | | | freemium | x |
+| Tự host, mã nguồn mở, tiếng Việt | | | | | x |
+
+Nguồn và cách tự kiểm chứng từng ô: [`docs/khao-sat.md`](docs/khao-sat.md) mục 1.1–1.5.
 
 ---
 
@@ -19,7 +35,7 @@ chỉ quản lý tài khoản, không tham gia nghiệp vụ tuyển dụng).
 
 | Chủ thể     | Làm gì                                                                                      |
 |-------------|---------------------------------------------------------------------------------------------|
-| Ứng viên    | Đăng ký, quản lý **nhiều CV**, xem tin, nộp CV vào tin (biết % phù hợp trước khi nộp), xem trạng thái |
+| Ứng viên    | Đăng ký, quản lý **nhiều CV**, xem tin, nộp CV vào tin (biết % phù hợp trước khi nộp), xem trạng thái, tự xoá tài khoản và dữ liệu |
 | HR          | Đăng/sửa/đóng tin, xem danh sách ứng viên đã được AI xếp hạng, chuyển trạng thái, hẹn phỏng vấn (có AI gợi ý câu hỏi), nhập đánh giá |
 | Quản trị viên | Quản lý tài khoản, phân quyền                                                             |
 
@@ -39,15 +55,18 @@ Luồng cốt lõi (một chu trình):
 
 | Nhóm | Chức năng |
 |---|---|
-| Tài khoản | Đăng ký/đăng nhập (Ứng viên & HR), phân quyền, quên mật khẩu |
+| Tài khoản | Đăng ký/đăng nhập (Ứng viên & HR), phân quyền, quên mật khẩu, **ứng viên tự xoá tài khoản và dữ liệu cá nhân** (UC-12, NĐ 356/2025) |
 | CV của Ứng viên | Upload nhiều CV (PDF/DOCX), đặt tên, chọn CV mặc định, xóa |
 | Tin tuyển dụng | HR tạo/sửa/đóng tin; ứng viên xem, tìm kiếm, lọc |
 | Ứng tuyển | Ứng viên chọn 1 trong các CV → nộp vào tin; xem lịch sử |
-| **AI — chấm phù hợp** | Ẩn danh CV → LLM chấm điểm 0–100 + lý do; hiển thị cho cả HR và ứng viên |
+| **AI — chấm phù hợp** | Ẩn danh CV → LLM chấm điểm 0–100 + lý do; hiển thị cho cả HR và ứng viên, luôn kèm nhãn nguồn điểm |
+| Hướng dẫn đọc điểm | Ứng viên thấy mức Khuyến nghị nộp (≥ 75) / Khớp một phần / Khớp còn ít, cảnh báo khi CV lặp từ khoá; nhắc "điểm không phải xác suất được tuyển" |
 | Sàng lọc hàng loạt | HR chạy sàng lọc AI cho toàn bộ hồ sơ của một tin (nền, theo lô) |
+| Hồ sơ ứng viên (HR) | Xem CV gốc, điểm AI, **hoạt động gần nhất** của ứng viên (chỉ hiển thị, không ảnh hưởng thứ tự xếp hạng) |
 | Phỏng vấn | HR xếp lịch; **AI sinh câu hỏi phỏng vấn** từ JD + CV; nhập đánh giá |
 | Trạng thái ứng tuyển | Đã nộp → Sàng lọc → Phỏng vấn → Nhận / Từ chối |
 | Báo cáo | Dashboard số hồ sơ, tỉ lệ chuyển đổi, tuyển dụng theo tin |
+| **Industry Pack** | Danh mục kỹ năng theo ngành, chọn bằng `AI_INDUSTRY`: `it` (mặc định), `marketing` (demo) — ADR-4 |
 
 ## 3. Kiến trúc — một dòng
 
@@ -61,6 +80,9 @@ Luồng cốt lõi (một chu trình):
 
 `AnonymizedCv` và bộ ẩn danh nằm **trong `AiScreening.Domain`** — đó là điều kiện để
 constructor `internal` chặn được mọi nơi khác tự dựng CV "đã ẩn danh". Xem ADR-3.
+
+Danh mục kỹ năng mà ẩn danh, phân tích JD và tầng Keyword dùng chung lấy từ **Industry Pack** đang
+bật (`Industry/Packs/<id>.json`). Thêm ngành = thêm một file JSON, không sửa code lõi. Xem ADR-4.
 
 Chi tiết thiết kế và lý do trong [`docs/architecture.md`](docs/architecture.md).
 
@@ -107,8 +129,9 @@ ATS-Recruitment/
 
 | File | Nội dung |
 |---|---|
-| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát: hệ thống tương tự, phiếu hỏi ứng viên/HR, lựa chọn công nghệ |
-| [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 3 quyết định lớn, đánh đổi |
+| [`docs/project-brief.md`](docs/project-brief.md) | Bối cảnh, vấn đề, người dùng, mục tiêu đo được, định vị, phạm vi không làm |
+| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát v2: 4 sản phẩm cạnh tranh, nhu cầu người dùng (thứ cấp), pháp lý, truy vết nhu cầu → thiết kế, nguồn |
+| [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 4 quyết định lớn (ADR-1…4), đánh đổi |
 | [`docs/use-cases.md`](docs/use-cases.md) | Tác nhân, use case, sơ đồ, trạng thái |
 | [`docs/wireframes.md`](docs/wireframes.md) | Bố cục & hành vi từng màn hình, bản đồ màn hình → tuần |
 | [`docs/database-design.md`](docs/database-design.md) | ERD, bảng, quan hệ, khóa ngoại |
@@ -133,6 +156,9 @@ docker compose -f docker/docker-compose.yml up -d
 | Swagger | http://localhost:8080/swagger |
 | Web (Blazor) | http://localhost:8081 |
 | MailHog (xem mail khi dev) | http://localhost:8025 |
+
+Đổi ngành: đặt `AI_INDUSTRY=marketing` trong `docker/.env` rồi build lại `api` và `worker`
+(`/health` trả trường `industry` để kiểm). Pack `marketing` ở mức demo — xem mục 9.
 
 Không có `OPENAI_API_KEY` thì hệ thống vẫn chạy: đặt `AI_PROVIDER=Fake` trong `docker/.env`,
 hoặc để pipeline rơi xuống `KeywordScoringAdapter` — tầng này không cần mạng, không tốn tiền.
@@ -178,12 +204,15 @@ Chỉ dùng cho môi trường dev/demo. Deploy thật: đặt `DB_SEED_DEMO_DAT
    độ chạy qua worker) → mở một hồ sơ → **Hẹn phỏng vấn** → **Gợi ý câu hỏi** → lưu → mở
    http://localhost:8025 thấy thư mời.
 3. **Nhập đánh giá** → chuyển trạng thái → **Báo cáo** xem dashboard (tỉ lệ cache, nguồn điểm).
+4. (Tuỳ chọn, dữ liệu cá nhân) Đăng nhập một ứng viên đã nộp đơn → **Tài khoản** → xoá tài khoản →
+   đăng nhập lại HR: hồ sơ vẫn trong tin nhưng tên là "Ứng viên đã xoá dữ liệu", không có email,
+   không tải được CV.
 
 ### Kiểm thử
 
 ```bash
 dotnet build          # 0 warning (TreatWarningsAsErrors)
-dotnet test           # ~300 test: unit, ArchitectureTests (14), integration + end-to-end
+dotnet test           # ~370 test: unit, ArchitectureTests (14), integration + end-to-end
 ```
 
 Bộ test `Category=Postgres` (migration, seeder, SQL báo cáo, quota, nộp đơn đồng thời) chỉ chạy
@@ -200,6 +229,34 @@ Máy bật **Windows Smart App Control** sẽ chặn nạp DLL vừa build nên 
 báo "An Application Control policy has blocked this file". Đừng tắt chính sách bảo mật — chạy
 test trong WSL Ubuntu (có .NET 10 SDK) hoặc để CI trên GitHub Actions chạy.
 
-## 8. Nhóm
+## 8. Dữ liệu cá nhân và căn cứ pháp lý
+
+CV chứa họ tên, số điện thoại, email, địa chỉ, học vấn — dữ liệu cá nhân theo **Luật Bảo vệ dữ
+liệu cá nhân** và **Nghị định 356/2025/NĐ-CP** (hiệu lực 01/01/2026, **thay thế NĐ 13/2023**);
+chế tài vi phạm ở **Nghị định 330/2026/NĐ-CP**. Chi tiết: [`docs/khao-sat.md`](docs/khao-sat.md) chương 3.
+
+| Yêu cầu | Cách SmartATS đáp ứng | Ở đâu |
+|---|---|---|
+| Bảo vệ dữ liệu khi xử lý bằng AI | CV phải qua `SimpleAnonymizer` thành `AnonymizedCv` mới vào được port AI; constructor `internal` + ArchitectureTests nên **không biên dịch được** nếu gửi CV thô | ADR-3 |
+| Quyền yêu cầu xoá dữ liệu | Ứng viên tự xoá tài khoản và dữ liệu (UC-12): xoá nội dung cá nhân, giữ dòng lịch sử không còn định danh | `POST /api/me/delete` |
+| Tối thiểu hoá | Log không chứa nội dung CV; HR chỉ thấy *một mốc* hoạt động gần nhất, không thấy ứng viên nộp tin nào khác | ai-integration §7, contracts §8.4 |
+| Không để máy tự ra quyết định bất lợi | Điểm AI chỉ để xếp hạng/gợi ý; không có tự động loại; HR luôn xem được CV gốc và đổi trạng thái kể cả khi AI lỗi | RB9 |
+
+Đây là đồ án học, nhóm không phải luật sư. Triển khai thương mại cần rà soát thêm (ví dụ: nhân
+sự bảo vệ dữ liệu — Điều 13 NĐ 356; điều kiện dịch vụ xử lý dữ liệu khi gửi sang nhà cung cấp AI
+nước ngoài).
+
+## 9. Giới hạn đã biết
+
+- **Chưa benchmark độ chính xác** của 3 tầng chấm điểm so với người chấm (kế hoạch: 20 cặp CV–JD IT).
+- Pack **`marketing` mới ở mức demo** — chứng minh kiến trúc Industry Pack, chưa kiểm độ chính xác.
+- **Khảo sát người dùng sơ cấp chưa thu kết quả**; nhu cầu hiện dựa trên báo cáo thứ cấp
+  (JobsGO, Jobscan, Huntr) — mẫu không đại diện riêng cho sinh viên IT Việt Nam.
+- Ẩn danh bằng regex có thể sót tên công ty cũ hoặc tên riêng lạ; có prompt chặn thêm, bản dùng
+  LLM (`IPiiRedactor`) để phase sau.
+- Nhận xét phỏng vấn của HR là văn bản tự do và được giữ khi ứng viên xoá dữ liệu — giao diện
+  nhắc HR không ghi thông tin cá nhân vào đây.
+
+## 10. Nhóm
 
 Nhóm 3 — 4 thành viên, xem [`docs/team-assignment.md`](docs/team-assignment.md).
