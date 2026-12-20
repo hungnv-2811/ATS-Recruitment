@@ -27,11 +27,12 @@
   ├── Xem danh sách tin tuyển dụng
   │     └── Tìm kiếm, lọc theo vị trí / kỹ năng
   ├── Xem chi tiết tin
-  ├── ⭐ Ứng tuyển: chọn 1 trong các CV → nộp
+  ├── Ứng tuyển: chọn 1 trong các CV → nộp
   │     └── AI chấm % phù hợp trước khi nộp (xem để cân nhắc)
   ├── Xem lịch sử ứng tuyển
   │     └── Xem trạng thái từng hồ sơ đã nộp
-  └── Xem điểm phù hợp & tóm tắt của mình
+  ├── Xem điểm phù hợp & tóm tắt của mình
+  └── Xoá tài khoản và dữ liệu cá nhân (UC-12, NĐ 356/2025)
 ```
 
 ### 2.2. HR
@@ -234,6 +235,38 @@ chặn thao tác vì thiếu điểm AI.
     gửi lại. Không nói rõ là lỗi nào
   - SMTP lỗi → ghi log, người dùng thử lại sau. Không lộ lỗi hạ tầng ra màn hình
 - **Kết quả**: đổi được mật khẩu mà không cần admin can thiệp
+
+### UC-12: Ứng viên xoá tài khoản và dữ liệu cá nhân
+
+Bổ sung sau khảo sát v2 (NC-12): Luật Bảo vệ dữ liệu cá nhân và Nghị định 356/2025/NĐ-CP (hiệu lực
+01/01/2026, thay NĐ 13/2023) cho chủ thể dữ liệu quyền yêu cầu xoá dữ liệu của mình.
+
+- **Tác nhân**: Ứng viên (chỉ vai Ứng viên — tài khoản HR sở hữu tin của tổ chức, do Quản trị viên khoá)
+- **Tiền điều kiện**: đã đăng nhập
+- **Luồng chính**:
+  1. Ứng viên mở "Tài khoản" → đọc rõ cái gì bị xoá, cái gì được giữ
+  2. Nhập lại mật khẩu, tích "Tôi hiểu việc này không hoàn tác được" → `POST /api/me/delete`
+  3. Hệ thống, trong **một** lần lưu:
+     - `users`: email → `deleted-<id>@erased.invalid`, họ tên → "Tài khoản đã xoá", mật khẩu →
+       hash của chuỗi ngẫu nhiên đã bỏ đi, khoá tài khoản, đổi `security_stamp`
+     - `candidates`: xoá họ tên, điện thoại, địa chỉ
+     - `cvs`: CV chưa nộp → xoá dòng; CV đã nộp → giữ dòng, xoá tên, nội dung trích xuất, đường dẫn
+     - `applications`: giữ trạng thái + thời điểm, xoá ghi chú HR
+     - vô hiệu mọi token đặt lại mật khẩu
+  4. Sau khi lưu xong mới xoá file CV trên đĩa
+  5. Trả số CV và số hồ sơ đã xử lý; giao diện đăng xuất ngay
+- **Luồng phụ**:
+  - Sai mật khẩu → `400`, không đổi gì (không trả `401` để giao diện không hiểu nhầm là hết phiên)
+  - Tài khoản HR/Admin → `403`
+  - Xoá file lỗi → ghi log, không báo lỗi cho người dùng (DB đã không còn trỏ tới file)
+- **Vì sao "xoá dữ liệu" mà không xoá dòng**: `users` và `applications` không xoá vật lý
+  (ràng buộc 5, FK `Restrict`) — lịch sử tuyển dụng là dữ liệu của tổ chức. Sau UC-12 các dòng
+  còn lại không trỏ được tới một con người cụ thể.
+- **Cái được giữ và lý do**: điểm AI, câu hỏi phỏng vấn sinh từ `AnonymizedCv` (đã gỡ PII, ADR-3);
+  đánh giá phỏng vấn của HR (hồ sơ nghiệp vụ của tổ chức — **hạn chế đã biết**: ô nhận xét là văn
+  bản tự do, HR được nhắc không ghi thông tin cá nhân vào đây).
+- **Kết quả**: ứng viên không đăng nhập lại được; có thể đăng ký lại bằng chính email cũ; HR vẫn
+  thấy hồ sơ trong tin nhưng tên là "Ứng viên đã xoá dữ liệu", không có email, không tải được CV.
 
 ## 7. Ràng buộc và phi chức năng
 

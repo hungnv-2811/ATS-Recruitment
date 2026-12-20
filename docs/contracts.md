@@ -582,6 +582,10 @@ user) tách riêng; `IJobService`, `ICvService`, `IApplicationService`, `IInterv
 - Không phải chủ tin → `403`; CV/đơn của người khác khi ứng viên thao tác → `404` (không xác nhận tồn tại).
 - Nộp đơn: CV không thuộc ứng viên → `404`; tin không tồn tại `404`; tin `Draft`/`Closed` → `400`.
 - Đăng nhập tài khoản bị khoá → `401` (thông báo riêng "Tài khoản đã bị khoá" — chỉ hiện sau khi mật khẩu đúng).
+- `POST /api/me/delete` (Candidate, UC-12): `DeleteAccountRequest(Password)` → `200 DeleteAccountResponse(CvCount, ApplicationCount)`;
+  sai mật khẩu `400`; vai khác `403`. Thành công thì token đang dùng bị thu hồi (đổi `security_stamp`).
+  Sau UC-12: `ApplicationDetailDto.CandidateEmail` = `null`, `CandidateName` = "Ứng viên đã xoá dữ liệu",
+  `CvName` = "CV đã xoá", tải CV trả `404`.
 - `ApplicationDetailDto.HrNote` = `null` khi người xem là ứng viên.
 - `ApplicationDetailDto.CandidateLastActiveAt` / `CandidateRecentlyActive` (NC-11) = `null` khi người xem là
   ứng viên. Là lần gần nhất ứng viên **nộp đơn hoặc tải CV** (không tính HR đổi trạng thái);
