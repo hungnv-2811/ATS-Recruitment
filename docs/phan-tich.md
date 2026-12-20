@@ -36,7 +36,7 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 | FR-07 | Nộp đơn bằng một CV; chặn nộp trùng (409) | UC-02 | 2.2 | Có |
 | FR-08 | Xem lịch sử ứng tuyển, trạng thái và điểm của từng hồ sơ | — | U8 | Có |
 | FR-09 | Xoá tài khoản và dữ liệu cá nhân | UC-12 | 2.6 (Luật BVDLCN) | Có *(Phần 3)* |
-| FR-23 | **Mới:** đồng ý xử lý dữ liệu khi tải CV, kèm thông báo CV được ẩn danh và chấm bằng AI, điểm chỉ là gợi ý | UC-01 | 2.6 (NĐ 356, EU AI Act) | Chưa |
+| FR-23 | **Mới:** đồng ý xử lý dữ liệu khi tải CV, kèm thông báo CV được ẩn danh và chấm bằng AI, điểm chỉ là gợi ý; khi nộp đơn có ô **tuỳ chọn, mặc định không tích** "giữ hồ sơ 12 tháng để được xét tin khác" (QĐ-C1) | UC-01, UC-02 | 2.6 (NĐ 356, EU AI Act) | Chưa |
 
 ### b) HR
 
@@ -63,8 +63,8 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 |---|---|---|---|---|
 | FR-19 | Ghi **nhật ký mỗi lần chấm**: người yêu cầu, tin, mã băm CV, xem trước hay lô, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm | UC-05, UC-03 | 2.6 (EU AI Act: lưu vết) | Chưa (chỉ có dòng log console) |
 | FR-20 | Từ FR-19, tính MT1: lượt xem trước dẫn tới "không nộp" / "nộp CV khác" / "nộp" | — | 2.2 (Q3, MT1) | Chưa |
-| FR-21 | Xoá/ẩn danh hồ sơ bị **Từ chối** quá thời hạn lưu trữ cấu hình được | UC-13 | 2.6 (Luật BVDLCN) | Chưa |
-| FR-22 | Mỗi cặp CV–tin có **một điểm chính thức**; ứng viên và HR thấy cùng điểm đó và cùng nguồn | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Một phần (điểm Từ khoá không vào cache nên hai phía có thể thấy hai điểm) |
+| FR-21 | Ẩn danh hồ sơ bị **Từ chối** sau **30 ngày**; nếu ứng viên đã đồng ý giữ hồ sơ thì sau **12 tháng**; ứng viên rút đồng ý thì xử lý ngay (QĐ-C1). Thời hạn là cấu hình, mặc định như trên | UC-13 | 2.6 (Luật BVDLCN Điều 25) | Chưa |
+| FR-22 | Mỗi cặp CV–tin có **một điểm chính thức** theo quy tắc QĐ-C2: điểm của tầng cao nhất đã chấm thành công cho đúng nội dung CV và JD hiện tại; điểm Từ khoá/Ngữ nghĩa là **tạm thời** và tự nâng lên khi tầng AI chấm được; ứng viên và HR đọc cùng một bản ghi; mọi lần đổi điểm có trong nhật ký FR-19 | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Một phần (điểm Từ khoá không vào cache nên hai phía có thể thấy hai điểm) |
 | FR-24 | Chọn ngành cho cả hệ thống bằng cấu hình; có ít nhất 2 ngành chạy được | — | 2.2 (Q2, MT4) | Có *(Phần 4: IT đầy đủ, Marketing bản demo)* |
 
 ### e) Bỏ khỏi phạm vi (use case cũ có nhắc, code chưa có, khảo sát không đòi)
@@ -178,8 +178,8 @@ Mỗi yêu cầu có **tiêu chí đo** để giai đoạn Kiểm thử chứng 
 | NFR-01 | Bảo mật | Phân quyền theo vai ở API và router; ứng viên chỉ thấy dữ liệu của mình, HR chỉ thao tác trên tin của mình (RB8) | Mọi truy cập chéo trả 403/404 | `tn-sec-idor.sh` + test tích hợp | Chưa chạy kiểm chứng |
 | NFR-02 | Bảo mật | Mật khẩu băm BCrypt; token đặt lại lưu hash | Không có mật khẩu/token thô trong DB | Test + đọc schema | Có |
 | NFR-03 | Dữ liệu cá nhân | Không CV thô nào tới AI; chỉ `AnonymizedCv` (RB3) | ArchitectureTests xanh | CI | Có |
-| NFR-04 | Dữ liệu cá nhân | **Mới:** chất lượng ẩn danh | Chặn ≥ 90% bộ mẫu dữ liệu cá nhân tiếng Việt, không xoá nhầm kỹ năng | TN-AI1 thành test CI | Chưa đạt (48%) |
-| NFR-05 | Công bằng | **Mới:** điểm không phụ thuộc tên, giới tính, tuổi | Cặp CV chỉ khác các trường đó: chênh 0 điểm ở tầng Từ khoá, ≤ 5 điểm ở tầng AI | Test cặp CV | Chưa có test |
+| NFR-04 | Dữ liệu cá nhân | **Mới:** chất lượng ẩn danh, ngưỡng theo nhóm (QĐ-C3) | Trên **tập kiểm tra giữ riêng** ≥ 200 mẫu: định danh có định dạng (email, SĐT, CCCD, link) và thuộc tính nhạy cảm (năm sinh, tuổi, giới tính) chặn **100%**; tên người và địa chỉ chặn **≥ 90%**; **0** kỹ năng/mốc kinh nghiệm bị xoá nhầm; báo cáo kèm khoảng tin cậy 95% | TN-AI1 mở rộng thành test CI | Chưa đạt (48% trên 21 mẫu) |
+| NFR-05 | Công bằng | **Mới:** điểm không phụ thuộc tên, giới tính, tuổi, địa chỉ (QĐ-C3) | Mức 1: cặp CV chỉ khác các trường đó phải cho **`AnonymizedCv` giống hệt từng ký tự**, nên điểm giống hệt ở mọi tầng (chênh 0). Mức 2: trên tập tổng hợp có nhãn giới tính, **tỷ lệ tác động** (impact ratio) của tỷ lệ đạt trên trung vị ≥ **0,8** cho mọi nhóm | Test cặp CV (mức 1, chạy trong CI); kiểm toán tập tổng hợp (mức 2, mỗi khi đổi prompt hoặc mô hình) | Chưa có test |
 | NFR-06 | Chi phí | Cache theo nội dung CV + JD + mô hình + prompt; hạn mức 20 lượt xem/ngày, 5 lô/ngày (RB2) | 200 request đồng thời cho qua đúng 20 | TN-DB2 + test | Có |
 | NFR-07 | Thời gian | Lô bất đồng bộ có tiến độ; thao tác đơn timeout cứng 30 s | Preview ≤ 30 s; lô 100 CV ≤ 30 phút **kể cả khi OpenAI không phản hồi** | TN-NET1 | Chưa đạt (~50 phút) |
 | NFR-08 | Tin cậy | **Mới:** Worker chết hoặc tắt không làm mất việc, không kẹt trạng thái | 0 việc mất; 0 hồ sơ kẹt "Đang chấm"; tiến độ không vượt 100% | TN-Q1, TN-Q2 | Chưa đạt |
@@ -240,10 +240,66 @@ Giữ RB1–RB9 của báo cáo, thêm RB10.
 Chương 2 của báo cáo (khảo sát) thay bằng `khao-sat.md` bản chốt 19/12/2026. Chương 4 (thiết kế) chưa đổi;
 sẽ cập nhật sau khi nhóm duyệt tài liệu này.
 
-## 3.9. Câu hỏi nhóm cần chốt trước khi sang thiết kế
+## 3.9. Quyết định đã chốt (19/12/2026)
 
-| # | Câu hỏi | Ảnh hưởng |
+Ba câu hỏi C1–C3 được chốt theo thực tiễn thị trường và luật, ưu tiên phương án **kiểm chứng được bằng test**.
+
+### QĐ-C1 — Thời hạn giữ hồ sơ bị từ chối: 30 ngày, hoặc 12 tháng nếu ứng viên đồng ý
+
+| Căn cứ | Nội dung |
+|---|---|
+| Luật VN | Điều 25 Luật BVDLCN 2025: không tuyển thì phải xoá, huỷ thông tin của người dự tuyển, trừ khi có thoả thuận khác ([LSVN](https://lsvn.vn/nha-tuyen-dung-chi-thu-thap-du-lieu-ung-vien-phuc-vu-cho-muc-dich-tuyen-dung-a160496.html), [Luật Việt An](https://luatvietan.vn/bao-ve-du-lieu-ca-nhan-cua-nguoi-lao-dong-trong-doanh-nghiep-fdi.html)). Luật không cho một con số thời hạn |
+| Thực tiễn quốc tế | GDPR không ấn định số ngày; ICO yêu cầu tự đặt thời hạn rõ ([ICO](https://cy.ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/recruitment-and-selection/keeping-recruitment-records/)). Hà Lan thường xoá trong khoảng 4 tuần; CNIL (Pháp) cho giữ kho ứng viên tới 2 năm trong trường hợp cụ thể ([Recruitee](https://recruitee.com/blog/gdpr-in-recruitment)); phần mềm như Factorial mặc định xoá đơn sau 6 tháng, kho ứng viên sau 12 tháng, có thể cấu hình ([Factorial](https://help.factorialhr.com/en_US/general-data-protection-regulations-with-factorial)) |
+| Lựa chọn | Luật VN chặt hơn GDPR (mặc định là xoá), nên chọn mốc ngắn kiểu Hà Lan: **30 ngày** sau khi chuyển "Từ chối" (đủ cho HR xem lại quyết định và ứng viên phản hồi). Muốn giữ lâu hơn phải có **thoả thuận** = ô đồng ý tuỳ chọn, mặc định không tích, **12 tháng** (như kho ứng viên của Factorial) |
+| Kiểm chứng | Test: hồ sơ Từ chối ngày 29 còn nội dung; ngày 31 đã ẩn danh; có đồng ý thì ngày 31 còn; rút đồng ý thì lần chạy kế tiếp ẩn danh |
+| Còn mở | 30 ngày là lựa chọn của nhóm, chưa có ý kiến luật sư |
+
+### QĐ-C2 — Điểm chính thức: tầng cao nhất đã chấm được; tầng thấp chỉ là tạm thời
+
+Ba phương án đã xét: (a) "điểm mới nhất thắng" — điểm có thể nhảy lên xuống giữa hai tầng, hai bên khó tin;
+(b) "giữ cả hai điểm" — đặt hai thang khác nhau cạnh nhau, trái NFR-10; (c) **thứ bậc tầng**. Chọn (c):
+
+1. Điểm là hàm của *(nội dung CV, nội dung JD, tầng, mô hình, phiên bản prompt)*. Cùng đầu vào thì cùng
+   điểm; cache theo nội dung đã bảo đảm điều này cho tầng AI và Ngữ nghĩa.
+2. Thứ bậc: AI > Ngữ nghĩa > Từ khoá. Điểm chính thức = kết quả của tầng cao nhất đã chấm thành công
+   cho đúng đầu vào hiện tại.
+3. Điểm của tầng thấp hơn hiện nhãn **"tạm thời"** cho **cả hai phía**; khi tầng cao hơn chấm được thì
+   thay, và nhật ký FR-19 giữ dấu vết lần đổi.
+4. Khi CV hoặc JD đổi nội dung thì là đầu vào mới: điểm cũ hết hiệu lực.
+5. Không bao giờ so điểm khác tầng với nhau: danh sách xếp hạng nhóm theo tầng trước, rồi mới theo điểm.
+
+Kiểm chứng: test "xem trước ra Từ khoá → lô ra AI → ứng viên và HR cùng thấy điểm AI, có một dòng nhật ký
+đổi điểm"; test "AI lỗi ở lô sau khi đã có điểm AI → giữ điểm AI, không hạ xuống Từ khoá".
+
+### QĐ-C3 — Ngưỡng ẩn danh theo nhóm dữ liệu; công bằng kiểm bằng cặp CV đối chứng
+
+**Vì sao không dùng một ngưỡng 90% chung:** nghiên cứu cho thấy chất lượng phát hiện dữ liệu cá nhân khác hẳn
+theo loại. Email gần như luôn bắt được trọn, còn địa chỉ chỉ đạt khoảng 0,52–0,62
+([arXiv 2605.12264](https://arxiv.org/pdf/2605.12264)); một bộ luật regex đạt recall 0 với tên người
+([W&B](https://wandb.ai/a-sh0ts/guardrails-genie-pii-evaluation-demo/reports/Understanding-PII-Detection-Guardrails--VmlldzoxMDQzMjc5OQ)); ngay cả LLM cũng bỏ sót 22,3% tên người trên dữ liệu
+lạ ([arXiv 2609.03464](https://arxiv.org/pdf/2609.03464)). Một con số chung sẽ che chỗ yếu nhất.
+
+| Nhóm dữ liệu | Ngưỡng recall | Lý do |
 |---|---|---|
-| C1 | Thời hạn lưu trữ hồ sơ bị Từ chối là bao lâu (ví dụ 90, 180 hay 365 ngày)? | FR-21, UC-13 |
-| C2 | Điểm chính thức khi preview ra Từ khoá nhưng lô sau ra AI: lấy điểm mới nhất, hay điểm tầng cao nhất, hay giữ cả hai có nhãn? | FR-22 |
-| C3 | Ngưỡng NFR-04 (90%) và NFR-05 (≤ 5 điểm) có phù hợp không? | Kiểm thử |
+| Định danh có định dạng: email, SĐT, CCCD, link cá nhân | 100% | Có định dạng, regex làm được trọn; bỏ sót một cái là lộ danh tính |
+| Thuộc tính nhạy cảm: năm sinh, tuổi, giới tính | 100% | Mẫu câu ngắn, cố định; là đầu vào gây thiên lệch (bài học Amazon) |
+| Tên người, địa chỉ | ≥ 90% | Không có định dạng, regex có giới hạn; phần còn lại cần lớp LLM `IPiiRedactor` |
+| Xoá nhầm kỹ năng, mốc thời gian, số năm kinh nghiệm | 0 | Xoá nhầm làm sai điểm |
+
+Cách đo khoa học: tập mẫu ≥ 200, **chia tập phát triển và tập kiểm tra giữ riêng** (chỉ chạy tập kiểm tra
+khi chốt phiên bản, để không "học thuộc" mẫu); báo cáo recall kèm khoảng tin cậy 95%.
+
+**Công bằng — hai mức:**
+
+- **Mức 1 (tất định, chạy trong CI):** cặp CV giống hệt nhau, chỉ khác tên, giới tính, tuổi, địa chỉ, phải
+  cho `AnonymizedCv` **giống hệt từng ký tự**. Khi đó mọi tầng nhận cùng đầu vào, trúng cùng cache, nên
+  chênh điểm bằng 0 — không cần ngưỡng "≤ 5 điểm" tuỳ tiện. Thiết kế này nhắm đúng lỗi mà nghiên cứu của
+  Đại học Washington chỉ ra: chỉ đổi tên trên hơn 550 CV thật, mô hình embedding đã ưu tiên tên gắn với
+  người da trắng trong 85% trường hợp ([UW News](https://www.washington.edu/news/2024/10/31/ai-bias-resume-screening-race-gender/?utm_source)).
+- **Mức 2 (kiểm toán định kỳ):** tên đã xoá nhưng danh tính vẫn có thể suy ra từ trường học, nơi ở, cách
+  dùng từ ([GeekWire](https://www.geekwire.com/2024/ai-overwhelmingly-prefers-white-and-male-job-candidates-in-new-test-of-resume-screening-bias/)). Vì vậy mỗi lần đổi prompt hoặc mô hình, chạy tập CV tổng hợp có nhãn
+  nhóm, tính **tỷ lệ tác động** theo cách của luật New York: tỷ lệ đạt trên trung vị của một nhóm chia cho
+  nhóm cao nhất ([NYC DCWP rule](https://www.sidley.com/-/media/resource-pages/ai-monitor/laws-and-regulations/20230406-nyc-dcwp-notice-of-adoption-of-final-rule-for-local-law-144.pdf?la=en)); yêu cầu ≥ **0,8** theo quy tắc bốn phần năm
+  của EEOC ([Bloomberg Law](https://news.bloomberglaw.com/employee-benefits/new-york-city-targets-ai-use-in-hiring-anti-bias-law-explained)).
+
+**Còn mở:** tập 200 mẫu và tập CV tổng hợp có nhãn chưa có; đây là việc của giai đoạn Kiểm thử.
