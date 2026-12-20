@@ -510,7 +510,7 @@ không trích được chữ.
 
 - `ApplicationDto(Id, JobId, JobTitle, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus)`
 - `RankedApplicationDto(Id, CandidateName, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus)`
-- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus)`
+- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, CandidateLastActiveAt, CandidateRecentlyActive)`
 - `InterviewDto(Id, ApplicationId, ScheduledAt, Mode, LocationOrLink, InterviewerName, Status, EmailSent, Evaluation)` — `Mode` ∈ `online`/`onsite`, `Status` ∈ `Scheduled`/`Done`/`Cancelled`
 - `InterviewListItemDto(Id, ApplicationId, JobTitle, CandidateName, ScheduledAt, Mode, Status, EmailSent)`
 - `EvaluationDto(Id, Rating, Comment, Recommendation, CreatedAt)` — `Recommendation` ∈ `Hire`/`Reject`/`Consider`
@@ -583,6 +583,11 @@ user) tách riêng; `IJobService`, `ICvService`, `IApplicationService`, `IInterv
 - Nộp đơn: CV không thuộc ứng viên → `404`; tin không tồn tại `404`; tin `Draft`/`Closed` → `400`.
 - Đăng nhập tài khoản bị khoá → `401` (thông báo riêng "Tài khoản đã bị khoá" — chỉ hiện sau khi mật khẩu đúng).
 - `ApplicationDetailDto.HrNote` = `null` khi người xem là ứng viên.
+- `ApplicationDetailDto.CandidateLastActiveAt` / `CandidateRecentlyActive` (NC-11) = `null` khi người xem là
+  ứng viên. Là lần gần nhất ứng viên **nộp đơn hoặc tải CV** (không tính HR đổi trạng thái);
+  `CandidateRecentlyActive` = trong 30 ngày. Chỉ hiển thị — **không** tham gia thứ tự xếp hạng
+  (thứ tự chỉ theo điểm AI có nhãn nguồn, để HR luôn giải thích được). HR chỉ thấy một mốc thời
+  gian, không thấy ứng viên nộp tin nào khác (tối thiểu hoá dữ liệu, NĐ 356/2025).
 - `ScheduleInterviewRequest.ScheduledAt` phải ở tương lai; `Mode` không phân biệt hoa thường, trả về chữ thường.
 - `POST /api/interviews/{id}/evaluations`: buổi đã có đánh giá → `409`; buổi không còn `Scheduled` → `400`.
 - Admin không tự khoá / tự hạ vai chính mình (`400`). Admin đổi vai Candidate ↔ HR → tạo hồ sơ tương ứng nếu chưa có.
