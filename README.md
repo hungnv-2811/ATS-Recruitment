@@ -12,7 +12,7 @@ Bối cảnh, vấn đề, người dùng và mục tiêu đo được: [`docs/p
 ### Khác gì các sản phẩm đã có
 
 AI chấm độ phù hợp CV ↔ JD **không còn là điểm khác biệt** — khảo sát ngày 08–13/12/2026
-([`docs/khao-sat.md`](docs/khao-sat.md), chương 1) cho thấy TopCV (Toppy AI), ITviec (AI Match),
+([`docs/khao-sat.md`](docs/khao-sat.md), mục 2.3) cho thấy TopCV (Toppy AI), ITviec (AI Match),
 Workable và Jobscan đều đã có. SmartATS khác ở **cách làm**:
 
 | | TopCV | ITviec | Workable | Jobscan | **SmartATS** |
@@ -24,7 +24,7 @@ Workable và Jobscan đều đã có. SmartATS khác ở **cách làm**:
 | Ứng viên xem điểm trước khi nộp, miễn phí | trả phí | | | freemium | x |
 | Tự host, mã nguồn mở, tiếng Việt | | | | | x |
 
-Nguồn và cách tự kiểm chứng từng ô: [`docs/khao-sat.md`](docs/khao-sat.md) mục 1.1–1.5.
+Nguồn và cách tự kiểm chứng từng ô: [`docs/khao-sat.md`](docs/khao-sat.md) mục 2.3–2.5.
 
 ---
 
@@ -130,7 +130,8 @@ ATS-Recruitment/
 | File | Nội dung |
 |---|---|
 | [`docs/project-brief.md`](docs/project-brief.md) | Bối cảnh, vấn đề, người dùng, mục tiêu đo được, định vị, phạm vi không làm |
-| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát v2: 4 sản phẩm cạnh tranh, nhu cầu người dùng (thứ cấp), pháp lý, truy vết nhu cầu → thiết kế, nguồn |
+| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt 19/12/2026: lý do tồn tại, 8 sản phẩm, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
+| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-24, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 4 quyết định lớn (ADR-1…4), đánh đổi |
 | [`docs/use-cases.md`](docs/use-cases.md) | Tác nhân, use case, sơ đồ, trạng thái |
 | [`docs/wireframes.md`](docs/wireframes.md) | Bố cục & hành vi từng màn hình, bản đồ màn hình → tuần |

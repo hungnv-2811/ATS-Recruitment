@@ -1,6 +1,7 @@
 # Use case
 
-> TV2 phụ trách tài liệu này. Cập nhật trong tuần 1.
+> TV2 phụ trách tài liệu này. Cập nhật 19/12/2026 theo `khao-sat.md` (bản chốt) và `phan-tich.md`:
+> mỗi use case ghi mã yêu cầu FR/NFR nó thực hiện; thêm UC-13; bỏ ba mục ngoài phạm vi (`phan-tich.md` 3.2e).
 
 ## 1. Tác nhân
 
@@ -9,6 +10,8 @@
 | **Ứng viên** | Chủ thể nghiệp vụ | Người bên ngoài, đăng ký tài khoản, quản lý nhiều CV, tự ứng tuyển vào tin |
 | **HR** | Chủ thể nghiệp vụ | Người của tổ chức tuyển dụng: đăng tin, quản lý ứng viên, sàng lọc, phỏng vấn |
 | Quản trị viên | Vai kỹ thuật | Quản lý tài khoản, phân quyền — không tham gia nghiệp vụ tuyển dụng |
+| Dịch vụ AI, máy chủ email | Hệ thống ngoài | AI chỉ nhận `AnonymizedCv`; email gửi đặt lại mật khẩu, lời mời phỏng vấn |
+| Bộ hẹn giờ (Worker) | Hệ thống trong | Chạy UC-13 hằng ngày |
 
 ## 2. Use case chính
 
@@ -18,17 +21,15 @@
 Ứng viên
   ├── Đăng ký / đăng nhập
   ├── Quên mật khẩu → nhận email đặt lại (token hết hạn 30 phút, dùng 1 lần)
-  ├── Cập nhật hồ sơ cá nhân
   ├── Quản lý CV (nhiều CV cùng lúc)
-  │     ├── Upload CV mới (PDF/DOCX)
-  │     ├── Đặt tên / mô tả CV
+  │     ├── Upload CV mới (PDF/DOCX), đặt tên lúc tải, đồng ý xử lý dữ liệu (FR-23, mới)
   │     ├── Chọn CV mặc định
   │     └── Xóa CV
   ├── Xem danh sách tin tuyển dụng
   │     └── Tìm kiếm, lọc theo vị trí / kỹ năng
   ├── Xem chi tiết tin
   ├── Ứng tuyển: chọn 1 trong các CV → nộp
-  │     └── AI chấm % phù hợp trước khi nộp (xem để cân nhắc)
+  │     └── AI chấm % phù hợp trước khi nộp (xem để cân nhắc) — UC-05
   ├── Xem lịch sử ứng tuyển
   │     └── Xem trạng thái từng hồ sơ đã nộp
   ├── Xem điểm phù hợp & tóm tắt của mình
@@ -48,7 +49,7 @@ HR
   ├── Xem chi tiết hồ sơ ứng viên
   │     ├── Xem CV (bản gốc)
   │     ├── Xem tóm tắt AI + điểm phù hợp + lý do
-  │     └── Ghi chú riêng
+  │     └── (ghi chú nhập kèm khi chuyển trạng thái)
   ├── Chuyển trạng thái ứng tuyển (theo state machine)
   ├── Xếp lịch phỏng vấn
   │     └──  AI sinh bộ câu hỏi phỏng vấn từ JD + CV
@@ -61,7 +62,15 @@ HR
 ```
 Quản trị viên
   ├── Quản lý tài khoản (khóa/mở, đặt lại mật khẩu)
-  └── Xem log hệ thống
+  └── Xem báo cáo toàn hệ thống
+```
+
+### 2.4. Hệ thống
+
+```
+Bộ hẹn giờ (Worker)
+  ├── Xoá / ẩn danh hồ sơ bị Từ chối quá thời hạn lưu trữ (UC-13, mới)
+  └── Ghi nhật ký mỗi lần chấm điểm (FR-19, mới — chạy trong UC-03, UC-05)
 ```
 
 ## 3. Sơ đồ use case (mermaid)
@@ -84,6 +93,9 @@ graph LR
 
     Admin --> UC9[Quản lý tài khoản]
 
+    Candidate --> UC12[UC-12 Xoá tài khoản]
+    Timer[Bộ hẹn giờ] --> UC13[UC-13 Xoá hồ sơ hết hạn]
+
     UC2 -.gọi.-> UC10[AI chấm phù hợp]
     UC5 -.gọi.-> UC10
     UC6 -.gọi.-> UC11[AI sinh câu hỏi]
@@ -101,6 +113,7 @@ graph LR
 - Chỉ HR được chuyển trạng thái, ứng viên chỉ xem
 - Không được nhảy cóc từ "Đã nộp" thẳng sang "Nhận"
 - Trạng thái không tự động chuyển theo điểm AI (RB9)
+- **Mới:** hồ sơ Từ chối quá thời hạn lưu trữ được ẩn danh (UC-13); trạng thái giữ nguyên "Từ chối"
 
 ## 5. Trạng thái sàng lọc AI — tách riêng khỏi trạng thái ứng tuyển
 
@@ -108,15 +121,19 @@ graph LR
 Chưa chấm → Đang chấm → Đã chấm
                     ↘
                       Không chấm được  (LLM lỗi / PDF hỏng / hết fallback)
+
+Đang chấm → Chưa chấm   (mới: Worker chết hoặc tắt giữa chừng → việc được trả lại hàng đợi, NFR-08)
 ```
 
 **Ràng buộc:** hai chuỗi trạng thái này **độc lập**. HR vẫn xem CV, vẫn chuyển trạng thái ứng
 tuyển bình thường khi cột điểm AI còn trống hoặc `Không chấm được`. Không màn hình nào được
 chặn thao tác vì thiếu điểm AI.
 
-## 6. Đặc tả 6 use case quan trọng nhất
+## 6. Đặc tả use case
 
 ### UC-01: Ứng viên upload CV
+
+- **Yêu cầu** (`phan-tich.md`): FR-03, FR-04, FR-23
 
 - **Tác nhân**: Ứng viên
 - **Tiền điều kiện**: Đã đăng nhập
@@ -137,6 +154,8 @@ chặn thao tác vì thiếu điểm AI.
 
 ### UC-02: Ứng viên ứng tuyển vào tin
 
+- **Yêu cầu** (`phan-tich.md`): FR-07
+
 - **Tác nhân**: Ứng viên
 - **Tiền điều kiện**: Đã đăng nhập, có ít nhất 1 CV, tin đang mở
 - **Luồng chính**:
@@ -156,6 +175,8 @@ chặn thao tác vì thiếu điểm AI.
 
 ### UC-03: HR chạy sàng lọc AI hàng loạt
 
+- **Yêu cầu** (`phan-tich.md`): FR-11, FR-12, FR-19, FR-22 · NFR-07, NFR-08, NFR-09
+
 - **Tác nhân**: HR
 - **Tiền điều kiện**: HR sở hữu tin, có ≥ 1 hồ sơ chưa chấm
 - **Luồng chính**:
@@ -171,6 +192,8 @@ chặn thao tác vì thiếu điểm AI.
 - **Kết quả**: mỗi Application có `AiScore` (hoặc trạng thái "Không chấm được")
 
 ### UC-04: HR xếp phỏng vấn + AI gợi ý câu hỏi
+
+- **Yêu cầu** (`phan-tich.md`): FR-15
 
 - **Tác nhân**: HR
 - **Tiền điều kiện**: Application chưa kết thúc (`Applied`, `Screening` hoặc `Interview`); HR sở
@@ -192,6 +215,8 @@ chặn thao tác vì thiếu điểm AI.
 - **Kết quả**: Interview được lưu, câu hỏi đính kèm, ứng viên nhận email (hoặc HR gửi lại sau)
 
 ### UC-05: Ứng viên xem điểm phù hợp trước khi nộp
+
+- **Yêu cầu** (`phan-tich.md`): FR-06, FR-19, FR-22 · NFR-06, NFR-07, NFR-10
 
 - **Tác nhân**: Ứng viên
 - **Tiền điều kiện**: Đăng nhập, đã có CV
@@ -219,6 +244,8 @@ chặn thao tác vì thiếu điểm AI.
 
 ### UC-06: Quên mật khẩu
 
+- **Yêu cầu** (`phan-tich.md`): FR-02 · NFR-02
+
 - **Tác nhân**: Ứng viên hoặc HR
 - **Tiền điều kiện**: không (chưa đăng nhập được)
 - **Luồng chính**:
@@ -237,6 +264,8 @@ chặn thao tác vì thiếu điểm AI.
 - **Kết quả**: đổi được mật khẩu mà không cần admin can thiệp
 
 ### UC-12: Ứng viên xoá tài khoản và dữ liệu cá nhân
+
+- **Yêu cầu** (`phan-tich.md`): FR-09 · RB10
 
 Bổ sung sau khảo sát v2 (NC-12): Luật Bảo vệ dữ liệu cá nhân và Nghị định 356/2025/NĐ-CP (hiệu lực
 01/01/2026, thay NĐ 13/2023) cho chủ thể dữ liệu quyền yêu cầu xoá dữ liệu của mình.
@@ -268,7 +297,27 @@ Bổ sung sau khảo sát v2 (NC-12): Luật Bảo vệ dữ liệu cá nhân v�
 - **Kết quả**: ứng viên không đăng nhập lại được; có thể đăng ký lại bằng chính email cũ; HR vẫn
   thấy hồ sơ trong tin nhưng tên là "Ứng viên đã xoá dữ liệu", không có email, không tải được CV.
 
+### UC-13: Xoá hồ sơ hết thời hạn lưu trữ (mới, 19/12/2026)
+
+Bổ sung sau khảo sát bản chốt (`khao-sat.md` 2.6): Luật Bảo vệ dữ liệu cá nhân 2025 yêu cầu nhà tuyển dụng
+xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, RB10. **Chưa cài đặt.**
+
+- **Tác nhân**: Bộ hẹn giờ (Worker), chạy hằng ngày
+- **Tiền điều kiện**: thời hạn lưu trữ đã cấu hình (câu hỏi C1 ở `phan-tich.md` 3.9)
+- **Luồng chính**:
+  1. Tìm các `Application` ở trạng thái **Từ chối** có thời điểm chuyển trạng thái cũ hơn thời hạn
+  2. Với mỗi hồ sơ: xoá ghi chú HR; với CV chỉ dùng cho hồ sơ này và ứng viên không còn dùng → xoá nội
+     dung trích xuất và file như UC-12; giữ trạng thái, thời điểm, điểm AI (đã sinh từ `AnonymizedCv`)
+  3. Lưu một lần; sau khi lưu mới xoá file trên đĩa
+  4. Ghi log số hồ sơ đã xử lý
+- **Luồng phụ**:
+  - CV còn dùng cho hồ sơ khác chưa hết hạn → giữ CV, chỉ xoá phần riêng của hồ sơ này
+  - Chạy lại nhiều lần không làm gì thêm (idempotent)
+- **Kết quả**: HR vẫn thấy hồ sơ trong thống kê nhưng không còn đọc được nội dung CV
+
 ## 7. Ràng buộc và phi chức năng
+
+> Bảng đầy đủ có mã và tiêu chí đo: `phan-tich.md` 3.5 (NFR-01…NFR-14). Mục này giữ lại phần giải thích.
 
 - **Bảo mật:** Ứng viên chỉ được đọc/ghi trên `candidate_id = user.candidate_id` của mình. HR
   chỉ được thao tác trên tin mà mình là owner. (RB8)
