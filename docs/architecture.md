@@ -230,8 +230,9 @@ với định vị "mở ngành mới chỉ cần thêm 1 Industry Pack".
   sang `SkillVocabulary` (mỗi instance một pack).
 - **Pack IT giữ nguyên tuyệt đối**: danh mục chuyển nguyên văn sang `it.json` (test
   `Pack_IT_giu_dung_danh_muc_cu_va_thu_tu_cu`), `promptContext` rỗng nên prompt IT giữ từng byte,
-  `PromptVersion` vẫn `scoring-v1` nên **cache cũ vẫn dùng được**. Pack khác có `PromptVersion`
-  riêng (`scoring-v1+marketing.v1`) → điểm ngành này không bao giờ trúng cache của ngành kia.
+  `PromptVersion` là phiên bản trần (lúc thêm Industry Pack là `scoring-v1`; từ 19/12/2026 là `scoring-v2`
+  sau khi chống prompt injection — xem `ai-integration.md` mục 2.3). Pack khác có `PromptVersion`
+  riêng (`scoring-v2+marketing.v1`) → điểm ngành này không bao giờ trúng cache của ngành kia.
 - Pack `marketing` ở mức **demo**: chứng minh kiến trúc, **chưa benchmark** độ chính xác.
 
 **Phương án đã cân nhắc và loại bỏ:**
