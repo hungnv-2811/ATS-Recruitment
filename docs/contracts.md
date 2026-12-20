@@ -330,7 +330,13 @@ public record ScorePreviewResponse(int Score, string Summary,
                                     IReadOnlyList<string> Gaps,
                                     string AdapterUsed,   // tầng nào tạo ra điểm này
                                     bool CacheHit,
-                                    int PreviewRemainingToday);
+                                    int PreviewRemainingToday,
+                                    FitGuidanceDto Guidance);  // hướng dẫn đọc điểm (FR-AI-01)
+
+public record FitGuidanceDto(string Level,              // "Strong" | "Partial" | "Low"
+                             int RecommendThreshold,    // 75
+                             bool KeywordStuffingSuspected,
+                             IReadOnlyList<string> RepeatedSkills);
 
 public record StartScreeningRequest(Guid JobId);
 public record ScreeningJobDto(Guid Id, int TargetCount, int DoneCount, int FailedCount,
@@ -526,7 +532,8 @@ không trích được chữ.
 | PUT | `/api/interviews/{id}/questions` | HR chủ tin | `SaveQuestionsRequest(Questions)` → `204` |
 | GET | `/api/interviews/{id}/questions` | HR chủ tin | → `InterviewQuestionDto[]` |
 
-- `ScorePreviewResponse(Score, Summary, Strengths, Gaps, AdapterUsed, CacheHit, PreviewRemainingToday)`
+- `ScorePreviewResponse(Score, Summary, Strengths, Gaps, AdapterUsed, CacheHit, PreviewRemainingToday, Guidance)`
+- `FitGuidanceDto(Level, RecommendThreshold, KeywordStuffingSuspected, RepeatedSkills)` — `Level` ∈ `Strong` (≥ 75) / `Partial` (50–74) / `Low` (< 50). Thêm cuối record nên client cũ đọc JSON vẫn chạy.
 - `ScreeningJobDto(Id, JobId, TargetCount, DoneCount, FailedCount, Status, StartedAt, FinishedAt)` — `Status` ∈ `Queued`/`Running`/`Done`/`Cancelled`
 - `AiScoreDto(ApplicationId, Score, Summary, Strengths, Gaps, AdapterUsed, ScreeningStatus, ScoredAt)`
 - `InterviewQuestionDto(Category, Question, Source)`
