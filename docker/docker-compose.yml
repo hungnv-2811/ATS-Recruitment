@@ -28,6 +28,9 @@ x-app-common: &app-common
   FileStorage__RootPath: "/app/data/cvs"
   # --- AI: api (preview UC-05) và worker (sàng lọc lô) PHẢI giống nhau, nên chỉ ở đây ---
   AiProvider: "${AI_PROVIDER:-Fake}"
+  # Industry Pack (ADR-4): "it" (mặc định, đã benchmark) | "marketing" (demo). Lệch giữa api và
+  # worker thì preview và sàng lọc lô chấm theo hai bộ kỹ năng khác nhau — nên chỉ khai báo ở đây.
+  Ai__Industry: "${AI_INDUSTRY:-it}"
   OpenAI__ApiKey: "${OPENAI_API_KEY}"
   OpenAI__Model: "${OPENAI_MODEL:-gpt-4o-mini}"
   Ai__PreviewTimeoutSeconds: "30"
