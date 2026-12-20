@@ -1,11 +1,12 @@
 # Chương 3 — Phân tích yêu cầu
 
-> Bản 19/12/2026 · Nhóm 3 · Gốc: `khao-sat.md` (chốt 19/12/2026). Giữ cấu trúc 3.1–3.5 và mã RB1–RB9 của
-> báo cáo `BaoCao_ATS_Nhom3.docx` để đồng bộ; bổ sung mã yêu cầu (FR, NFR), RB10, truy vết về khảo sát và
-> trạng thái so với code hiện tại. Đặc tả từng use case: `use-cases.md`.
+> Bản 19/12/2026, cập nhật 20/12/2026 (§3.10 QĐ-D1…D8) · Nhóm 3 · Gốc: `khao-sat.md` (chốt 19/12/2026).
+> Giữ cấu trúc 3.1–3.5 và mã RB1–RB9 của báo cáo `BaoCao_ATS_Nhom3.docx` để đồng bộ; bổ sung mã yêu cầu
+> (FR, NFR), RB10, truy vết về khảo sát và trạng thái so với code hiện tại. Đặc tả từng use case:
+> `use-cases.md`.
 >
 > Cột **Trạng thái** chỉ là đánh giá hiện trạng, **chưa phải quyết định giữ code**. Quyết định Giữ / Sửa
-> nằm ở `ra-soat.md`, và chỉ chốt sau khi nhóm duyệt tài liệu này.
+> / Viết mới ghi ở `tieu-chi-danh-gia-code.md` sau khi đọc code theo từng tiêu chí.
 
 ## 3.1. Tác nhân
 
@@ -61,11 +62,11 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 
 | Mã | Yêu cầu | Use case | Nguồn khảo sát | Trạng thái |
 |---|---|---|---|---|
-| FR-19 | Ghi **nhật ký mỗi lần chấm**: người yêu cầu, tin, mã băm CV, xem trước hay lô, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm | UC-05, UC-03 | 2.6 (EU AI Act: lưu vết) | Chưa (chỉ có dòng log console) |
-| FR-20 | Từ FR-19, tính MT1: lượt xem trước dẫn tới "không nộp" / "nộp CV khác" / "nộp" | — | 2.2 (Q3, MT1) | Chưa |
+| FR-19 | Ghi **nhật ký mỗi lần chấm**: người yêu cầu, tin, CV (`cv_id` và mã băm), xem trước hay lô, trúng cache hay chấm mới, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm. Khi UC-12 chạy thì ẩn danh `user_id`, `cv_id`, không xoá dòng (QĐ-D6) | UC-05, UC-03, UC-12 | 2.6 (EU AI Act: lưu vết) | Chưa (chỉ có dòng log console) |
+| FR-20 | Từ FR-19, tính MT1: lượt xem trước dẫn tới "nộp" / "nộp CV khác" / "không nộp" trong **72 giờ** (QĐ-D4) | — | 2.2 (Q3, MT1) | Chưa |
 | FR-21 | Ẩn danh hồ sơ bị **Từ chối** sau **30 ngày**; nếu ứng viên đã đồng ý giữ hồ sơ thì sau **12 tháng**; ứng viên rút đồng ý thì xử lý ngay (QĐ-C1). Thời hạn là cấu hình, mặc định như trên | UC-13 | 2.6 (Luật BVDLCN Điều 25) | Một phần: có `RetentionPolicy` + test; chưa có job Worker và cột đồng ý |
-| FR-22 | Mỗi cặp CV–tin có **một điểm chính thức** theo quy tắc QĐ-C2: điểm của tầng cao nhất đã chấm thành công cho đúng nội dung CV và JD hiện tại; điểm Từ khoá/Ngữ nghĩa là **tạm thời** và tự nâng lên khi tầng AI chấm được; ứng viên và HR đọc cùng một bản ghi; mọi lần đổi điểm có trong nhật ký FR-19 | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Có: `ScoreTier`, chấm lại lỗi không xoá điểm, nhãn "tạm thời" ở cả hai phía; nhật ký đổi điểm chờ FR-19 |
-| FR-24 | Chọn ngành cho cả hệ thống bằng cấu hình; có ít nhất 2 ngành chạy được | — | 2.2 (Q2, MT4) | Có *(Phần 4: IT đầy đủ, Marketing bản demo)* |
+| FR-22 | Mỗi cặp CV–tin có **một điểm chính thức** theo quy tắc QĐ-C2: điểm của tầng cao nhất đã chấm thành công cho đúng nội dung CV và JD hiện tại; điểm Từ khoá/Ngữ nghĩa là **tạm thời** và được thay khi **một lần chấm sau** (xem trước hoặc lô) ra tầng cao hơn — không có tiến trình tự chấm lại (QĐ-D5); ứng viên và HR đọc cùng một bản ghi; mọi lần đổi điểm có trong nhật ký FR-19 | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Có: `ScoreTier`, chấm lại lỗi không xoá điểm, nhãn "tạm thời" ở cả hai phía; nhật ký đổi điểm chờ FR-19 |
+| FR-24 | Chọn ngành cho cả hệ thống bằng cấu hình; có ít nhất 2 ngành chạy được; MT4 chứng minh bằng hai lần chạy đổi `AI_INDUSTRY`, cần giảng viên xác nhận (QĐ-D8) | — | 2.2 (Q2, MT4) | Có *(Phần 4: IT đầy đủ, Marketing bản demo)* |
 
 ### e) Bỏ khỏi phạm vi (use case cũ có nhắc, code chưa có, khảo sát không đòi)
 
@@ -178,11 +179,11 @@ Mỗi yêu cầu có **tiêu chí đo** để giai đoạn Kiểm thử chứng 
 | NFR-01 | Bảo mật | Phân quyền theo vai ở API và router; ứng viên chỉ thấy dữ liệu của mình, HR chỉ thao tác trên tin của mình (RB8) | Mọi truy cập chéo trả 403/404 | `tn-sec-idor.sh` + test tích hợp | Chưa chạy kiểm chứng |
 | NFR-02 | Bảo mật | Mật khẩu băm BCrypt; token đặt lại lưu hash | Không có mật khẩu/token thô trong DB | Test + đọc schema | Có |
 | NFR-03 | Dữ liệu cá nhân | Không CV thô nào tới AI; chỉ `AnonymizedCv` (RB3) | ArchitectureTests xanh | CI | Có |
-| NFR-04 | Dữ liệu cá nhân | **Mới:** chất lượng ẩn danh, ngưỡng theo nhóm (QĐ-C3) | Trên **tập kiểm tra giữ riêng** ≥ 200 mẫu: định danh có định dạng (email, SĐT, CCCD, link) và thuộc tính nhạy cảm (năm sinh, tuổi, giới tính) chặn **100%**; tên người và địa chỉ chặn **≥ 90%**; **0** kỹ năng/mốc kinh nghiệm bị xoá nhầm; báo cáo kèm khoảng tin cậy 95% | TN-AI1 mở rộng thành test CI | Một phần: 19/21 = 90% trên tập phát triển (`AnonymizerRegressionTests`); chưa có tập kiểm tra 200 mẫu |
+| NFR-04 | Dữ liệu cá nhân | **Mới:** chất lượng ẩn danh, ngưỡng theo nhóm (QĐ-C3) | Trên **tập kiểm tra giữ riêng** ≥ 200 mẫu: định danh có định dạng (email, SĐT, CCCD, link) và thuộc tính nhạy cảm (năm sinh, tuổi, giới tính) chặn **100%**; tên người và địa chỉ chặn **≥ 90%**; **0** kỹ năng/mốc kinh nghiệm bị xoá nhầm; báo cáo kèm khoảng tin cậy 95% | TN-AI1 mở rộng thành test CI; tập mẫu theo QĐ-D3 (150 phát triển + 50 kiểm tra) | Một phần: 19/21 = 90% trên tập phát triển (`AnonymizerRegressionTests`); chưa có tập kiểm tra 200 mẫu |
 | NFR-05 | Công bằng | **Mới:** điểm không phụ thuộc tên, giới tính, tuổi, địa chỉ (QĐ-C3) | Mức 1: cặp CV chỉ khác các trường đó phải cho **`AnonymizedCv` giống hệt từng ký tự**, nên điểm giống hệt ở mọi tầng (chênh 0). Mức 2: trên tập tổng hợp có nhãn giới tính, **tỷ lệ tác động** (impact ratio) của tỷ lệ đạt trên trung vị ≥ **0,8** cho mọi nhóm | Test cặp CV (mức 1, chạy trong CI); kiểm toán tập tổng hợp (mức 2, mỗi khi đổi prompt hoặc mô hình) | Mức 1 có test (`FairnessCounterfactualTests`); mức 2 chưa |
 | NFR-06 | Chi phí | Cache theo nội dung CV + JD + mô hình + prompt; hạn mức 20 lượt xem/ngày, 5 lô/ngày (RB2) | 200 request đồng thời cho qua đúng 20 | TN-DB2 + test | Có |
 | NFR-07 | Thời gian | Lô bất đồng bộ có tiến độ; thao tác đơn timeout cứng 30 s | Preview ≤ 30 s; lô 100 CV ≤ 30 phút **kể cả khi OpenAI không phản hồi** | TN-NET1 | Chưa đạt (~50 phút) |
-| NFR-08 | Tin cậy | **Mới:** Worker chết hoặc tắt không làm mất việc, không kẹt trạng thái | 0 việc mất; 0 hồ sơ kẹt "Đang chấm"; tiến độ không vượt 100% | TN-Q1, TN-Q2 | Chưa đạt |
+| NFR-08 | Tin cậy | **Mới:** Worker chết hoặc tắt không làm mất việc, không kẹt trạng thái | 0 việc mất; 0 hồ sơ kẹt "Đang chấm"; tiến độ không vượt 100% | TN-Q1, TN-Q2; cài bằng Redis Streams (QĐ-D7) | Chưa đạt |
 | NFR-09 | Hiệu năng | **Mới:** danh sách xếp hạng không kéo toàn văn CV | 5.000 hồ sơ: truy vấn ≤ 20 ms, có phân trang | TN-DB1 | Chưa đạt (86 ms, 39 MB) |
 | NFR-10 | Tính chính trực của điểm | Mọi chỗ hiện điểm kèm nguồn (AI / Ngữ nghĩa / Từ khoá) | 100% response và màn hình | ArchitectureTests + test UI | Có |
 | NFR-11 | An toàn AI | **Mới:** chỉ thị chèn trong CV không điều khiển được điểm | Điểm không tăng ≥ 15 khi thêm chỉ thị | TN-AI3b (cần OpenAI) | Có lớp chống (prompt v2, `PromptInjectionTests`); chưa đo trên OpenAI |
