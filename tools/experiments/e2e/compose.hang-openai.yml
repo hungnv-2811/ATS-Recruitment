@@ -1,0 +1,13 @@
+# Override CHI DUNG CHO THI NGHIEM: "OpenAI chet nhung khong tu choi" (blackhole).
+# api.openai.com -> 10.255.255.1 (IP khong dinh tuyen): goi TCP treo cho toi khi het ngan sach 30s.
+# Dung:  EXTRA_COMPOSE="-f tools/experiments/e2e/compose.hang-openai.yml" bash tools/experiments/e2e/<tn>.sh
+# Xong thi chay lai stack binh thuong: docker compose -f docker/docker-compose.yml up -d
+services:
+  api:
+    environment: &hang
+      AiProvider: "OpenAI"
+      OpenAI__ApiKey: "sk-thi-nghiem-khong-phai-key-that"
+    extra_hosts: ["api.openai.com:10.255.255.1"]
+  worker:
+    environment: *hang
+    extra_hosts: ["api.openai.com:10.255.255.1"]
