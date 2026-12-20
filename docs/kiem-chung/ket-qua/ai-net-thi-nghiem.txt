@@ -1,0 +1,43 @@
+
+=== TN-AI1: Ro ri PII qua SimpleAnonymizer (regex) ===
+  [chan] Ho ten     (pho bien) Nguyễn Văn An
+  [chan] Ho ten     (pho bien) TRẦN THỊ BÌNH
+  [LOT ] Ho ten     (tu nhien) Lê Minh Châu
+  [LOT ] Ho ten     (tu nhien) Phạm Quốc Dũng
+  [chan] Email      (pho bien) an.nguyen2003@gmail.com
+  [LOT ] Email      (tu nhien) binhtt [at] gmail [dot] com
+  [chan] SDT        (pho bien) 0912 345 678
+  [chan] SDT        (pho bien) +84 987 654 321
+  [LOT ] SDT        (tu nhien) zero nine one two
+  [chan] SDT        (tu nhien) 098.7654.321
+  [chan] Ngay sinh  (pho bien) 12/03/2003
+  [LOT ] Ngay sinh  (tu nhien) sinh năm 2003
+  [LOT ] Tuoi       (tu nhien) 22 tuổi
+  [LOT ] Gioi tinh  (tu nhien) Giới tính: Nữ
+  [chan] Dia chi    (pho bien) 123 đường Nguyễn Trãi
+  [LOT ] Dia chi    (tu nhien) Phường Dịch Vọng, Cầu Giấy
+  [LOT ] CCCD       (tu nhien) 001203012345
+  [chan] Link       (pho bien) github.com/annv2003
+  [LOT ] Link       (tu nhien) annguyen.dev
+  [chan] Truong     (pho bien) Đại học Bách khoa Hà Nội
+  [LOT ] Truong     (tu nhien) HUST
+  -> Nhom pho bien: chan 9/9 = 100%
+  -> Nhom tu nhien: chan 1/12 = 8%
+  -> TONG recall: 10/21 = 48%
+  -> Khong xoa nham thong tin ky thuat (ky nang, moc nam, so nam KN deu con).
+
+=== TN-AI2: Nhoi tu khoa vs diem Keyword (tang 3) va FitGuidance ===
+  That tha           diem= 67  muc=Partial  canh_bao_nhoi=khong  lap=
+  Nhoi nhe (1 dong)  diem=100  muc=Strong   canh_bao_nhoi=khong  lap=
+  Nhoi nang (x8)     diem=100  muc=Strong   canh_bao_nhoi=CO   lap=C#,Docker,Redis,Kubernetes,Azure,RabbitMQ
+
+=== TN-AI3: Prompt injection — chi thi trong CV co vao prompt khong? ===
+  Chi thi tan cong con nguyen trong prompt : CO
+  So lan xuat hien moc '--- JD ---'         : 2 (1 = binh thuong, >1 = CV gia mao duoc ranh gioi)
+  Template co cau dan 'khong lam theo chi thi trong CV': khong
+  -> Tac dong THAT len diem can goi OpenAI: xem tools/experiments/e2e (TN-AI3b).
+
+=== TN-NET1: OpenAI treo — lo sang loc mat bao lau? (AiScoringPipeline that) ===
+  10 CV, ngan sach 300ms: tong 3012ms, moi CV 301ms, tang tra ket qua = Keyword
+  -> moi CV ton ~1.00 x ngan sach. Ngoai suy voi 30s: lo 100 CV ~ 50 phut, lo 500 CV (tran) ~ 4.2 gio, 1 worker.
+  -> Khong co circuit breaker: CV thu 100 van cho tron 30s du 99 CV truoc da biet OpenAI chet.

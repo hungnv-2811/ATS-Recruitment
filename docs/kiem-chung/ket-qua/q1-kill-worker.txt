@@ -1,0 +1,9 @@
+[rpop] Da xep 30 viec. Moi viec mat 0.3s. Kill -9 worker sau 1.0s.
+  Sau khi kill: done=2  con trong queue=27  processing=0
+  Sau khi chay lai: ung vien co diem=29/30  MAT=1  so lan xu ly=29 (trung lap=0)
+[lmove] Da xep 30 viec. Moi viec mat 0.3s. Kill -9 worker sau 1.0s.
+  Sau khi kill: done=2  con trong queue=27  processing=1
+  Sau khi chay lai: ung vien co diem=30/30  MAT=0  so lan xu ly=30 (trung lap=0)
+[lmove] Da xep 30 viec. Moi viec mat 0.3s. Kill -9 worker sau 1.0s.
+  Sau khi kill: done=3  con trong queue=27  processing=1
+  Sau khi chay lai: ung vien co diem=30/30  MAT=0  so lan xu ly=31 (trung lap=1)

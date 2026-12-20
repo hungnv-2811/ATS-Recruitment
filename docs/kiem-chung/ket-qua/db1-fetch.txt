@@ -1,0 +1,11 @@
+SELECT 5000
+Timing is on.
+Time: 108.203 ms
+-- (A) entity day du x3 (nhu EF hien tai)
+Time: 89.236 ms
+Time: 86.980 ms
+Time: 87.331 ms
+-- (B) chi (id, name) x3 (projection)
+Time: 7.026 ms
+Time: 5.475 ms
+Time: 5.313 ms

@@ -1,0 +1,10 @@
+200 request dong thoi, han muc 20
+-- lan 1
+(A) doc-sua-ghi            cho qua= 200  dem_trong_DB=   3  (ky vong 20)  => SAI
+(B) atomic upsert (repo)   cho qua=  20  dem_trong_DB=  20  (ky vong 20)  => DUNG
+-- lan 2
+(A) doc-sua-ghi            cho qua= 200  dem_trong_DB=   2  (ky vong 20)  => SAI
+(B) atomic upsert (repo)   cho qua=  20  dem_trong_DB=  20  (ky vong 20)  => DUNG
+-- lan 3
+(A) doc-sua-ghi            cho qua= 200  dem_trong_DB=   4  (ky vong 20)  => SAI
+(B) atomic upsert (repo)   cho qua=  20  dem_trong_DB=  20  (ky vong 20)  => DUNG

@@ -1,0 +1,1 @@
+(B) atomic upsert (repo)   cho qua=  80  dem_trong_DB=  80  (ky vong 20)  => SAI
