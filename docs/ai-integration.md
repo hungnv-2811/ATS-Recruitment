@@ -28,7 +28,7 @@ Input: rawCv (text từ PDF/DOCX) + JobRequirement (JD)
    ▼
 [2] IAnonymizer.AnonymizeAsync — bỏ tên, SĐT, email, địa chỉ, tên trường/công ty
    │  → AnonymizedCv (value object, ctor internal, compile-time guarantee)
-   │  ⚠ Port VÀ bản hiện thực regex đều nằm trong AiScreening.Domain — xem mục 3
+   │  Port VÀ bản hiện thực regex đều nằm trong AiScreening.Domain — xem mục 3
    │
    ▼
 [3] Tính CacheKey = SHA256(cvText, jdText, modelVersion, promptVersion)
@@ -188,7 +188,7 @@ public interface IPiiRedactor
 trước, rồi chạy tiếp regex như lưới an toàn, rồi mới bọc thành `AnonymizedCv`:
 
 ```
-rawCv ──► LlmPiiRedactor ──► regex (lưới thứ hai) ──► AnonymizedCv
+rawCv ──> LlmPiiRedactor ──> regex (lưới thứ hai) ──> AnonymizedCv
           (Infrastructure)    (Domain)                 (chỉ Domain tạo được)
 ```
 
@@ -296,6 +296,32 @@ Vì vậy `adapter_used` **không phải cột debug**, nó là một phần c�
 
 Đây cũng là câu hỏi dễ bị hỏi nhất khi bảo vệ: *"ba tầng fallback cho ba thang điểm khác nhau,
 HR phân biệt bằng cách nào?"*
+
+### Hướng dẫn đọc điểm cho ứng viên (FR-AI-01)
+
+Một con số trần không đủ cho ứng viên (khảo sát v2: NC-01, NC-02; Huntr Q3/2026: 37% không biết sửa
+gì trong CV). Màn xem độ phù hợp trả thêm `Guidance`, tính bằng `Scoring/FitGuidance.cs` — hàm
+thuần, không gọi AI, không trừ lượt, chạy lại cả khi trúng cache:
+
+| Mức | Điều kiện | UI hiển thị |
+|---|---|---|
+| `Strong` | điểm ≥ 75 | "Khuyến nghị nộp" |
+| `Partial` | 50 – 74 | "Khớp một phần" + nhắc xem mục Còn thiếu |
+| `Low` | < 50 | "Khớp còn ít" — vẫn cho nộp |
+
+Ngưỡng 75 lấy từ khuyến nghị công khai của Jobscan (khảo sát v2, mục 1.4); 50 là mốc "khớp một nửa"
+đã có trong prompt `scoring-v1`.
+
+**Cảnh báo nghi nhồi từ khoá** (`KeywordStuffingSuspected`) bật khi một trong hai:
+- một kỹ năng của JD xuất hiện ≥ 6 lần trong CV đã ẩn danh;
+- tổng số lần nhắc kỹ năng của JD ≥ 15% số từ của CV (chỉ xét CV ≥ 80 từ).
+
+Đây là heuristic để **nhắc ứng viên**, không trừ điểm, không lưu, HR không thấy. Lý do có cảnh báo:
+tầng Keyword cho điểm cao hơn khi CV lặp từ, và Jobscan cũng cảnh báo "over-optimized resume".
+Đếm dùng `SkillCatalog.CountMentions`: mỗi vị trí trong văn bản chỉ tính một lần, nên "Node.js"
+không bị đếm thêm cho alias "Node".
+
+UI luôn kèm câu: điểm là mức khớp theo cách chấm của hệ thống, **không phải xác suất được tuyển**.
 
 ## 6. Testing
 
