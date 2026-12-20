@@ -373,6 +373,18 @@ ALTER TABLE recruitment.applications ADD CONSTRAINT fk_applications_cv_owner
 
 Không có `ON DELETE CASCADE` xuyên module: `users` và `applications` không bao giờ bị xoá vật lý.
 
+**Xoá dữ liệu cá nhân (UC-12, NĐ 356/2025) không phá ràng buộc trên** — xoá *nội dung*, giữ *dòng*:
+
+| Bảng | Khi ứng viên xoá dữ liệu |
+|---|---|
+| `identity.users` | giữ dòng; `email` = `deleted-<id>@erased.invalid` (vẫn UNIQUE), `full_name`, `password_hash` thay, `is_active = false` |
+| `recruitment.candidates` | giữ dòng; xoá `full_name`, `phone`, `address` |
+| `recruitment.cvs` | không đơn nào dùng → **xoá dòng**; có đơn dùng → giữ dòng, `file_path = '(erased)'`, `extracted_text = ''` |
+| `recruitment.applications` | giữ trạng thái và thời điểm; `hr_note = NULL` |
+| `aiscreening.*` | giữ — sinh từ CV đã ẩn danh, không còn nối được tới một người |
+
+Không cần migration: mọi cột đã có.
+
 **Sinh lại migration** (máy Windows bật Smart App Control chặn `dotnet ef` nạp DLL → chạy trong WSL):
 `dotnet tool restore` rồi
 `dotnet dotnet-ef migrations add <Tên> --project src/Shared/ATS.Persistence --startup-project src/Hosts/ATS.Api`.
