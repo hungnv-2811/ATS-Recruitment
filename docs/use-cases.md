@@ -303,9 +303,9 @@ Bổ sung sau khảo sát bản chốt (`khao-sat.md` 2.6): Luật Bảo vệ d�
 xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, RB10. **Chưa cài đặt.**
 
 - **Tác nhân**: Bộ hẹn giờ (Worker), chạy hằng ngày
-- **Tiền điều kiện**: thời hạn lưu trữ đã cấu hình (câu hỏi C1 ở `phan-tich.md` 3.9)
+- **Tiền điều kiện**: thời hạn cấu hình; mặc định 30 ngày sau "Từ chối", 12 tháng nếu ứng viên đã đồng ý giữ hồ sơ (QĐ-C1, `phan-tich.md` 3.9)
 - **Luồng chính**:
-  1. Tìm các `Application` ở trạng thái **Từ chối** có thời điểm chuyển trạng thái cũ hơn thời hạn
+  1. Tìm các `Application` ở trạng thái **Từ chối** có thời điểm chuyển trạng thái cũ hơn thời hạn áp dụng cho hồ sơ đó (30 ngày, hoặc 12 tháng nếu có đồng ý chưa bị rút)
   2. Với mỗi hồ sơ: xoá ghi chú HR; với CV chỉ dùng cho hồ sơ này và ứng viên không còn dùng → xoá nội
      dung trích xuất và file như UC-12; giữ trạng thái, thời điểm, điểm AI (đã sinh từ `AnonymizedCv`)
   3. Lưu một lần; sau khi lưu mới xoá file trên đĩa
