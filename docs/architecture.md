@@ -4,7 +4,7 @@
 > Tài liệu này đồng thời là **chương Kiến trúc** của báo cáo học phần.
 
 Chương này trình bày kiến trúc theo bốn tầng quyết định: **(1)** bối cảnh và ràng buộc buộc phải
-chấp nhận, **(2)** ba quyết định kiến trúc cùng phương án thay thế đã cân nhắc và lý do loại bỏ,
+chấp nhận, **(2)** bốn quyết định kiến trúc cùng phương án thay thế đã cân nhắc và lý do loại bỏ,
 **(3)** cấu trúc code cụ thể (thư mục, project, ranh giới), **(4)** những đánh đổi nhóm chấp
 nhận trả giá và dấu hiệu phải xem lại quyết định.
 
@@ -57,7 +57,7 @@ kiến trúc phải lưu ý.
 
 ---
 
-## 2. Ba quyết định kiến trúc (ADR)
+## 2. Bốn quyết định kiến trúc (ADR)
 
 ### ADR-1: **Modular Monolith, không phải microservices**
 
@@ -210,6 +210,45 @@ Adapters giải quyết vấn đề thực.
 
 ---
 
+### ADR-4: Industry Pack — danh mục kỹ năng theo ngành, chọn bằng cấu hình
+
+*Bổ sung sau khảo sát v2 và Project Brief v0.2 (định vị: "pilot IT, kiến trúc đa ngành").*
+
+**Bối cảnh:** `SkillCatalog` viết cứng ~70 kỹ năng IT trong code Domain. Ba chỗ dùng chung nó
+(ẩn danh, phân tích JD, tầng Keyword) nên muốn chạy cho ngành khác thì phải sửa code lõi — trái
+với định vị "mở ngành mới chỉ cần thêm 1 Industry Pack".
+
+**Quyết định:**
+
+- Mỗi ngành là **một file** `src/Modules/AiScreening/ATS.AiScreening.Domain/Industry/Packs/<id>.json`:
+  `id`, `name`, `version`, `promptContext`, `skills[{name, aliases, caseSensitive}]`. File được
+  nhúng vào assembly (EmbeddedResource) — Domain đọc tài nguyên của chính nó, không đọc đĩa.
+- **Một lần triển khai chạy một pack**, chọn bằng `Ai:Industry` (biến `AI_INDUSTRY` trong
+  `docker/.env`, mặc định `it`). `AiScreeningModule` gọi `SkillCatalog.Activate(pack)` lúc khởi
+  động; api và worker đọc cùng một dòng trong `x-app-common` — giống `AiProvider`.
+- `SkillCatalog` giữ nguyên API tĩnh (không chỗ gọi nào phải sửa), phần dựa trên danh mục chuyển
+  sang `SkillVocabulary` (mỗi instance một pack).
+- **Pack IT giữ nguyên tuyệt đối**: danh mục chuyển nguyên văn sang `it.json` (test
+  `Pack_IT_giu_dung_danh_muc_cu_va_thu_tu_cu`), `promptContext` rỗng nên prompt IT giữ từng byte,
+  `PromptVersion` vẫn `scoring-v1` nên **cache cũ vẫn dùng được**. Pack khác có `PromptVersion`
+  riêng (`scoring-v1+marketing.v1`) → điểm ngành này không bao giờ trúng cache của ngành kia.
+- Pack `marketing` ở mức **demo**: chứng minh kiến trúc, **chưa benchmark** độ chính xác.
+
+**Phương án đã cân nhắc và loại bỏ:**
+
+| Phương án | Vì sao loại |
+|---|---|
+| Cột `industry` trên từng `Job`, một instance chạy nhiều ngành | Cần migration, UI chọn ngành, và benchmark mỗi ngành trước khi dám trộn chung một bảng xếp hạng. Vượt phạm vi pilot |
+| Chèn `IVocabulary` qua DI vào mọi chỗ dùng | Phải sửa `SimpleAnonymizer` (Domain, tạo bằng `new` ở nhiều test), parser, adapter, ~100 test — rủi ro cao cuối kỳ cho cùng một kết quả |
+| Đọc pack từ thư mục trên đĩa | Domain phải làm I/O; sai đường dẫn là lỗi lúc chạy. Để phase sau (pack tự thêm không cần build lại) |
+| Fine-tune model riêng cho từng ngành | Ngoài phạm vi (brief v0.2 mục 6) |
+
+**Đánh đổi chấp nhận:** trạng thái tĩnh toàn tiến trình (`SkillCatalog.ActivePack`). Chỉ host gọi
+`Activate`; test **không** gọi (test chạy song song) mà dùng `new SkillVocabulary(pack)`.
+
+**Dấu hiệu phải xem lại:** khi một tổ chức cần tuyển nhiều ngành trong **cùng một** instance →
+chuyển sang cột `industry` trên `Job` + vocabulary chèn qua DI.
+
 ## 3. Cấu trúc code
 
 Solution `ATS.sln` chia làm **4 vùng**: `Shared`, `Modules`, `Hosts`, `Tests`.
@@ -228,7 +267,7 @@ src/
 │   │   ├── ATS.Recruitment.Application/ #   Service class + validator (không CQRS đầy đủ)
 │   │   └── ATS.Recruitment.Infrastructure/ # EF repository, LocalFileStorage, SmtpEmailSender
 │   │
-│   ├── AiScreening/                     # ⭐ Lõi AI — giữ Clean Architecture 100%
+│   ├── AiScreening/                     # Lõi AI — giữ Clean Architecture 100%
 │   │   ├── ATS.AiScreening.Domain/      #   AiScore, ScreeningJob, InterviewQuestion, CacheKey,
 │   │   │                                #   AnonymizedCv (ctor internal) + IAnonymizer +
 │   │   │                                #   SimpleAnonymizer + IPiiRedactor  ← xem ADR-3,

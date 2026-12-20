@@ -323,6 +323,20 @@ không bị đếm thêm cho alias "Node".
 
 UI luôn kèm câu: điểm là mức khớp theo cách chấm của hệ thống, **không phải xác suất được tuyển**.
 
+### Industry Pack (ADR-4)
+
+Danh mục kỹ năng mà ẩn danh, phân tích JD và tầng Keyword dùng chung lấy từ Industry Pack đang
+bật (`Ai:Industry`, mặc định `it`). Pack khác IT thêm một dòng ngữ cảnh ngành vào **đầu** prompt
+chấm điểm và sinh câu hỏi; pack IT không thêm gì (prompt `scoring-v1` giữ nguyên). Cách thêm ngành:
+
+1. Tạo `Industry/Packs/<id>.json` (copy `marketing.json` làm mẫu): mỗi kỹ năng một tên chuẩn +
+   các tên gọi khác; bật `caseSensitive` cho tên dễ nhầm với từ thường (vd. `Go`, `PR`)
+2. `dotnet test --filter IndustryPack` — test tự kiểm alias không trùng giữa hai kỹ năng
+3. Đặt `AI_INDUSTRY=<id>` trong `docker/.env`, build lại api + worker
+4. Ghi rõ trong README nếu ngành đó **chưa benchmark**
+
+`/health` trả thêm trường `industry` để kiểm nhanh api đang chạy pack nào.
+
 ## 6. Testing
 
 - **Unit test**: mock `IAiScoringService` → `FakeAiScoringAdapter` trả điểm cố định (dùng cho
