@@ -16,6 +16,13 @@ theo hoạt động thật trên GitHub.
 
 ## Tiến độ chung theo tuần
 
+> **Ghi chú về ngày tháng (cập nhật 14/12/2026).** Bảng dưới là **phân bổ công việc theo kế hoạch
+> tuần** (`weekly-plan.md`), không phải ngày commit. Mã nguồn của tuần 3–10 được tích hợp vào
+> `main` ngày **16/11/2026** (PR #6, #9) — `git log` là nguồn đúng cho thời điểm và người commit.
+> Các thay đổi sau khảo sát v2 (tháng 12/2026: hướng dẫn đọc điểm, hoạt động gần nhất, xoá dữ
+> liệu cá nhân, Industry Pack, README) đi theo quy trình Issue → nhánh → PR → review; báo cáo các
+> mốc đó ghi ngày nộp thật.
+
 Mốc của từng tuần lấy từ [`weekly-plan.md`](../weekly-plan.md).
 
 | Tuần | Ngày | Mốc | TV1 — Hoạt | TV2 — Tuấn Anh | TV3 — Hùng | TV4 — Tiền |
