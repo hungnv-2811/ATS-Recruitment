@@ -98,6 +98,9 @@ giải thích**, vừa **mở mã nguồn**.
   thừa nhận ATS giá rẻ thường nhiều tính năng hơn
   ([OpenCATS docs](https://opencats-documentation.readthedocs.io/en/latest/introduction.html)).
 
+**So sánh theo từng chức năng:** xem `khao-sat-chuc-nang.md` — ma trận 9 nhóm chức năng × 8 sản phẩm
+và quyết định Theo / Tham khảo / Khác / Bỏ cho từng chức năng con.
+
 **Cách kiểm chứng:** mở từng link, tìm đúng câu mô tả tính năng. Với Jobscan, tự chạy một lần miễn phí với
 CV và JD thật, chụp màn hình đưa vào phụ lục.
 

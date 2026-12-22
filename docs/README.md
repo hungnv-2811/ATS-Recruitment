@@ -6,15 +6,17 @@ thuộc một giai đoạn và phải truy ngược được về giai đoạn t
 ## Thứ tự đọc cho người mới
 
 1. `khao-sat.md` — vì sao sản phẩm tồn tại, đối thủ, luật.
-2. `phan-tich.md` — yêu cầu FR/NFR, ràng buộc, các quyết định QĐ-C và QĐ-D.
-3. `use-cases.md` — từng use case theo bước.
-4. `tieu-chi-danh-gia-code.md` — dùng khi đọc code.
+2. `khao-sat-chuc-nang.md` — làm những chức năng nào, học từ sản phẩm nào.
+3. `phan-tich.md` — yêu cầu FR/NFR, ràng buộc, các quyết định QĐ-C và QĐ-D.
+4. `use-cases.md` — từng use case theo bước.
+5. `tieu-chi-danh-gia-code.md` — dùng khi đọc code.
 
 ## Bản đồ tài liệu
 
 | Giai đoạn | Tài liệu | Nội dung |
 |---|---|---|
 | Khảo sát | `khao-sat.md` | Chương 2: lý do tồn tại, 8 sản phẩm có sẵn, công nghệ họ dùng, điểm khác biệt, pháp lý, phiếu khảo sát |
+| | `khao-sat-chuc-nang.md` | Mục đích → mục tiêu → cây chức năng; ma trận chức năng × 8 sản phẩm; quyết định Theo / Tham khảo / Khác / Bỏ |
 | | `project-brief.md` | Bối cảnh, OKR, USP, phạm vi |
 | Phân tích | `phan-tich.md` | Chương 3: tác nhân, FR-01…FR-24, NFR-01…NFR-14, RB1–RB10, truy vết, QĐ-C1…C3, QĐ-D1…D8 |
 | | `use-cases.md` | Đặc tả UC-01…UC-13, hai chuỗi trạng thái |
