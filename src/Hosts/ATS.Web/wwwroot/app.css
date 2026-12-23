@@ -618,3 +618,7 @@ a.card-title:hover { color: var(--primary); text-decoration: none; }
     .score-legend .legend-row { grid-template-columns: 1fr; gap: 0.3rem; }
     .auth-card { padding: 1.5rem 1.25rem; }
 }
+
+/* FR-23: o dong y xu ly du lieu khi tai CV */
+.consent { display: flex; gap: .5rem; align-items: flex-start; margin-top: .75rem; font-size: .9rem; line-height: 1.4; }
+.consent input { margin-top: .2rem; flex-shrink: 0; }
