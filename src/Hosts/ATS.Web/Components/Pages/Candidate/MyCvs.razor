@@ -20,7 +20,7 @@
                 File (PDF hoặc DOCX, tối đa 5 MB)
                 <InputFile OnChange="OnFileSelected" accept=".pdf,.docx" />
             </label>
-            <button type="button" class="btn btn-primary" disabled="@(_file is null || _uploading)" @onclick="UploadAsync">
+            <button type="button" class="btn btn-primary" disabled="@(_file is null || !_consent || _uploading)" @onclick="UploadAsync">
                 @if (_uploading)
                 {
                     <Spinner />
@@ -28,6 +28,13 @@
                 Tải lên
             </button>
         </div>
+        <label class="consent">
+            <input type="checkbox" @bind="_consent" />
+            Tôi đồng ý cho SmartATS xử lý dữ liệu cá nhân trong CV để chấm độ phù hợp với tin tuyển dụng.
+            Trước khi chấm, CV được <strong>ẩn danh</strong> (bỏ tên, email, số điện thoại, năm sinh, địa chỉ);
+            điểm do <strong>AI</strong> chấm và <strong>chỉ là gợi ý</strong> — quyết định tuyển do HR đưa ra.
+            Bạn có thể xoá CV hoặc toàn bộ tài khoản bất cứ lúc nào.
+        </label>
     </section>
 
     <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
@@ -79,6 +86,7 @@
     private IBrowserFile? _file;
     private string _newName = string.Empty;
     private bool _uploading;
+    private bool _consent;
     private string? _error;
 
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
@@ -128,7 +136,7 @@
 
         _uploading = true;
         var name = string.IsNullOrWhiteSpace(_newName) ? Path.GetFileNameWithoutExtension(_file.Name) : _newName.Trim();
-        var result = await Cvs.UploadAsync(_file, name);
+        var result = await Cvs.UploadAsync(_file, name, _consent);
         _uploading = false;
 
         if (!result.IsSuccess)

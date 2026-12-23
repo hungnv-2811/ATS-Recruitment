@@ -58,7 +58,7 @@ public sealed class CvApi(ApiClient api)
 
     public Task<ApiResult<List<CvDto>>> ListAsync() => api.GetAsync<List<CvDto>>("api/me/cvs");
 
-    public async Task<ApiResult<CvDto>> UploadAsync(IBrowserFile file, string name, CancellationToken ct = default)
+    public async Task<ApiResult<CvDto>> UploadAsync(IBrowserFile file, string name, bool consent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(file);
 
@@ -68,6 +68,7 @@ public sealed class CvApi(ApiClient api)
             string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
         content.Add(stream, "file", file.Name);
         content.Add(new StringContent(name), "name");
+        content.Add(new StringContent(consent ? "true" : "false"), "consent");
 
         return await api.PostContentAsync<CvDto>("api/me/cvs", content, ct);
     }
