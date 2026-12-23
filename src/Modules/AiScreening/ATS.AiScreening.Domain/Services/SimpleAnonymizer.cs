@@ -23,17 +23,25 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
 
     public SimpleAnonymizer(IPiiRedactor? redactor = null) => _redactor = redactor;
 
-    public async Task<AnonymizedCv> AnonymizeAsync(string rawCvText, CancellationToken ct = default)
+    public async Task<AnonymizedCv> AnonymizeAsync(string rawCvText, CandidatePii? known = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rawCvText);
 
+        var raw = PiiSweep.Clean(rawCvText);
+        var sweep = PiiSweep.Collect(raw, known); // thu gia tri TRUOC khi bat ky tang nao xoa nhan
+
         // Tang 1 (tuy chon, phase 2): LLM go PII tinh vi hon.
         var text = _redactor is null
-            ? rawCvText
-            : await _redactor.RedactAsync(rawCvText, ct).ConfigureAwait(false);
+            ? raw
+            : await _redactor.RedactAsync(raw, ct).ConfigureAwait(false);
 
-        // Tang 2 (luon chay): luoi an toan bang regex.
-        text = Redact(text);
+        if (!string.IsNullOrWhiteSpace(known?.Email))
+        {
+            text = text.Replace(known.Email.Trim(), "[EMAIL]", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Tang 2 (luon chay): luoi an toan bang regex, roi quet lai moi vi tri cua gia tri da nhan ra.
+        text = sweep.Apply(Redact(text));
 
         return new AnonymizedCv(
             text,
@@ -58,9 +66,12 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
         text = AgeLabelRegex().Replace(text, m => m.Groups["label"].Value + "[AGE]");
         text = AgeRegex().Replace(text, "[AGE]");
         text = GenderLabelRegex().Replace(text, m => m.Groups["label"].Value + "[GENDER]");
+        // So co "+ma nuoc" truoc CCCD: 12 chu so sau dau + la dien thoai.
+        text = InternationalPhoneRegex().Replace(text, m => m.Value.Count(char.IsAsciiDigit) >= 8 ? "[PHONE]" : m.Value);
         // CCCD/CMND truoc SDT: 12 chu so bat dau bang 0 khong duoc de regex SDT cat doi.
         text = NationalIdRegex().Replace(text, "[ID]");
-        text = PhoneRegex().Replace(text, "[PHONE]");
+        text = LabelledPhoneRegex().Replace(text, m => IsDateLike(m.Value) ? m.Value : m.Groups["label"].Value + "[PHONE]");
+        text = PhoneRegex().Replace(text, m => IsDateLike(m.Value) ? m.Value : "[PHONE]");
         text = AddressLabelRegex().Replace(text, m => m.Groups["label"].Value + "[ADDRESS]");
         text = StreetAddressRegex().Replace(text, "[ADDRESS]");
         text = AdminAreaRegex().Replace(text, "[ADDRESS]");
@@ -69,6 +80,24 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
         text = RedactLeadingName(text);
         return text;
     }
+
+    /// <summary>"05.2019 - 08.2021", "01 2019 - 2020" du chu so nhu SDT nhung la khoang thoi gian.</summary>
+    private static bool IsDateLike(string value) => DateRangeRegex().IsMatch(value);
+
+    // Cac gia tri PiiSweep thu tu van ban goc, dung CHUNG regex voi luot go.
+    internal static IEnumerable<Match> IntroducedNames(string text)
+        => SelfIntroNameRegex().Matches(text).Concat(HonorificNameRegex().Matches(text));
+
+    internal static IEnumerable<Match> Emails(string text) => EmailRegex().Matches(text);
+
+    internal static IEnumerable<Match> StreetAddresses(string text) => StreetAddressRegex().Matches(text);
+
+    internal static IEnumerable<Match> AdminAreas(string text) => AdminAreaRegex().Matches(text);
+
+    internal static IEnumerable<Match> LabelledPhones(string text)
+        => LabelledPhoneRegex().Matches(text).Where(m => !IsDateLike(m.Value));
+
+    internal static IEnumerable<Match> LabelledBirthDates(string text) => BirthDateLabelRegex().Matches(text);
 
     // Tu chuc danh hay dung sau "Tôi là ..." / "anh ..." — gap tu nay thi KHONG phai ten nguoi.
     private static readonly HashSet<string> RoleWords = new(StringComparer.OrdinalIgnoreCase)
@@ -114,13 +143,25 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
     [GeneratedRegex(@"(?:https?://)?(?:[\w-]+\.)?(?:facebook|fb|linkedin|github|zalo)\.(?:com|me)/[^\s,;)\]]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SocialLinkRegex();
 
-    [GeneratedRegex(@"[\w\.\-\+]+@[\w\-]+(\.[\w\-]+)+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"[\w\.\-\+'%]+@[\w\-]+(\.[\w\-]+)+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EmailRegex();
 
-    // SDT VN: 0912345678, 0912 345 678, 091.234.5678, 091-234-5678, +84 912 345 678, (+84) 912345678, 84912345678.
+    // SDT VN: 0912345678, 0912 345 678, 091.234.5678, 0912 - 345 - 678, +84 912 345 678, (+84) 912345678, (028) 3812 3456.
     // Can 9–10 chu so sau dau so: nam "2019 - 2021" hay "5 năm" khong bi nuot.
-    [GeneratedRegex(@"(?<![\w+])(?:\(?\+?84\)?[\s.\-]?|0)\d(?:[\s.\-]?\d){7,9}(?!\d)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![\w+])(?:\(0\d{1,4}\)\s?\d(?:(?:[ \t\u00a0]{0,2}(?:[.\-–][ \t\u00a0]{0,2})?|\r?\n)\d){5,8}|(?:\(?\+?84\)?[\s.\-]?|0)\d(?:(?:[ \t\u00a0]{0,2}(?:[.\-–][ \t\u00a0]{0,2})?|\r?\n)\d){7,9})(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex PhoneRegex();
+
+    // So quoc te: +ma nuoc roi 7–14 chu so nua. Khong nuot "2019 - 2021" hay "06/2024" dung ngay sau.
+    [GeneratedRegex(@"(?<![\w+])\(?\+\d{1,3}\)?(?:[ \t\u00a0]{0,2}(?:[.\-][ \t\u00a0]{0,2})?\(?(?!(?:19|20)\d\d\s*[-–—]\s*(?:19|20|nay|hiện|now|present))(?!\d{1,2}[./\-](?:19|20)\d\d)\d{1,12}\)?){1,7}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex InternationalPhoneRegex();
+
+    // Co nhan thi nhan ca so nuoc ngoai khong co dau +.
+    [GeneratedRegex(@"(?i)(?<label>\b(?:số\s*điện\s*thoại|so\s*dien\s*thoai|điện\s*thoại|dien\s*thoai|di\s*động|di\s*dong|sđt|sdt|đt|phone|tel|hotline|contact\s*number)\s*[:\-]?\s*)(?<v>[+(]?\d(?:[ .\-()]{0,3}\d){8,14})(?!\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex LabelledPhoneRegex();
+
+    // thang/nam, hoac hai nam noi bang gach.
+    [GeneratedRegex(@"(?<!\d)(?:(?:0?[1-9]|1[0-2])[./\-](?:19|20)\d{2}|(?:19|20)\d{2}\s*[\-–—]\s*(?:19|20)\d{2})(?!\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex DateRangeRegex();
 
     [GeneratedRegex(@"(?im)(?<label>\b(?:họ\s*(?:và\s*)?tên|ho\s*(?:va\s*)?ten|full\s*name|name|tên|ten)\s*[:\-]\s*)[^\r\n]+")]
     private static partial Regex NameLabelRegex();
@@ -162,7 +203,7 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
     private static partial Regex SelfIntroNameRegex();
 
     // "anh Phạm Quốc Dũng", "chị Trần Thị Lan", "Mr. John Smith".
-    [GeneratedRegex(@"(?<lead>\b(?:anh|chị|ông|bà|Mr\.?|Ms\.?|Mrs\.?)\s+)(?<name>\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*){1,4})", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<lead>(?<![Tt]iếng\s)\b(?:anh|chị|ông|bà|Mr\.?|Ms\.?|Mrs\.?)\s+)(?<name>\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*){1,4})", RegexOptions.CultureInvariant)]
     private static partial Regex HonorificNameRegex();
 
     // "sinh năm 2003", "SN 2003", "born in 2003".

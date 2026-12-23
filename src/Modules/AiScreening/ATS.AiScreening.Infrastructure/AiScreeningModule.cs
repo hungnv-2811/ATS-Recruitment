@@ -145,6 +145,7 @@ public static class AiScreeningModule
         services.AddScoped<IScreeningJobRepository, EfScreeningJobRepository>();
         services.AddScoped<IInterviewQuestionRepository, EfInterviewQuestionRepository>();
         services.AddScoped<IAiScoreCacheRepository, EfAiScoreCacheRepository>();
+        services.AddScoped<IScoringLogRepository, EfScoringLogRepository>();
         services.AddScoped<IAiUsageQuota, EfAiUsageQuota>();
 
         // --- Application ---
@@ -165,6 +166,7 @@ public static class AiScreeningModule
         // AddScoped thuong (KHONG TryAdd): dang ky sau cung nen ghi de NoOp cua Recruitment.
         services.AddScoped<IApplicationScreeningTrigger, ScreeningTriggerAdapter>();
         services.AddScoped<IApplicationScoreReader, ApplicationScoreReader>();
+        services.AddScoped<IScoringLogAnonymizer, ScoringLogAnonymizer>();
 
         return services;
     }

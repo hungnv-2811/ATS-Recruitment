@@ -252,6 +252,17 @@ chuyển sang cột `industry` trên `Job` + vocabulary chèn qua DI.
 
 ## 3. Cấu trúc code
 
+### 3.0. Các luồng Recruitment bổ sung
+
+Các tiện ích job board vẫn nằm trong `Recruitment` của modular monolith: `saved_jobs` và `followed_hrs`
+là quan hệ ứng viên–tin/HR; truy vấn liên quan dùng quy tắc từ khoá, hình thức và địa điểm ở Application,
+không gọi AI. Ảnh tin lưu qua `IFileStorage`; trước đó `JobImage.Clean` (Domain) kiểm cấu trúc PNG/JPEG/WebP và chỉ
+giữ các đoạn dữ liệu cho phép để bỏ metadata, không giải mã hay nén lại điểm ảnh. Quyền xem tin đóng được kiểm ở service theo HR sở hữu tin hoặc ứng viên
+đã có đơn. Đánh giá phỏng vấn là dữ liệu nội bộ HR; API ẩn trường này trong DTO trả cho ứng viên.
+
+Tạo CV từ biểu mẫu thuộc luồng Recruitment CV: `CvForm.Normalize` (Domain) kiểm dữ liệu, port `ICvDocumentWriter`
+(adapter `OpenXmlCvWriter` ở Infrastructure) sinh DOCX, sau đó dùng cùng cơ chế lưu và trích văn bản CV. Dữ liệu biểu mẫu không được lưu thành bản nháp riêng.
+
 Solution `ATS.sln` chia làm **4 vùng**: `Shared`, `Modules`, `Hosts`, `Tests`.
 
 ```

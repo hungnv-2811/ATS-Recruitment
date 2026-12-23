@@ -37,6 +37,11 @@ builder.Services.Configure<ScreeningWorkerOptions>(
     builder.Configuration.GetSection(ScreeningWorkerOptions.SectionName));
 builder.Services.AddHostedService<ScreeningWorker>();
 
+// UC-13 — mac dinh TAT (Retention:Mode = Off).
+builder.Services.Configure<RetentionWorkerOptions>(
+    builder.Configuration.GetSection(RetentionWorkerOptions.SectionName));
+builder.Services.AddHostedService<RetentionWorker>();
+
 var host = builder.Build();
 
 // Canh bao cau hinh lech — cung thong diep voi API (docs/weekly-plan.md, bang rui ro).

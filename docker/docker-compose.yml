@@ -136,6 +136,9 @@ services:
       # Worker lo phần nặng: sàng lọc hàng loạt (ADR-2) và sinh câu hỏi phỏng vấn (ADR-3).
       # Cùng một literal với api, không thể lệch.
       <<: *app-common
+      # UC-13: xoa ho so Tu choi het han luu tru. KHONG HOAN TAC DUOC nen mac dinh Off; chay DryRun truoc
+      # (chi dem, xem log "retention.run") roi moi dat Delete trong docker/.env.
+      Retention__Mode: "${RETENTION_MODE:-Off}"
     volumes:
       - cv-files:/app/data/cvs
     restart: unless-stopped
@@ -160,6 +163,9 @@ services:
       - api
     environment:
       ApiBaseUrl: "http://api:8080"
+      # Blazor Server chay o may chu: "gio dia phuong" la gio container. Thieu dong nay thi gio hien thi va
+      # gio hen phong van bi lech 7 tieng.
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - "${WEB_PORT:-8081}:8080"
 

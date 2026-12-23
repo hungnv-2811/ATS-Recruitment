@@ -76,6 +76,28 @@ internal sealed class AiScoreCacheEntryConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class ScoringLogEntryConfiguration : IEntityTypeConfiguration<ScoringLogEntry>
+{
+    public void Configure(EntityTypeBuilder<ScoringLogEntry> builder)
+    {
+        builder.ToTable("scoring_logs", AtsDbContext.AiScreeningSchema);
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+
+        builder.Property(x => x.CvHash).HasMaxLength(64).IsRequired();
+        builder.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.AdapterUsed).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.ModelVersion).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.PromptVersion).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.PreviousAdapterUsed).HasMaxLength(20);
+
+        builder.HasIndex(x => new { x.JobId, x.CreatedAt });
+        builder.HasIndex(x => x.ApplicationId);
+        builder.HasIndex(x => x.CvId);
+        builder.HasIndex(x => x.UserId);
+    }
+}
+
 internal sealed class ScreeningJobConfiguration : IEntityTypeConfiguration<ScreeningJob>
 {
     public void Configure(EntityTypeBuilder<ScreeningJob> builder)

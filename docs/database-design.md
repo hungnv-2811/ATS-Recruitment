@@ -21,6 +21,10 @@ erDiagram
     INTERVIEWS ||--o{ INTERVIEW_QUESTIONS : "có nhiều câu hỏi"
     INTERVIEWS ||--o| EVALUATIONS : "có 1 đánh giá"
     JOBS ||--o{ SCREENING_JOBS : "chạy sàng lọc theo tin"
+    CANDIDATES ||--o{ SAVED_JOBS : "lưu tin"
+    JOBS ||--o{ SAVED_JOBS : "được lưu"
+    CANDIDATES ||--o{ FOLLOWED_HRS : "theo dõi"
+    HR_PROFILES ||--o{ FOLLOWED_HRS : "được theo dõi"
     AI_SCORE_CACHE ||--o{ AI_SCORES : "nguồn kết quả (cache theo nội dung)"
     USERS ||--o{ PASSWORD_RESET_TOKENS : "token đặt lại mật khẩu"
     USERS ||--o{ AI_USAGE_QUOTAS : "hạn mức AI theo ngày"
@@ -75,6 +79,21 @@ erDiagram
         string status "Draft|Open|Closed"
         timestamp posted_at
         timestamp closed_at
+        text benefits "nullable"
+        date deadline "nullable"
+        string image_path "nullable"
+    }
+
+    FOLLOWED_HRS {
+        uuid candidate_id PK, FK
+        uuid hr_profile_id PK, FK
+        timestamp followed_at
+    }
+
+    SAVED_JOBS {
+        uuid candidate_id PK, FK
+        uuid job_id PK, FK
+        timestamp saved_at
     }
 
     APPLICATIONS {
@@ -82,6 +101,11 @@ erDiagram
         uuid job_id FK
         uuid candidate_id FK
         uuid cv_id FK "CV nào được nộp cho tin này"
+        timestamp rejected_at "mốc tính thời hạn lưu trữ"
+        timestamp keep_consent_at "null = không đồng ý giữ 12 tháng"
+        string keep_consent_version
+        timestamp keep_consent_withdrawn_at
+        timestamp anonymized_at "UC-13"
         string status "Applied|Screening|Interview|Hired|Rejected"
         text hr_note
         timestamp applied_at
@@ -202,11 +226,13 @@ entity của `Recruitment.Domain` (`ICandidateRepository` nằm ở đó, xem `c
 |---|---|
 | `recruitment.candidates` | Hồ sơ cá nhân của Ứng viên (1-1 với `users` khi role=Candidate) |
 | `recruitment.hr_profiles` | Hồ sơ HR (1-1 với `users` khi role=HR) |
-| `recruitment.cvs` | Nhiều CV/ứng viên — điểm khác biệt so với bản trước |
+| `recruitment.cvs` | Nhiều CV/ứng viên — điểm khác biệt so với bản trước; `consented_at`, `consent_version` (FR-23, `NULL` = chưa đồng ý) |
 | `recruitment.jobs` | Tin tuyển dụng, HR sở hữu |
 | `recruitment.applications` | Bản đơn ứng tuyển: candidate + job + **cv** + trạng thái |
 | `recruitment.interviews` | Buổi phỏng vấn của một application |
 | `recruitment.evaluations` | Đánh giá sau phỏng vấn |
+| `recruitment.saved_jobs` | Tin ứng viên đã lưu; khoá chính `(candidate_id, job_id)`, FK `CASCADE` |
+| `recruitment.followed_hrs` | HR ứng viên đang theo dõi; khoá chính `(candidate_id, hr_profile_id)`, FK `CASCADE` |
 
 ### Schema `aiscreening`
 
@@ -217,6 +243,7 @@ entity của `Recruitment.Domain` (`ICandidateRepository` nằm ở đó, xem `c
 | `aiscreening.screening_jobs` | Lô sàng lọc HR chạy (tracking tiến độ) |
 | `aiscreening.interview_questions` | Câu hỏi phỏng vấn (nguồn: AI/Manual/Template) |
 | `aiscreening.ai_usage_quotas` | Bộ đếm hạn mức AI theo (user, ngày) — hiện thực RB2 |
+| `aiscreening.scoring_logs` | Nhật ký mỗi lần chấm (FR-19): chỉ id, mã băm CV đã ẩn danh, nguồn, mô hình, prompt, điểm, điểm trước; không FK, không tên/email/nội dung CV nhưng `user_id`/`cv_id`/`application_id` nối được tới người (**dữ liệu giả danh**); UC-12 và UC-13 đặt `NULL` ba cột này; index `(job_id, created_at)`, `application_id`, `cv_id`, `user_id` |
 
 ### 2.1. Quy ước tên cột và kiểu (chốt tuần 3)
 
@@ -225,6 +252,8 @@ SQL báo cáo (`ATS.Persistence/Reporting`, TV1) viết tay theo đúng các quy
 
 - Bảng/cột **snake_case tự động** (`UseSnakeCaseNamingConvention`): `HrOwnerId` → `hr_owner_id`.
   Mỗi `IEntityTypeConfiguration` chỉ đặt `ToTable("<tên>", AtsDbContext.<Schema>Schema)`.
+- `jobs.deadline` là `date` (ngày theo lịch Việt Nam, không kèm giờ); "quá hạn" tính lúc đọc
+  (`Job.IsExpired`), **không** đổi `status`. `jobs.benefits` là văn bản tự do. Cả hai không vào prompt AI/khoá cache.
 - **Enum lưu dạng chuỗi** (`HasConversion<string>()`), giá trị đúng tên enum: `jobs.status` ∈
   `Draft|Open|Closed`, `applications.status` ∈ `Applied|Screening|Interview|Hired|Rejected`,
   `ai_scores.screening_status` ∈ `Pending|Processing|Scored|Failed`, `adapter_used` ∈
@@ -242,7 +271,7 @@ SQL báo cáo (`ATS.Persistence/Reporting`, TV1) viết tay theo đúng các quy
 
 | Truy vấn dashboard (`GET /api/reports/dashboard`) | Bảng / cột dùng |
 |---|---|
-| Số tin, tin đang mở | `recruitment.jobs(status, hr_owner_id)` |
+| Số tin, tin đang mở (không gồm tin quá hạn) | `recruitment.jobs(status, deadline, hr_owner_id)` |
 | Đơn theo trạng thái, tỉ lệ Hired, top 5 tin | `recruitment.applications(job_id, status)` ⋈ `jobs` |
 | Điểm AI theo trạng thái / adapter | `aiscreening.ai_scores(application_id, screening_status, adapter_used)` ⋈ `applications` ⋈ `jobs` |
 | Tỉ lệ cache hit (RB2) = `Σhit_count / (Σhit_count + số dòng)` | `aiscreening.ai_score_cache(hit_count)` — luôn toàn hệ thống |
@@ -326,12 +355,17 @@ nhận phải giữ đồng bộ cột đó.
 
 ## 5. Migration
 
-**Hiện trạng:** hai migration.
+**Hiện trạng:** bảy migration.
 
 | Migration | Nội dung |
 |---|---|
 | `20260919131605_InitialCreate` (tuần 2) | Chỉ tạo 3 schema (viết tay — EF không sinh `EnsureSchema` khi model rỗng) |
 | `20261116055018_AddModuleTables` (pha tích hợp) | 14 bảng: `identity` 2, `recruitment` 7, `aiscreening` 5 + mọi index/FK trong module + phần viết tay bên dưới |
+| `20261116112621_AddUserSecurityStamp` | Thêm `identity.users.security_stamp` |
+| `20261223164211_AddJobDeadlineAndBenefits` | Thêm `recruitment.jobs.benefits` (`text`) và `deadline` (`date`), đều `NULL` — tin cũ để trống; `Down` xoá hai cột |
+| `20261223170608_AddSavedJobs` | Thêm bảng `recruitment.saved_jobs` + index `job_id`; `Down` xoá bảng |
+| `20261223172439_AddFollowedHrsAndJobImage` | Thêm `recruitment.jobs.image_path` (`NULL` — tin cũ không có ảnh) và bảng `recruitment.followed_hrs` + index `hr_profile_id`; `Down` xoá cả hai (file ảnh trên đĩa còn lại) |
+| `20261223190801_AddConsentRetentionAndScoringLog` | Thêm cột đồng ý/lưu trữ (đều `NULL`) và bảng `aiscreening.scoring_logs`. Viết tay: `rejected_at = updated_at` cho đơn đã Từ chối; **không** điền cột đồng ý cho dữ liệu cũ. `Down` xoá cột và bảng (mất đồng ý và nhật ký đã ghi) |
 
 **Quy trình đã chốt:** tuần 3 ba nhánh (Identity/Recruitment của TV2, AiScreening của TV4, hạ
 tầng của TV1) phát triển song song và **không nhánh nào tự tạo migration** — ba nhánh cùng sửa
@@ -381,9 +415,13 @@ Không có `ON DELETE CASCADE` xuyên module: `users` và `applications` không 
 | `recruitment.candidates` | giữ dòng; xoá `full_name`, `phone`, `address` |
 | `recruitment.cvs` | không đơn nào dùng → **xoá dòng**; có đơn dùng → giữ dòng, `file_path = '(erased)'`, `extracted_text = ''` |
 | `recruitment.applications` | giữ trạng thái và thời điểm; `hr_note = NULL` |
+| `recruitment.saved_jobs` | **xoá dòng** |
+| `recruitment.followed_hrs` | **xoá dòng** |
 | `aiscreening.*` | giữ — sinh từ CV đã ẩn danh, không còn nối được tới một người |
 
-Không cần migration: mọi cột đã có.
+Việc xoá không cần thêm cột nào.
+
+Ảnh tin (`jobs.image_path`) là nội dung của HR, lưu cùng thư mục `FileStorage:RootPath` với file CV (volume `cv-files`).
 
 **Sinh lại migration** (máy Windows bật Smart App Control chặn `dotnet ef` nạp DLL → chạy trong WSL):
 `dotnet tool restore` rồi

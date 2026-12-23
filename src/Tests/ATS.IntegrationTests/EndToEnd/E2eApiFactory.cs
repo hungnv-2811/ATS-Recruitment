@@ -4,6 +4,7 @@ using System.Text.Json;
 using ATS.AiScreening.Application.Abstractions;
 using ATS.AiScreening.Domain.Ports;
 using ATS.Persistence;
+using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 using ATS.Recruitment.Infrastructure.Shared;
 using ATS.SharedKernel.Ports;
@@ -158,6 +159,7 @@ public static class DocxBuilder
         file.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         form.Add(file, "file", "cv.docx");
         form.Add(new StringContent(name), "name");
+        form.Add(new StringContent(ConsentNotice.CvProcessingVersion), "consentVersion");
         return form;
     }
 }

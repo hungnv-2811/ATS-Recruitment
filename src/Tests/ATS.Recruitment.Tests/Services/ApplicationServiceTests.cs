@@ -237,6 +237,9 @@ public sealed class ApplicationServiceTests : IDisposable
         Assert.Equal("Open", snapshot.Job.Status);
         Assert.Equal(candidate, snapshot.Cv.CandidateUserId);
         Assert.False(string.IsNullOrEmpty(snapshot.Cv.ExtractedText));
+        // Thong tin chu CV di kem de AiScreening go khoi CV.
+        Assert.False(string.IsNullOrEmpty(snapshot.Cv.OwnerFullName));
+        Assert.Contains("@", snapshot.Cv.OwnerEmail, StringComparison.Ordinal);
         Assert.Equal([app.Id], await _app.Service<IRecruitmentQueries>().ListApplicationIdsByJobAsync(job.Id));
     }
 

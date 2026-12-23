@@ -18,24 +18,64 @@ public sealed record JobDto(
     string Status,
     DateTimeOffset? PostedAt,
     DateTimeOffset? ClosedAt,
-    int ApplicationCount);
+    int ApplicationCount,
+    string? Benefits,
+    DateOnly? Deadline,
+    bool IsExpired,
+    string? ImageVersion = null);
 
 /// <param name="Publish">true = dang ngay (Open), false = luu nhap (Draft).</param>
+/// <param name="Deadline">Ngay cuoi nhan ho so (gio Viet Nam); null = khong han.</param>
 public sealed record CreateJobRequest(
     string Title,
     string Description,
     string? Requirements,
     string? Location,
     string EmploymentType,
-    bool Publish);
+    bool Publish,
+    string? Benefits = null,
+    DateOnly? Deadline = null);
 
-/// <summary>Truong null = giu nguyen.</summary>
+/// <summary>Truong null = giu nguyen. <c>Benefits</c> rong = xoa; xoa han thi gui <c>ClearDeadline = true</c>.</summary>
 public sealed record UpdateJobRequest(
     string? Title,
     string? Description,
     string? Requirements,
     string? Location,
-    string? EmploymentType);
+    string? EmploymentType,
+    string? Benefits = null,
+    DateOnly? Deadline = null,
+    bool ClearDeadline = false);
+
+/// <summary>
+/// Mot tin trong danh sach da luu: chi thong tin the, KHONG co mo ta/yeu cau/quyen loi vi tin co the da dong.
+/// </summary>
+/// <param name="CanView">false = tin da dong va ung vien chua nop: khong mo duoc trang chi tiet.</param>
+public sealed record SavedJobDto(
+    Guid JobId,
+    string Title,
+    string Location,
+    string EmploymentType,
+    string Status,
+    DateOnly? Deadline,
+    bool IsExpired,
+    bool CanView,
+    DateTimeOffset SavedAt,
+    string? ImageVersion = null);
+
+/// <summary>HR dang tin, cho ung vien. <c>HrId</c> = HrProfile.Id — khong lo user id hay email.</summary>
+public sealed record JobHrDto(Guid HrId, string FullName, bool IsFollowed);
+
+public sealed record FollowedHrDto(Guid HrId, string FullName, DateTimeOffset FollowedAt);
+
+/// <summary>Mot tin dang nhan ho so cua HR dang theo doi.</summary>
+public sealed record FollowedHrJobDto(Guid HrId, JobDto Job);
+
+/// <summary>Anh tai len, da tach khoi IFormFile.</summary>
+public sealed record UploadJobImageCommand(long Length, Stream Content);
+
+/// <param name="Version">Doi moi lan thay anh — dung lam ETag.</param>
+public sealed record JobImageFile(Stream Content, string ContentType, string Version);
 
 public sealed record JobSearchQuery(
     string? Search,
@@ -54,17 +94,22 @@ public sealed record CvDto(
     int FileSizeKb,
     bool IsDefault,
     DateTimeOffset UploadedAt,
-    bool HasText);
+    bool HasText,
+    bool HasConsent);
 
 /// <summary>Du lieu upload da tach khoi IFormFile (Application khong biet ASP.NET Core).</summary>
-public sealed record UploadCvCommand(string? Name, string? FileName, long Length, Stream Content);
+/// <param name="ConsentVersion">Phien ban noi dung dong y ung vien da tich (FR-23); sai hoac thieu thi tu choi.</param>
+public sealed record UploadCvCommand(string? Name, string? FileName, long Length, Stream Content, string? ConsentVersion);
+
+public sealed record CvConsentRequest(string? ConsentVersion);
 
 /// <summary>File goc de tai ve.</summary>
 public sealed record CvFile(Stream Content, string ContentType, string FileName);
 
 // ---- Application ----------------------------------------------------------------------
 
-public sealed record ApplyRequest(Guid JobId, Guid CvId);
+/// <param name="KeepForFuture">Dong y giu ho so 12 thang de xet tin khac; khong gui = khong dong y (QĐ-C1).</param>
+public sealed record ApplyRequest(Guid JobId, Guid CvId, bool KeepForFuture = false);
 
 public sealed record ChangeStatusRequest(string Status, string? Note);
 
@@ -79,8 +124,10 @@ public sealed record ApplicationDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string ScreeningStatus);
+    string ScreeningStatus,
+    bool KeepForFuture = false);
 
+/// <param name="IsAnonymized">Ho so Tu choi da het thoi han luu tru (UC-13): ten la gia tri thay the, khong tai duoc CV.</param>
 public sealed record RankedApplicationDto(
     Guid Id,
     string CandidateName,
@@ -91,7 +138,8 @@ public sealed record RankedApplicationDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string ScreeningStatus);
+    string ScreeningStatus,
+    bool IsAnonymized = false);
 
 /// <param name="HrNote">Chi HR chu tin thay; ung vien nhan null.</param>
 /// <param name="CandidateLastActiveAt">
@@ -115,7 +163,8 @@ public sealed record ApplicationDetailDto(
     string? AiAdapterUsed,
     string ScreeningStatus,
     DateTimeOffset? CandidateLastActiveAt = null,
-    bool? CandidateRecentlyActive = null);
+    bool? CandidateRecentlyActive = null,
+    bool IsAnonymized = false);
 
 // ---- Interview ------------------------------------------------------------------------
 

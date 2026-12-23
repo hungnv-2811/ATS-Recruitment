@@ -78,7 +78,9 @@ Thêm 1 ngành = 1 PR với 4 file, không đổi core.
 
 ## 6. Phạm vi KHÔNG làm
 
-- Không tạo CV (TopCV/Cake đã tốt)
+- Tạo CV chỉ ở mức tối giản (bổ sung 24/12/2026 theo yêu cầu chủ dự án, thay cho "Không tạo CV"): điền form →
+  một file DOCX theo một bố cục duy nhất. **Không** chọn mẫu, không xuất PDF, không lưu nháp, không sửa CV đã
+  tạo (muốn đổi thì tạo CV mới) — không cạnh tranh với công cụ làm CV chuyên dụng
 - Không là marketplace công cộng
 - Không xử lý thanh toán
 - Không fine-tune model riêng cho từng ngành (chỉ thêm vocabulary + prompt)

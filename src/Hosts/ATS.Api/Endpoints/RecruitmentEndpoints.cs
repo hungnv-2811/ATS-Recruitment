@@ -2,7 +2,9 @@ using System.Security.Claims;
 using ATS.Api.Auth;
 using ATS.Api.Http;
 using ATS.Recruitment.Application.Contracts;
+using ATS.Recruitment.Domain;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace ATS.Api.Endpoints;
 
@@ -22,10 +24,15 @@ public static class RecruitmentEndpoints
         var jobs = app.MapGroup("/api/jobs").WithTags("Jobs");
         jobs.MapGet("/", SearchJobsAsync).AllowAnonymous();
         jobs.MapGet("/{id:guid}", GetJobAsync).AllowAnonymous();
+        jobs.MapGet("/{id:guid}/related", ListRelatedJobsAsync).AllowAnonymous();
         jobs.MapPost("/", CreateJobAsync).RequireAuthorization(AuthPolicies.HrOnly);
         jobs.MapPatch("/{id:guid}", UpdateJobAsync).RequireAuthorization(AuthPolicies.HrOnly);
         jobs.MapPost("/{id:guid}/publish", PublishJobAsync).RequireAuthorization(AuthPolicies.HrOnly);
         jobs.MapPost("/{id:guid}/close", CloseJobAsync).RequireAuthorization(AuthPolicies.HrOnly);
+        jobs.MapGet("/{id:guid}/hr", GetJobHrAsync).RequireAuthorization(AuthPolicies.CandidateOnly);
+        jobs.MapGet("/{id:guid}/image", GetJobImageAsync).AllowAnonymous();
+        jobs.MapPut("/{id:guid}/image", UploadJobImageAsync).RequireAuthorization(AuthPolicies.HrOnly).DisableAntiforgery();
+        jobs.MapDelete("/{id:guid}/image", RemoveJobImageAsync).RequireAuthorization(AuthPolicies.HrOnly);
         jobs.MapGet("/{jobId:guid}/applications", ListJobApplicationsAsync)
             .WithTags("Applications")
             .RequireAuthorization(AuthPolicies.HrOnly);
@@ -37,9 +44,23 @@ public static class RecruitmentEndpoints
         // ---- CV cua ung vien ------------------------------------------------------------
         var cvs = app.MapGroup("/api/me/cvs").WithTags("CVs").RequireAuthorization(AuthPolicies.CandidateOnly);
         cvs.MapGet("/", ListCvsAsync);
+        cvs.MapGet("/{id:guid}/file", GetMyCvFileAsync);
         cvs.MapPost("/", UploadCvAsync).DisableAntiforgery();
+        cvs.MapPost("/form", CreateCvAsync);
+        cvs.MapPost("/{id:guid}/consent", ConsentCvAsync);
         cvs.MapDelete("/{id:guid}", DeleteCvAsync);
         cvs.MapPatch("/{id:guid}/default", SetDefaultCvAsync);
+
+        var saved = app.MapGroup("/api/me/saved-jobs").WithTags("SavedJobs").RequireAuthorization(AuthPolicies.CandidateOnly);
+        saved.MapGet("/", ListSavedJobsAsync);
+        saved.MapPut("/{jobId:guid}", SaveJobAsync);
+        saved.MapDelete("/{jobId:guid}", UnsaveJobAsync);
+
+        var followed = app.MapGroup("/api/me/followed-hrs").WithTags("FollowedHrs").RequireAuthorization(AuthPolicies.CandidateOnly);
+        followed.MapGet("/", ListFollowedHrsAsync);
+        followed.MapGet("/jobs", ListFollowedHrJobsAsync);
+        followed.MapPut("/{hrId:guid}", FollowHrAsync);
+        followed.MapDelete("/{hrId:guid}", UnfollowHrAsync);
 
         app.MapGet("/api/me/applications", ListMyApplicationsAsync)
             .WithTags("Applications")
@@ -50,6 +71,7 @@ public static class RecruitmentEndpoints
         applications.MapPost("/", ApplyAsync).RequireAuthorization(AuthPolicies.CandidateOnly);
         applications.MapGet("/{id:guid}", GetApplicationAsync).RequireAuthorization();
         applications.MapGet("/{id:guid}/cv-file", GetApplicationCvFileAsync).RequireAuthorization();
+        applications.MapDelete("/{id:guid}/keep-consent", WithdrawKeepConsentAsync).RequireAuthorization(AuthPolicies.CandidateOnly);
         applications.MapPatch("/{id:guid}/status", ChangeStatusAsync).RequireAuthorization(AuthPolicies.HrOnly);
         applications.MapPost("/{id:guid}/interviews", ScheduleInterviewAsync)
             .WithTags("Interviews")
@@ -78,12 +100,24 @@ public static class RecruitmentEndpoints
         => (await jobs.SearchAsync(new JobSearchQuery(search, location, employmentType, page, pageSize), ct))
             .Match(r => Results.Ok(r));
 
-    /// <summary>Endpoint an danh: co token hop le thi biet nguoi goi de cho HR chu tin xem tin Draft/Closed.</summary>
+    /// <summary>Endpoint an danh: co token hop le thi biet nguoi goi, de HR chu tin xem tin Draft/Closed va ung vien da nop xem tin Closed.</summary>
     private static async Task<IResult> GetJobAsync(Guid id, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
-    {
-        Guid? caller = Guid.TryParse(user.FindFirstValue("sub"), out var userId) ? userId : null;
-        return (await jobs.GetAsync(id, caller, ct)).Match(r => Results.Ok(r));
-    }
+        => (await jobs.GetAsync(id, CallerId(user), ct)).Match(r => Results.Ok(r));
+
+    private static async Task<IResult> ListRelatedJobsAsync(Guid id, ClaimsPrincipal user, IJobService jobs, CancellationToken ct, int take = 5)
+        => (await jobs.RelatedAsync(id, CallerId(user), take, ct)).Match(r => Results.Ok(r));
+
+    private static Guid? CallerId(ClaimsPrincipal user)
+        => Guid.TryParse(user.FindFirstValue("sub"), out var userId) ? userId : null;
+
+    private static async Task<IResult> ListSavedJobsAsync(ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.ListSavedAsync(user.GetUserId(), ct)).Match(r => Results.Ok(r));
+
+    private static async Task<IResult> SaveJobAsync(Guid jobId, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.SaveAsync(user.GetUserId(), jobId, ct)).ToNoContent();
+
+    private static async Task<IResult> UnsaveJobAsync(Guid jobId, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.UnsaveAsync(user.GetUserId(), jobId, ct)).ToNoContent();
 
     private static async Task<IResult> ListMyJobsAsync(ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
         => (await jobs.ListMineAsync(user.GetUserId(), ct)).Match(r => Results.Ok(r));
@@ -100,15 +134,56 @@ public static class RecruitmentEndpoints
     private static async Task<IResult> CloseJobAsync(Guid id, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
         => (await jobs.CloseAsync(user.GetUserId(), id, ct)).ToNoContent();
 
+    private static async Task<IResult> GetJobHrAsync(Guid id, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.GetHrAsync(user.GetUserId(), id, ct)).Match(r => Results.Ok(r));
+
+    private static async Task<IResult> ListFollowedHrsAsync(ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.ListFollowedHrsAsync(user.GetUserId(), ct)).Match(r => Results.Ok(r));
+
+    private static async Task<IResult> ListFollowedHrJobsAsync(
+        ClaimsPrincipal user, IJobService jobs, CancellationToken ct, int page = 1, int pageSize = 20)
+        => (await jobs.ListFollowedHrJobsAsync(user.GetUserId(), page, pageSize, ct)).Match(r => Results.Ok(r));
+
+    private static async Task<IResult> FollowHrAsync(Guid hrId, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.FollowHrAsync(user.GetUserId(), hrId, ct)).ToNoContent();
+
+    private static async Task<IResult> UnfollowHrAsync(Guid hrId, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.UnfollowHrAsync(user.GetUserId(), hrId, ct)).ToNoContent();
+
+    /// <summary>multipart/form-data: <c>file</c> (PNG/JPEG/WebP, toi da 2 MB). Ten file goc khong duoc dung.</summary>
+    private static async Task<IResult> UploadJobImageAsync(
+        Guid id, IFormFile file, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+    {
+        await using var content = file.OpenReadStream();
+        return (await jobs.SetImageAsync(user.GetUserId(), id, new UploadJobImageCommand(file.Length, content), ct)).ToNoContent();
+    }
+
+    private static async Task<IResult> RemoveJobImageAsync(Guid id, ClaimsPrincipal user, IJobService jobs, CancellationToken ct)
+        => (await jobs.RemoveImageAsync(user.GetUserId(), id, ct)).ToNoContent();
+
+    /// <summary>
+    /// Cung quyen xem nhu GET tin. "no-cache" + ETag: trinh duyet phai hoi lai moi lan, nen tin vua dong
+    /// thi nguoi khong con quyen nhan 404 thay vi anh trong cache.
+    /// </summary>
+    private static async Task<IResult> GetJobImageAsync(
+        Guid id, ClaimsPrincipal user, IJobService jobs, HttpResponse response, CancellationToken ct)
+        => (await jobs.GetImageAsync(id, CallerId(user), ct)).Match(f =>
+        {
+            response.Headers.CacheControl = "private, no-cache";
+            response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(f.Content, f.ContentType, entityTag: new EntityTagHeaderValue($"\"{f.Version}\""));
+        });
+
     // ---- CVs ----------------------------------------------------------------------------
 
     private static async Task<IResult> ListCvsAsync(ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
         => (await cvs.ListAsync(user.GetUserId(), ct)).Match(r => Results.Ok(r));
 
-    /// <summary>multipart/form-data: <c>file</c> (pdf/docx, toi da 5 MB) + <c>name</c>.</summary>
+    /// <summary>multipart/form-data: <c>file</c> (pdf/docx, toi da 5 MB) + <c>name</c> + <c>consentVersion</c> (FR-23).</summary>
     private static async Task<IResult> UploadCvAsync(
         IFormFile file,
         [FromForm] string name,
+        [FromForm] string? consentVersion,
         ClaimsPrincipal user,
         ICvService cvs,
         CancellationToken ct)
@@ -116,16 +191,26 @@ public static class RecruitmentEndpoints
         await using var content = file.OpenReadStream();
         var result = await cvs.UploadAsync(
             user.GetUserId(),
-            new UploadCvCommand(name, file.FileName, file.Length, content),
+            new UploadCvCommand(name, file.FileName, file.Length, content, consentVersion),
             ct);
         return result.Match(r => Results.Created($"/api/me/cvs/{r.Id}", r));
     }
+
+    private static async Task<IResult> CreateCvAsync(CvForm form, ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
+        => (await cvs.CreateAsync(user.GetUserId(), form, ct)).Match(r => Results.Created($"/api/me/cvs/{r.Id}", r));
+
+    private static async Task<IResult> ConsentCvAsync(Guid id, CvConsentRequest request, ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
+        => (await cvs.ConsentAsync(user.GetUserId(), id, request.ConsentVersion, ct)).ToNoContent();
 
     private static async Task<IResult> DeleteCvAsync(Guid id, ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
         => (await cvs.DeleteAsync(user.GetUserId(), id, ct)).ToNoContent();
 
     private static async Task<IResult> SetDefaultCvAsync(Guid id, ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
         => (await cvs.SetDefaultAsync(user.GetUserId(), id, ct)).ToNoContent();
+
+    private static async Task<IResult> GetMyCvFileAsync(Guid id, ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
+        => (await cvs.GetFileAsync(user.GetUserId(), id, ct))
+            .Match(f => Results.File(f.Content, f.ContentType, f.FileName));
 
     // ---- Applications -------------------------------------------------------------------
 
@@ -153,6 +238,9 @@ public static class RecruitmentEndpoints
 
     private static async Task<IResult> ChangeStatusAsync(Guid id, ChangeStatusRequest request, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
         => (await applications.ChangeStatusAsync(user.GetUserId(), id, request, ct)).ToNoContent();
+
+    private static async Task<IResult> WithdrawKeepConsentAsync(Guid id, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
+        => (await applications.WithdrawKeepConsentAsync(user.GetUserId(), id, ct)).ToNoContent();
 
     // ---- Interviews ---------------------------------------------------------------------
 

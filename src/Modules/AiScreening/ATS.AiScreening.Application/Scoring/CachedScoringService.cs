@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace ATS.AiScreening.Application.Scoring;
 
 /// <summary>Ket qua mot lan cham: diem + co trung cache khong + dong cache nao (cho ai_scores.cache_id).</summary>
-public sealed record ScoringOutcome(ScreeningResult Result, bool CacheHit, Guid? CacheId, string ModelVersion);
+public sealed record ScoringOutcome(ScreeningResult Result, bool CacheHit, Guid? CacheId, string ModelVersion, string PromptVersion);
 
 /// <summary>
 /// Buoc [3]–[5a] cua pipeline (ai-integration.md muc 1): tinh CacheKey → tra cache → goi
@@ -58,7 +58,7 @@ public sealed partial class CachedScoringService
         LogScoring(_logger, true, cached.AdapterUsed, 0, cached.Score.Value, key.Value, cached.ModelVersion, cached.PromptVersion);
 
         var result = new ScreeningResult(cached.Score, cached.Summary, cached.Strengths, cached.Gaps, cached.AdapterUsed);
-        return new ScoringOutcome(result, CacheHit: true, cacheId, cached.ModelVersion);
+        return new ScoringOutcome(result, CacheHit: true, cacheId, cached.ModelVersion, cached.PromptVersion);
     }
 
     /// <summary>Goi pipeline AI (co fallback) roi ghi cache neu khong phai Keyword.</summary>
@@ -77,7 +77,7 @@ public sealed partial class CachedScoringService
             cacheId = await _cache.FindIdAsync(key, ct).ConfigureAwait(false);
         }
 
-        return new ScoringOutcome(result, CacheHit: false, cacheId, _options.ModelVersion);
+        return new ScoringOutcome(result, CacheHit: false, cacheId, _options.ModelVersion, _options.PromptVersion);
     }
 
     /// <summary>Tra cache truoc, truot thi cham — dung khi khong can tru luot giua chung (Worker).</summary>

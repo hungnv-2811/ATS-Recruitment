@@ -65,8 +65,10 @@ Quyết định đã chốt ngày 19/12/2026:
 | MT3 | Điểm minh bạch | 100% điểm có nhãn nguồn + điểm mạnh + điểm thiếu | Test kiến trúc + test API |
 | MT4 | Đa ngành | Demo 2 ngành (IT + 1 ngành khác) | Demo khi bảo vệ |
 
-**Không làm:** tạo CV, chợ việc làm công cộng, thanh toán, tự huấn luyện mô hình, kết nối cổng tuyển dụng
-ngoài, ra quyết định tuyển tự động, ứng dụng di động riêng, đăng nhập mạng xã hội.
+**Không làm:** chợ việc làm công cộng độc lập, thanh toán, tự huấn luyện mô hình, kết nối cổng tuyển dụng
+ngoài, ra quyết định tuyển tự động, ứng dụng di động riêng, đăng nhập mạng xã hội. Tạo CV bằng biểu mẫu
+ngay trong ATS từng nằm ngoài phạm vi khảo sát ban đầu; theo yêu cầu bổ sung ngày 24/12/2026, UC-14/FR-33
+đã đưa vào phạm vi cài đặt. Đây là thay đổi phạm vi sau khảo sát, không phải kết quả khảo sát thị trường.
 
 ## 2.3. Sản phẩm có sẵn
 

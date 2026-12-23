@@ -1,4 +1,4 @@
-@page "/jobs/{JobId:guid}"
+@* Route o JobDetailPage.razor. *@
 @implements IDisposable
 @inject AuthSession Session
 @inject JobApi JobsApi
@@ -23,39 +23,78 @@
 else
 {
     <article class="job-detail">
+        @if (_imageSrc is not null)
+        {
+            <img class="job-cover" src="@_imageSrc" alt="Ảnh tin @_job.Title" />
+        }
         <div class="page-head">
             <h1>@_job.Title</h1>
             <span class="muted">@_job.Location · @Labels.EmploymentType(_job.EmploymentType)</span>
+            @if (_job.Deadline is { } deadline)
+            {
+                <span class="muted">Hạn ứng tuyển: @Labels.Date(deadline)</span>
+            }
+            @if (_saved is { } saved)
+            {
+                <button type="button" class="btn" disabled="@_saving" aria-pressed="@(saved ? "true" : "false")" @onclick="ToggleSaveAsync">
+                    @(saved ? "★ Đã lưu — bỏ lưu" : "☆ Lưu tin")
+                </button>
+            }
         </div>
+        @if (_hr is not null)
+        {
+            <p class="hr-line">
+                <span>Người đăng: <strong>@_hr.FullName</strong></span>
+                <button type="button" class="btn" disabled="@_following" aria-pressed="@(_hr.IsFollowed ? "true" : "false")" @onclick="ToggleFollowAsync">
+                    @(_hr.IsFollowed ? "Đang theo dõi — bỏ theo dõi" : "+ Theo dõi")
+                </button>
+            </p>
+        }
+        <ErrorAlert Message="@_followError" OnDismiss="() => _followError = null" />
+        <ErrorAlert Message="@_saveError" OnDismiss="() => _saveError = null" />
         @if (_job.Status != "Open")
         {
             <div class="alert alert-info">Tin này @Labels.JobStatus(_job.Status).ToLowerInvariant() — không nhận hồ sơ mới.</div>
+        }
+        else if (_job.IsExpired)
+        {
+            <div class="alert alert-info">Tin này đã hết hạn ứng tuyển — không nhận hồ sơ mới.</div>
         }
 
         <h2>Mô tả công việc</h2>
         <p class="pre-wrap">@_job.Description</p>
         <h2>Yêu cầu</h2>
         <p class="pre-wrap">@_job.Requirements</p>
+        @if (!string.IsNullOrWhiteSpace(_job.Benefits))
+        {
+            <h2>Quyền lợi</h2>
+            <p class="pre-wrap">@_job.Benefits</p>
+        }
     </article>
 
-    @if (Session.Current is null)
+    @if (Session.Current is null && AcceptingApplications)
     {
         <section class="panel">
             <p><a href="login?returnUrl=@Uri.EscapeDataString($"jobs/{JobId}")">Đăng nhập</a> bằng tài khoản ứng viên để xem độ phù hợp và ứng tuyển.</p>
         </section>
     }
-    else if (Session.Current.IsCandidate && _job.Status == "Open")
+    else if (Session.Current is { IsCandidate: true } && AcceptingApplications)
     {
         <section class="panel fit-panel">
             <h2>Độ phù hợp của bạn</h2>
 
-            @if (_cvs is null)
+            @if (_cvError is not null)
+            {
+                <ErrorAlert Message="@($"Không tải được danh sách CV. {_cvError}")" />
+                <button type="button" class="btn" @onclick="LoadCvsAsync">Thử lại</button>
+            }
+            else if (_cvs is null)
             {
                 <Spinner />
             }
             else if (_cvs.Count == 0)
             {
-                <EmptyState Title="Bạn chưa có CV"><a href="me/cvs">Tải CV lên</a> để xem độ phù hợp và ứng tuyển.</EmptyState>
+                <EmptyState Title="Bạn chưa có CV"><a href="me/cvs">Tải CV lên</a> hoặc <a href="me/cvs/new">tạo CV</a> để xem độ phù hợp và ứng tuyển.</EmptyState>
             }
             else
             {
@@ -78,7 +117,7 @@ else
                     }
                     else
                     {
-                        <button type="button" class="btn btn-primary" @onclick="PreviewAsync" disabled="@(SelectedCv is null || !SelectedCv.HasText || _quotaExhausted)">
+                        <button type="button" class="btn btn-primary" @onclick="PreviewAsync" disabled="@(SelectedCv is null || !SelectedCv.HasText || !SelectedCv.HasConsent || _quotaExhausted)">
                             Xem độ phù hợp
                         </button>
                     }
@@ -92,6 +131,11 @@ else
                 @if (SelectedCv is { HasText: false })
                 {
                     <div class="warning-line">Chưa chấm được CV này (không đọc được nội dung). Hãy chọn CV khác — bạn vẫn có thể nộp CV này.</div>
+                }
+
+                @if (SelectedCv is { HasConsent: false })
+                {
+                    <div class="warning-line">CV này chưa có đồng ý xử lý dữ liệu. Vào <a href="me/cvs">CV của tôi</a> để đồng ý trước khi xem điểm hoặc nộp.</div>
                 }
 
                 @if (_quotaExhausted)
@@ -157,7 +201,11 @@ else
                     else
                     {
                         @* Nut Ung tuyen KHONG phu thuoc AI: het luot, AI loi, CV khong doc duoc — van nop duoc. *@
-                        <button type="button" class="btn btn-primary btn-lg" disabled="@(SelectedCv is null || _applying)" @onclick="ApplyAsync">
+                        <label class="consent">
+                            <input type="checkbox" @bind="_keepForFuture" />
+                            <span>@ConsentText.KeepProfile</span>
+                        </label>
+                        <button type="button" class="btn btn-primary btn-lg" disabled="@(SelectedCv is null || !SelectedCv.HasConsent || _applying)" @onclick="ApplyAsync">
                             @if (_applying)
                             {
                                 <Spinner />
@@ -170,12 +218,47 @@ else
             }
         </section>
     }
+
+    @if (_related is { Count: > 0 })
+    {
+        <section>
+            <h2>Việc làm liên quan</h2>
+            <ul class="card-list">
+                @foreach (var other in _related)
+                {
+                    <li class="card">
+                        @if (other.ImageVersion is { } otherImage)
+                        {
+                            <img class="job-thumb" src="@Labels.JobImageUrl(other.Id, otherImage)" alt="" loading="lazy" />
+                        }
+                        <div class="card-row">
+                            <a class="card-title" href="jobs/@other.Id">@other.Title</a>
+                            <span class="muted">@other.Location · @Labels.EmploymentType(other.EmploymentType)</span>
+                        </div>
+                        @if (other.Deadline is { } otherDeadline)
+                        {
+                            <span class="muted">Hạn ứng tuyển: @Labels.Date(otherDeadline)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
 }
 
 @code {
     private JobDto? _job;
     private string? _loadError;
     private List<CvDto>? _cvs;
+    private string? _cvError;
+    private List<JobDto>? _related;
+    private bool? _saved; // null = khong phai ung vien, hoac chua biet → khong hien nut
+    private bool _saving;
+    private string? _saveError;
+    private JobHrDto? _hr; // null = khong phai ung vien
+    private bool _following;
+    private string? _followError;
+    private string? _imageSrc;
     private Guid? _selectedCvId;
     private QuotaDto? _quota;
     private bool _quotaExhausted;
@@ -186,10 +269,13 @@ else
     private CancellationTokenSource? _previewCts;
     private ApplicationDto? _applied;
     private bool _applying;
+    private bool _keepForFuture; // mac dinh KHONG tich (QĐ-C1)
     private string? _applyError;
 
     [Parameter]
     public Guid JobId { get; set; }
+
+    private bool AcceptingApplications => _job is { Status: "Open", IsExpired: false };
 
     private CvDto? SelectedCv => _cvs?.FirstOrDefault(c => c.Id == _selectedCvId);
 
@@ -203,27 +289,75 @@ else
         _job = job.Value;
         _loadError = job.IsSuccess ? null : job.StatusCode == 404 ? "Không tìm thấy tin tuyển dụng." : job.Error;
 
-        if (_job is not null && Session.Current is { IsCandidate: true })
+        if (_job is null)
+        {
+            return;
+        }
+
+        _imageSrc = await JobsApi.ImageSrcAsync(_job);
+
+        if (Session.Current is { IsCandidate: true })
         {
             await LoadCandidateDataAsync();
         }
+
+        // Goi y them: loi thi an khoi nay, khong chan trang.
+        _related = (await JobsApi.RelatedAsync(JobId)).Value;
     }
 
     private async Task LoadCandidateDataAsync()
     {
-        var cvsTask = Cvs.ListAsync();
+        var cvsTask = LoadCvsAsync();
         var quotaTask = Ai.GetQuotaAsync();
         var mineTask = Applications.ListMineAsync();
-        await Task.WhenAll(cvsTask, quotaTask, mineTask);
+        var savedTask = JobsApi.ListSavedAsync();
+        var hrTask = JobsApi.GetHrAsync(JobId);
+        await Task.WhenAll(cvsTask, quotaTask, mineTask, savedTask, hrTask);
+        _hr = (await hrTask).Value;
 
-        _cvs = (await cvsTask).Value ?? [];
-        _selectedCvId = (_cvs.FirstOrDefault(c => c.IsDefault) ?? _cvs.FirstOrDefault())?.Id;
+        var saved = await savedTask;
+        _saved = saved.Value?.Any(s => s.JobId == JobId);
+        _saveError = saved.Error;
         _quota = (await quotaTask).Value;
         _quotaExhausted = _quota is { PreviewRemainingToday: <= 0 };
         _applied = (await mineTask).Value?.FirstOrDefault(a => a.JobId == JobId);
         if (_applied is not null)
         {
             _selectedCvId = _applied.CvId;
+        }
+    }
+
+    private async Task LoadCvsAsync()
+    {
+        var result = await Cvs.ListAsync();
+        _cvError = result.Error;
+        _cvs = result.Value; // null khi loi: khong duoc hien thanh "Ban chua co CV"
+        _selectedCvId = _applied?.CvId ?? (_cvs?.FirstOrDefault(c => c.IsDefault) ?? _cvs?.FirstOrDefault())?.Id;
+    }
+
+    private async Task ToggleSaveAsync()
+    {
+        _saving = true;
+        var saved = _saved == true;
+        var result = saved ? await JobsApi.UnsaveAsync(JobId) : await JobsApi.SaveAsync(JobId);
+        _saving = false;
+        _saveError = result.Error;
+        if (result.IsSuccess)
+        {
+            _saved = !saved;
+        }
+    }
+
+    private async Task ToggleFollowAsync()
+    {
+        _following = true;
+        var hr = _hr!;
+        var result = hr.IsFollowed ? await JobsApi.UnfollowHrAsync(hr.HrId) : await JobsApi.FollowHrAsync(hr.HrId);
+        _following = false;
+        _followError = result.Error;
+        if (result.IsSuccess)
+        {
+            _hr = hr with { IsFollowed = !hr.IsFollowed };
         }
     }
 
@@ -315,7 +449,7 @@ else
 
         _applying = true;
         _applyError = null;
-        var result = await Applications.ApplyAsync(JobId, SelectedCv.Id);
+        var result = await Applications.ApplyAsync(JobId, SelectedCv.Id, _keepForFuture);
         _applying = false;
 
         if (result is { IsSuccess: true, Value: { } application })

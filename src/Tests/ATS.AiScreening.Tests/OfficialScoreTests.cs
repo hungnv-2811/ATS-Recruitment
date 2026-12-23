@@ -48,6 +48,7 @@ public sealed class OfficialScoreRetryTests
             new CachedScoringService(scoring, _cache, new AiScreeningOptions(), NullLogger<CachedScoringService>.Instance),
             _scores,
             _jobs,
+            new InMemoryScoringLog(),
             TimeProvider.System,
             NullLogger<ProcessScreeningHandler>.Instance);
 

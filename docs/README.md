@@ -7,7 +7,7 @@ thuộc một giai đoạn và phải truy ngược được về giai đoạn t
 
 1. `khao-sat.md` — vì sao sản phẩm tồn tại, đối thủ, luật.
 2. `phan-tich.md` — yêu cầu FR/NFR, ràng buộc, các quyết định QĐ-C và QĐ-D.
-3. `use-cases.md` — từng use case theo bước.
+3. `use-cases.md` — từng use case theo bước; phần bổ sung ngày 24/12/2026 gồm UC-14–UC-18.
 4. `tieu-chi-danh-gia-code.md` — dùng khi đọc code.
 
 ## Bản đồ tài liệu
@@ -16,8 +16,8 @@ thuộc một giai đoạn và phải truy ngược được về giai đoạn t
 |---|---|---|
 | Khảo sát | `khao-sat.md` | Chương 2: lý do tồn tại, 8 sản phẩm có sẵn, công nghệ họ dùng, điểm khác biệt, pháp lý, phiếu khảo sát |
 | | `project-brief.md` | Bối cảnh, OKR, USP, phạm vi |
-| Phân tích | `phan-tich.md` | Chương 3: tác nhân, FR-01…FR-24, NFR-01…NFR-14, RB1–RB10, truy vết, QĐ-C1…C3, QĐ-D1…D8 |
-| | `use-cases.md` | Đặc tả UC-01…UC-13, hai chuỗi trạng thái |
+| Phân tích | `phan-tich.md` | Chương 3: tác nhân, FR-01…FR-24 và FR-29…FR-33, NFR-01…NFR-14, RB1–RB10, truy vết, QĐ-C1…C3, QĐ-D1…D8 |
+| | `use-cases.md` | Đặc tả UC-01…UC-06 và UC-12…UC-18, hai chuỗi trạng thái và sequence cho các luồng bổ sung |
 | | `ra-soat.md` | *Đã được thay thế*; giữ bảng chỗ code đang nợ S1–S9 |
 | Thiết kế | `architecture.md` | Kiến trúc, các ADR |
 | | `database-design.md` | Schema theo module |

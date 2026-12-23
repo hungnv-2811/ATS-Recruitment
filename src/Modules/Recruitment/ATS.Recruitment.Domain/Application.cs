@@ -48,8 +48,51 @@ public sealed class Application : Entity<Guid>
 
     public bool IsFinal => Status is ApplicationStatus.Hired or ApplicationStatus.Rejected;
 
-    public static Application Submit(Guid jobId, Guid candidateId, Guid cvId, DateTimeOffset now)
-        => new(Guid.CreateVersion7(), jobId, candidateId, cvId, now);
+    /// <summary>Luc HR chuyen sang Tu choi — moc tinh thoi han luu tru (QĐ-C1). Khong dung UpdatedAt vi cot do co the doi vi viec khac.</summary>
+    public DateTimeOffset? RejectedAt { get; private set; }
+
+    /// <summary>Luc ung vien tich "giu ho so 12 thang" (FR-23). Null = khong dong y (mac dinh).</summary>
+    public DateTimeOffset? KeepConsentAt { get; private set; }
+
+    /// <summary>Phien ban noi dung dong y giu ho so ma ung vien da thay.</summary>
+    public string? KeepConsentVersion { get; private set; }
+
+    public DateTimeOffset? KeepConsentWithdrawnAt { get; private set; }
+
+    /// <summary>Luc ho so het han luu tru bi an danh (UC-13). Khac null = HR khong con doc duoc ten, email, CV qua don nay.</summary>
+    public DateTimeOffset? AnonymizedAt { get; private set; }
+
+    public bool ConsentsToKeep => KeepConsentAt is not null && KeepConsentWithdrawnAt is null;
+
+    public bool IsAnonymized => AnonymizedAt is not null;
+
+    public static Application Submit(Guid jobId, Guid candidateId, Guid cvId, DateTimeOffset now, bool keepForFuture = false)
+    {
+        var application = new Application(Guid.CreateVersion7(), jobId, candidateId, cvId, now);
+        if (keepForFuture)
+        {
+            application.KeepConsentAt = now;
+            application.KeepConsentVersion = ConsentNotice.KeepProfileVersion;
+        }
+
+        return application;
+    }
+
+    /// <summary>Rut dong y giu ho so. Goi lai, hoac chua tung dong y, thi khong lam gi.</summary>
+    public void WithdrawKeepConsent(DateTimeOffset now)
+    {
+        if (ConsentsToKeep)
+        {
+            KeepConsentWithdrawnAt = now;
+        }
+    }
+
+    /// <summary>UC-13: xoa ghi chu HR va danh dau an danh. Trang thai, moc thoi gian giu lai.</summary>
+    public void Anonymize(DateTimeOffset now)
+    {
+        EraseHrNote();
+        AnonymizedAt ??= now;
+    }
 
     /// <summary>Buoc ke tiep hop le duy nhat tren nhanh chinh (null neu da ket thuc / Interview→Hired la cuoi).</summary>
     public static ApplicationStatus? NextOnMainPath(ApplicationStatus from) => from switch
@@ -91,6 +134,11 @@ public sealed class Application : Entity<Guid>
 
         Status = to;
         UpdatedAt = now;
+        if (to == ApplicationStatus.Rejected)
+        {
+            RejectedAt = now;
+        }
+
         return Result.Success();
     }
 

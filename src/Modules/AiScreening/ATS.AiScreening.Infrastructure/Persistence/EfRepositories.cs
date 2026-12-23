@@ -82,6 +82,21 @@ public sealed class EfAiScoreRepository : IAiScoreRepository
     }
 }
 
+/// <summary>Bang <c>scoring_logs</c>.</summary>
+public sealed class EfScoringLogRepository : IScoringLogRepository
+{
+    private readonly AtsDbContext _db;
+
+    public EfScoringLogRepository(AtsDbContext db) => _db = db;
+
+    public async Task AddAsync(ScoringLogEntry entry, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        _db.Add(entry);
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+}
+
 /// <summary>Bang <c>screening_jobs</c>. Tien do cong bang mot UPDATE nguyen tu tren DB quan he.</summary>
 public sealed class EfScreeningJobRepository : IScreeningJobRepository
 {

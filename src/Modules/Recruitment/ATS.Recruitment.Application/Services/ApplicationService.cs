@@ -14,6 +14,12 @@ public sealed class ApplicationService : IApplicationService
     /// <summary>Gia tri ScreeningStatus khi AiScreening chua co ban ghi nao cho don (RB9).</summary>
     public const string PendingScreeningStatus = "Pending";
 
+    /// <summary>Ten HR thay o ho so da an danh (UC-13).</summary>
+    public const string AnonymizedName = "Ứng viên đã hết hạn lưu trữ";
+
+    // Khong dung Cv.ErasedName: CV mac dinh van con file, chi HR mat quyen xem.
+    public const string AnonymizedCvName = "CV đã hết hạn lưu trữ";
+
     private readonly IApplicationRepository _applications;
     private readonly IJobRepository _jobs;
     private readonly ICandidateRepository _candidates;
@@ -66,9 +72,15 @@ public sealed class ApplicationService : IApplicationService
 
         // Rang buoc 1 (database-design muc 3): CV phai thuoc dung ung vien nop don.
         var cv = await _cvs.GetByIdAsync(request.CvId, ct);
-        if (cv is null || cv.CandidateId != candidate.Id)
+        if (cv is null || cv.CandidateId != candidate.Id || cv.IsErased)
         {
             return Result.Failure<ApplicationDto>(Error.NotFound("Khong tim thay CV."));
+        }
+
+        if (!cv.HasConsent)
+        {
+            return Result.Failure<ApplicationDto>(Error.Validation(
+                "CV nay chua co dong y xu ly du lieu. Vao \"CV cua toi\" de dong y roi nop lai."));
         }
 
         var job = await _jobs.GetByIdAsync(request.JobId, ct);
@@ -77,7 +89,7 @@ public sealed class ApplicationService : IApplicationService
             return Result.Failure<ApplicationDto>(Error.NotFound("Khong tim thay tin tuyen dung."));
         }
 
-        if (!job.IsOpen)
+        if (!job.IsAcceptingApplications(_clock.GetUtcNow()))
         {
             return Result.Failure<ApplicationDto>(Error.Validation("Tin nay khong con nhan ho so."));
         }
@@ -87,7 +99,7 @@ public sealed class ApplicationService : IApplicationService
             return Result.Failure<ApplicationDto>(Error.Conflict("Ban da nop don vao tin nay."));
         }
 
-        var application = JobApplication.Submit(job.Id, candidate.Id, cv.Id, _clock.GetUtcNow());
+        var application = JobApplication.Submit(job.Id, candidate.Id, cv.Id, _clock.GetUtcNow(), request.KeepForFuture);
         await _applications.AddAsync(application, ct);
         try
         {
@@ -180,15 +192,16 @@ public sealed class ApplicationService : IApplicationService
                 var score = scores.GetValueOrDefault(a.Id);
                 return new RankedApplicationDto(
                     a.Id,
-                    candidates.GetValueOrDefault(a.CandidateId)?.FullName ?? string.Empty,
+                    a.IsAnonymized ? AnonymizedName : candidates.GetValueOrDefault(a.CandidateId)?.FullName ?? string.Empty,
                     a.CvId,
-                    cvs.GetValueOrDefault(a.CvId)?.Name ?? string.Empty,
+                    a.IsAnonymized ? AnonymizedCvName : cvs.GetValueOrDefault(a.CvId)?.Name ?? string.Empty,
                     a.Status.ToString(),
                     a.AppliedAt,
                     score?.Score,
                     score?.Summary,
                     score?.AdapterUsed,
-                    score?.ScreeningStatus ?? PendingScreeningStatus);
+                    score?.ScreeningStatus ?? PendingScreeningStatus,
+                    a.IsAnonymized);
             })
             .OrderBy(r => r.AiScore is null)
             .ThenByDescending(r => r.AiScore)
@@ -206,19 +219,21 @@ public sealed class ApplicationService : IApplicationService
         }
 
         var (application, job, candidate, isHrOwner) = access.Value;
+        // Ung vien van thay du lieu cua chinh minh; chi HR mat quyen doc sau khi het han luu tru.
+        var hidden = isHrOwner && application.IsAnonymized;
         var cv = await _cvs.GetByIdAsync(application.CvId, ct);
         var score = (await ReadScoresAsync([application], ct)).GetValueOrDefault(application.Id);
-        var email = await _userDirectory.GetEmailAsync(candidate.UserId, ct);
-        var lastActive = isHrOwner ? await CandidateLastActiveAtAsync(candidate.Id, ct) : null;
+        var email = hidden ? null : await _userDirectory.GetEmailAsync(candidate.UserId, ct);
+        var lastActive = isHrOwner && !hidden ? await CandidateLastActiveAtAsync(candidate.Id, ct) : null;
 
         return new ApplicationDetailDto(
             application.Id,
             job.Id,
             job.Title,
-            candidate.FullName,
+            hidden ? AnonymizedName : candidate.FullName,
             email,
             application.CvId,
-            cv?.Name ?? string.Empty,
+            hidden ? AnonymizedCvName : cv?.Name ?? string.Empty,
             application.Status.ToString(),
             isHrOwner ? application.HrNote : null,
             application.AppliedAt,
@@ -228,7 +243,8 @@ public sealed class ApplicationService : IApplicationService
             score?.AdapterUsed,
             score?.ScreeningStatus ?? PendingScreeningStatus,
             lastActive,
-            isHrOwner ? CandidateActivity.IsRecentlyActive(lastActive, _clock.GetUtcNow()) : null);
+            isHrOwner && !hidden ? CandidateActivity.IsRecentlyActive(lastActive, _clock.GetUtcNow()) : null,
+            application.IsAnonymized);
     }
 
     private async Task<DateTimeOffset?> CandidateLastActiveAtAsync(Guid candidateId, CancellationToken ct)
@@ -248,31 +264,18 @@ public sealed class ApplicationService : IApplicationService
             return Result.Failure<CvFile>(access.Error);
         }
 
+        if (access.Value is { IsHrOwner: true, Application.IsAnonymized: true })
+        {
+            return Result.Failure<CvFile>(Error.NotFound("Ho so da het thoi han luu tru, khong con xem duoc CV."));
+        }
+
         var cv = await _cvs.GetByIdAsync(access.Value.Application.CvId, ct);
         if (cv is null)
         {
             return Result.Failure<CvFile>(Error.NotFound("Khong tim thay CV."));
         }
 
-        if (cv.IsErased)
-        {
-            return Result.Failure<CvFile>(Error.NotFound("Ung vien da xoa CV nay theo yeu cau xoa du lieu ca nhan."));
-        }
-
-        Stream content;
-        try
-        {
-            content = await _storage.ReadAsync(cv.FilePath, ct);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return Result.Failure<CvFile>(Error.NotFound("File CV khong con tren may chu."));
-        }
-
-        var contentType = cv.FileType == "pdf"
-            ? "application/pdf"
-            : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-        return new CvFile(content, contentType, $"{SafeFileName(cv.Name)}.{cv.FileType}");
+        return await CvFiles.OpenAsync(_storage, cv, ct);
     }
 
     public async Task<Result> ChangeStatusAsync(Guid hrUserId, Guid applicationId, ChangeStatusRequest request, CancellationToken ct = default)
@@ -300,6 +303,25 @@ public sealed class ApplicationService : IApplicationService
         return Result.Success();
     }
 
+    public async Task<Result> WithdrawKeepConsentAsync(Guid candidateUserId, Guid applicationId, CancellationToken ct = default)
+    {
+        var access = await _access.LoadAsync(candidateUserId, applicationId, hrOwnerOnly: false, ct);
+        if (access.IsFailure)
+        {
+            return access;
+        }
+
+        // Chi ung vien chu don: HR chu tin khong duoc rut thay.
+        if (access.Value.Candidate.UserId != candidateUserId)
+        {
+            return Result.Failure(Errors.ApplicationNotFound);
+        }
+
+        access.Value.Application.WithdrawKeepConsent(_clock.GetUtcNow());
+        await _uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
     private static readonly Error StatusError =
         Error.Validation("Trang thai phai la Applied, Screening, Interview, Hired hoac Rejected.");
 
@@ -307,13 +329,6 @@ public sealed class ApplicationService : IApplicationService
         => Enum.TryParse(value?.Trim(), ignoreCase: true, out status)
            && Enum.IsDefined(status)
            && !int.TryParse(value, out _);
-
-    private static string SafeFileName(string name)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var cleaned = new string(name.Select(ch => invalid.Contains(ch) || ch == '"' ? '_' : ch).ToArray()).Trim();
-        return cleaned.Length == 0 ? "cv" : cleaned;
-    }
 
     private static ApplicationDto ToDto(JobApplication a, Job? job, Cv? cv, ApplicationAiScore? score) => new(
         a.Id,
@@ -326,7 +341,8 @@ public sealed class ApplicationService : IApplicationService
         score?.Score,
         score?.Summary,
         score?.AdapterUsed,
-        score?.ScreeningStatus ?? PendingScreeningStatus);
+        score?.ScreeningStatus ?? PendingScreeningStatus,
+        a.ConsentsToKeep);
 
     private async Task<IReadOnlyDictionary<Guid, ApplicationAiScore>> ReadScoresAsync(IReadOnlyList<JobApplication> applications, CancellationToken ct)
     {

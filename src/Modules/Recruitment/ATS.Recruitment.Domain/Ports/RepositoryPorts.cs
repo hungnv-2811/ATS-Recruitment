@@ -11,8 +11,18 @@ public interface IJobRepository
 
     Task<IReadOnlyList<Job>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 
-    /// <summary>Tin Open, loc + phan trang, moi nhat truoc.</summary>
+    /// <summary>Tin Open chua qua han, loc + phan trang, moi nhat truoc.</summary>
     Task<(IReadOnlyList<Job> Items, int Total)> SearchOpenAsync(JobSearchCriteria criteria, CancellationToken ct = default);
+
+    /// <summary>
+    /// Ung vien cho goi y lien quan: toi da <paramref name="limit"/> tin Open chua qua han, KHAC
+    /// <paramref name="current"/>; cung hinh thuc truoc, roi cung dia diem, roi moi hon.
+    /// </summary>
+    Task<IReadOnlyList<Job>> ListRelatedCandidatesAsync(Job current, DateOnly today, int limit, CancellationToken ct = default);
+
+    /// <summary>Tin Open chua qua han cua cac HR nay, moi nhat truoc, phan trang.</summary>
+    Task<(IReadOnlyList<Job> Items, int Total)> ListAcceptingByOwnersAsync(
+        IReadOnlyCollection<Guid> hrOwnerIds, DateOnly today, int page, int pageSize, CancellationToken ct = default);
 
     /// <summary>Moi tin cua mot HR, moi trang thai.</summary>
     Task<IReadOnlyList<Job>> ListByOwnerAsync(Guid hrOwnerId, CancellationToken ct = default);
@@ -21,12 +31,38 @@ public interface IJobRepository
 }
 
 /// <param name="Search">Tim trong tieu de / mo ta / yeu cau (khong phan biet hoa thuong).</param>
+/// <param name="Today">Ngay hien tai theo gio Viet Nam — tin co han truoc ngay nay khong liet ke.</param>
 public sealed record JobSearchCriteria(
     string? Search,
     string? Location,
     EmploymentType? EmploymentType,
     int Page,
-    int PageSize);
+    int PageSize,
+    DateOnly Today);
+
+public interface ISavedJobRepository
+{
+    Task<SavedJob?> GetAsync(Guid candidateId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Luu gan nhat truoc.</summary>
+    Task<IReadOnlyList<SavedJob>> ListByCandidateAsync(Guid candidateId, CancellationToken ct = default);
+
+    Task AddAsync(SavedJob savedJob, CancellationToken ct = default);
+
+    Task DeleteAsync(SavedJob savedJob, CancellationToken ct = default);
+}
+
+public interface IFollowedHrRepository
+{
+    Task<FollowedHr?> GetAsync(Guid candidateId, Guid hrProfileId, CancellationToken ct = default);
+
+    /// <summary>Theo doi gan nhat truoc.</summary>
+    Task<IReadOnlyList<FollowedHr>> ListByCandidateAsync(Guid candidateId, CancellationToken ct = default);
+
+    Task AddAsync(FollowedHr followed, CancellationToken ct = default);
+
+    Task DeleteAsync(FollowedHr followed, CancellationToken ct = default);
+}
 
 public interface ICandidateRepository
 {
@@ -42,6 +78,8 @@ public interface ICandidateRepository
 public interface IHrProfileRepository
 {
     Task<HrProfile?> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<HrProfile>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 
     Task AddAsync(HrProfile profile, CancellationToken ct = default);
 }
@@ -73,6 +111,12 @@ public interface IApplicationRepository
 
     /// <summary>CV nay da duoc dung de nop don nao chua (chan xoa CV).</summary>
     Task<bool> AnyUsingCvAsync(Guid cvId, CancellationToken ct = default);
+
+    /// <summary>Don Tu choi chua an danh (UC-13). Duoc theo doi de sua duoc.</summary>
+    Task<IReadOnlyList<Application>> ListRejectedNotAnonymizedAsync(CancellationToken ct = default);
+
+    /// <summary>CV con don CHUA an danh, ngoai <paramref name="exceptIds"/>, tro toi khong.</summary>
+    Task<bool> AnyLiveUsingCvAsync(Guid cvId, IReadOnlyCollection<Guid> exceptIds, CancellationToken ct = default);
 
     /// <summary>So don theo tin (tin khong co don thi khong co trong ket qua).</summary>
     Task<IReadOnlyDictionary<Guid, int>> CountByJobsAsync(IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default);

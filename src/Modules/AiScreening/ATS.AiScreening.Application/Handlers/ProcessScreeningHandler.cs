@@ -24,6 +24,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
     private readonly CachedScoringService _scoring;
     private readonly IAiScoreRepository _scores;
     private readonly IScreeningJobRepository _jobs;
+    private readonly IScoringLogRepository _log;
     private readonly TimeProvider _clock;
     private readonly ILogger<ProcessScreeningHandler> _logger;
 
@@ -33,6 +34,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         CachedScoringService scoring,
         IAiScoreRepository scores,
         IScreeningJobRepository jobs,
+        IScoringLogRepository log,
         TimeProvider clock,
         ILogger<ProcessScreeningHandler> logger)
     {
@@ -41,6 +43,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         _scoring = scoring;
         _scores = scores;
         _jobs = jobs;
+        _log = log;
         _clock = clock;
         _logger = logger;
     }
@@ -50,6 +53,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         ArgumentNullException.ThrowIfNull(task);
 
         var hasBatch = task.ScreeningJobId != Guid.Empty;
+        Guid? batchStartedBy = null;
         if (hasBatch)
         {
             var batch = await _jobs.GetByIdAsync(task.ScreeningJobId, ct).ConfigureAwait(false);
@@ -58,6 +62,8 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
                 LogSkippedCancelled(_logger, task.ApplicationId, task.ScreeningJobId);
                 return;
             }
+
+            batchStartedBy = batch?.StartedByHrId;
         }
 
         var score = await _scores.GetByApplicationAsync(task.ApplicationId, ct).ConfigureAwait(false)
@@ -68,7 +74,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         string? failure;
         try
         {
-            failure = await ScoreAsync(task.ApplicationId, score, ct).ConfigureAwait(false);
+            failure = await ScoreAsync(task, batchStartedBy, score, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -96,12 +102,17 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
     }
 
     /// <returns>null neu cham xong; nguoc lai ly do that bai (khong chua noi dung CV).</returns>
-    private async Task<string?> ScoreAsync(Guid applicationId, AiScore score, CancellationToken ct)
+    private async Task<string?> ScoreAsync(ScreeningTask task, Guid? batchStartedBy, AiScore score, CancellationToken ct)
     {
-        var application = await _recruitment.GetApplicationAsync(applicationId, ct).ConfigureAwait(false);
+        var application = await _recruitment.GetApplicationAsync(task.ApplicationId, ct).ConfigureAwait(false);
         if (application is null)
         {
             return "Khong tim thay don ung tuyen.";
+        }
+
+        if (!application.Cv.AiAllowed)
+        {
+            return "Khong duoc cham bang AI: chua co dong y xu ly du lieu hoac ho so da het han luu tru.";
         }
 
         if (string.IsNullOrWhiteSpace(application.Cv.ExtractedText))
@@ -109,9 +120,20 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
             return "CV khong trich duoc chu (file scan/anh) — HR doc CV truc tiep.";
         }
 
-        var anonymized = await _anonymizer.AnonymizeAsync(application.Cv.ExtractedText, ct).ConfigureAwait(false);
+        var anonymized = await _anonymizer.AnonymizeAsync(application.Cv.ExtractedText, application.Cv.Owner, ct).ConfigureAwait(false);
         var jd = JobRequirementParser.Parse(application.Job);
         var outcome = await _scoring.ScoreAsync(anonymized, jd, ct).ConfigureAwait(false);
+
+        // Ghi nhat ky TRUOC khi gan diem (NFR-12: khong co diem nao thieu ban ghi); ghi loi thi coi la cham loi.
+        var isBatch = task.ScreeningJobId != Guid.Empty;
+        await _log.AddAsync(
+            ScoringLogEntry.Record(
+                isBatch ? ScoringKind.Batch : ScoringKind.Apply,
+                isBatch ? batchStartedBy : application.Cv.CandidateUserId,
+                application.Job.JobId, application.Cv.CvId, anonymized.Text, outcome.CacheHit,
+                outcome.Result, outcome.ModelVersion, outcome.PromptVersion, _clock.GetUtcNow(),
+                score, task.ApplicationId, isBatch ? task.ScreeningJobId : null),
+            ct).ConfigureAwait(false);
 
         score.MarkScored(outcome.Result, outcome.ModelVersion, outcome.CacheId, _clock.GetUtcNow());
         return null;

@@ -184,6 +184,40 @@ trong `SkillCatalog`, có alias: `K8s`→Kubernetes, `Postgres`→PostgreSQL, `R
 khớp nguyên từ nên "Java" không khớp "JavaScript") và `ExperienceKeywords` ("5 năm kinh nghiệm",
 "senior"…). Bộ test PII ở `ATS.AiScreening.Tests/AnonymizerPiiTests.cs`.
 
+### Lượt quét thứ hai: thay ở mọi vị trí (bổ sung 24/12/2026)
+
+Regex theo nhãn chỉ che đúng chỗ có nhãn; ứng viên viết lại tên trong mô tả thì lọt. Nên trước khi chạy regex,
+`PiiSweep` thu giá trị đã nhận ra trên **văn bản gốc**, chạy regex xong thì thay mọi lần xuất hiện còn lại.
+Áp dụng cho cả CV tải lên và CV tạo trên trang.
+
+| Nguồn giá trị | Thu được |
+|---|---|
+| Hồ sơ chủ CV (`CandidatePii`: họ tên, email, điện thoại, địa chỉ) | qua `IRecruitmentQueries` → `IRecruitmentReader`, chỉ để gỡ, không gửi AI |
+| Nhãn trong CV | `Họ và tên:`, `Full name:`, `Tên:`/`Name:` đầu dòng, `Địa chỉ:`, `Điện thoại:`/`Phone:`, `Ngày sinh:`/`DOB:` |
+| Heuristic sẵn có | dòng đầu, `anh/chị/Mr. …`, `tôi là …`, số nhà + đường, phường/quận/tỉnh |
+
+- So khớp không phân biệt hoa thường, không dấu, kiểu đặt dấu cũ/mới (`Hoà`/`Hòa`), đảo họ–tên, viết liền
+  (`nguyenvanan`). Từ có dấu **khác** thì không khớp (`vấn an` không phải `Văn An`).
+- Dạng rút gọn (`Văn An`, `Nguyễn An`) chỉ thay khi viết hoa; tên gọi một mình chỉ thay sau "tôi là", "I am"….
+- Điện thoại: số có `+mã nước` (8 chữ số trở lên), số Việt Nam, số có nhãn; cùng số viết thiếu mã nước cũng bị thay.
+- Ngày sinh đã biết bị thay ở các cách viết `dd/mm/yyyy`, `yyyy-mm-dd`, "ngày … tháng … năm …".
+- Không thay: khoảng thời gian (`05.2019 - 08.2021`, `01 2019 - 2020`), số năm kinh nghiệm, kỹ năng trong danh mục,
+  tỉnh/thành đứng cuối địa chỉ, tiêu đề/chức danh ở dòng đầu.
+
+**Giới hạn còn lại — ẩn danh bằng luật không bảo đảm hết.** Đây là lưới lọc theo mẫu, không hiểu nghĩa:
+
+- Tên **người khác** trong mô tả mà không có xưng hô/nhãn ("làm cùng Lê Văn B"), biệt danh, tên gọi đứng một mình.
+- Tên ứng viên khi CV không có nhãn, không ở dòng đầu **và** khác tên trên tài khoản.
+- Địa chỉ viết tự do không nhãn, không có số nhà/đường/phường; nhãn không có dấu `:` hay `-` (bảng hai cột).
+- Số điện thoại nước ngoài không có `+` và không có nhãn; số viết bằng chữ hoặc chèn ký tự lạ.
+- Ngày sinh không nhãn viết dạng chữ tiếng Anh ("March 12, 1998"); tên trường không có từ khoá; tên tài khoản,
+  handle không trùng phần trước `@` của email; chữ nằm trong ảnh.
+- Che nhầm có thể xảy ra khi CV viết **hoàn toàn không dấu** ("Tu Van An Ninh" với tên Văn An), hoặc địa chỉ
+  trùng tên công ty/địa danh trong kinh nghiệm (chủ ý: địa chỉ bị thay ở mọi nơi).
+
+Muốn chặt hơn thì cần `LlmPiiRedactor` (phase 2 dưới đây) hoặc mô hình nhận dạng thực thể, và đo trên tập kiểm
+tra NFR-04. Điểm đã cache trước ngày này không tính lại; văn bản ẩn danh đổi nên khoá cache mới đổi theo.
+
 ### Phase 2 — ẩn danh bằng LLM mà không phá bảo đảm compile-time
 
 Cách sai: viết `LlmAnonymizer : IAnonymizer` ở Infrastructure. Làm vậy buộc phải mở

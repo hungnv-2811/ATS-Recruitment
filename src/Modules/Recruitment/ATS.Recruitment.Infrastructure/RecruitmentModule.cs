@@ -3,6 +3,7 @@ using ATS.Recruitment.Application.Contracts;
 using ATS.Recruitment.Application.Ports;
 using ATS.Recruitment.Application.Services;
 using ATS.Recruitment.Domain.Ports;
+using ATS.Recruitment.Infrastructure.Shared;
 using ATS.Recruitment.Infrastructure.CrossModule;
 using ATS.Recruitment.Infrastructure.Persistence;
 using ATS.Recruitment.Infrastructure.Queries;
@@ -26,13 +27,16 @@ public static class RecruitmentModule
         // duoc ma khong can nhanh cua nguoi khac.
         services.TryAddScoped<IApplicationScreeningTrigger, NoOpScreeningTrigger>();
         services.TryAddScoped<IApplicationScoreReader, NoScoreReader>();
+        services.TryAddScoped<IScoringLogAnonymizer, NoOpScoringLogAnonymizer>();
 
         services.TryAddSingleton(TimeProvider.System);
 
         // Repository (AtsDbContext dung chung, IUnitOfWork da duoc AddAtsPersistence dang ky).
         services.AddScoped<IJobRepository, JobRepository>();
         services.AddScoped<ICandidateRepository, CandidateRepository>();
+        services.AddScoped<ISavedJobRepository, SavedJobRepository>();
         services.AddScoped<IHrProfileRepository, HrProfileRepository>();
+        services.AddScoped<IFollowedHrRepository, FollowedHrRepository>();
         services.AddScoped<ICvRepository, CvRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
         services.AddScoped<IInterviewRepository, InterviewRepository>();
@@ -41,6 +45,7 @@ public static class RecruitmentModule
         // Application service cho ATS.Api.
         services.AddScoped<IJobService, JobService>();
         services.AddScoped<ICvService, CvService>();
+        services.AddSingleton<ICvDocumentWriter, OpenXmlCvWriter>();
         services.AddScoped<IApplicationService, ApplicationService>();
         services.AddScoped<IInterviewService, InterviewService>();
 
@@ -51,6 +56,7 @@ public static class RecruitmentModule
         services.AddScoped<IUserProfileProvisioner, RecruitmentProfileProvisioner>();
         services.AddScoped<IUserDirectory, IdentityUserDirectory>();
         services.AddScoped<CandidateDataEraser>();
+        services.AddScoped<RetentionService>();
         services.AddScoped<IUserDataEraser, RecruitmentUserDataEraser>();
 
         return services;

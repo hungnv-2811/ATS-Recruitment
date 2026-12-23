@@ -39,19 +39,29 @@
         <div class="split">
             <section class="panel">
                 <h2>CV gốc</h2>
-                <p class="muted small">
-                    Bản GỐC chưa ẩn danh (có tên, liên hệ) — chỉ HR xem. Bản gửi lên AI là bản đã ẩn danh (RB3).
-                </p>
+                @if (!_app.IsAnonymized)
+                {
+                    <p class="muted small">
+                        Bản GỐC chưa ẩn danh (có tên, liên hệ) — chỉ HR xem. Bản gửi lên AI là bản đã ẩn danh (RB3).
+                    </p>
+                }
                 <p>@_app.CvName @(string.IsNullOrEmpty(_app.CandidateEmail) ? "" : $"· {_app.CandidateEmail}")</p>
-                <div class="actions">
-                    <button type="button" class="btn" disabled="@_loadingCv" @onclick="DownloadCvAsync">Tải CV gốc</button>
-                    <button type="button" class="btn" disabled="@_loadingCv" @onclick="PreviewCvAsync">Xem PDF</button>
-                    @if (_loadingCv)
-                    {
-                        <Spinner />
-                    }
-                </div>
-                <iframe id="cv-preview" class="cv-frame @(_pdfUrl is null ? "hidden" : "")" title="CV gốc"></iframe>
+                @if (_app.IsAnonymized)
+                {
+                    <p class="muted">Hồ sơ đã hết thời hạn lưu trữ: không còn xem được tên, liên hệ và CV.</p>
+                }
+                else
+                {
+                    <div class="actions">
+                        <button type="button" class="btn" disabled="@_loadingCv" @onclick="DownloadCvAsync">Tải CV gốc</button>
+                        <button type="button" class="btn" disabled="@_loadingCv" @onclick="PreviewCvAsync">Xem PDF</button>
+                        @if (_loadingCv)
+                        {
+                            <Spinner />
+                        }
+                    </div>
+                    <iframe id="cv-preview" class="cv-frame @(_pdfUrl is null ? "hidden" : "")" title="CV gốc"></iframe>
+                }
             </section>
 
             <section class="panel">

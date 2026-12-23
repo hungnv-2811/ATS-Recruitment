@@ -123,7 +123,7 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
     {
         var n = Interlocked.Increment(ref _sequence);
         text ??= $"Ho so so {n}. 4 năm kinh nghiệm C#, PostgreSQL. Email: a@b.com";
-        var cv = new CvSnapshot(Guid.NewGuid(), candidateUserId, "CV", text);
+        var cv = new CvSnapshot(Guid.NewGuid(), candidateUserId, "CV", text, AiAllowed: true);
         lock (_gate)
         {
             _cvs[cv.CvId] = cv;

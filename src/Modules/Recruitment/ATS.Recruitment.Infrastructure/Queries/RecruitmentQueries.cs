@@ -1,5 +1,6 @@
 using ATS.Persistence;
 using ATS.Recruitment.Application.Contracts;
+using ATS.Recruitment.Application.Ports;
 using ATS.Recruitment.Domain;
 using Microsoft.EntityFrameworkCore;
 using JobApplication = ATS.Recruitment.Domain.Application;
@@ -12,14 +13,21 @@ namespace ATS.Recruitment.Infrastructure.Queries;
 internal sealed class RecruitmentQueries : IRecruitmentQueries
 {
     private readonly AtsDbContext _db;
+    private readonly TimeProvider _clock;
+    private readonly IUserDirectory _users;
 
-    public RecruitmentQueries(AtsDbContext db) => _db = db;
+    public RecruitmentQueries(AtsDbContext db, TimeProvider clock, IUserDirectory users)
+    {
+        _db = db;
+        _clock = clock;
+        _users = users;
+    }
 
     public async Task<ApplicationSnapshot?> GetApplicationAsync(Guid applicationId, CancellationToken ct = default)
     {
         var application = await _db.Set<JobApplication>().AsNoTracking()
             .Where(a => a.Id == applicationId)
-            .Select(a => new { a.Id, a.Status, a.JobId, a.CvId })
+            .Select(a => new { a.Id, a.Status, a.JobId, a.CvId, a.AnonymizedAt })
             .FirstOrDefaultAsync(ct);
         if (application is null)
         {
@@ -28,6 +36,11 @@ internal sealed class RecruitmentQueries : IRecruitmentQueries
 
         var job = await GetJobAsync(application.JobId, ct);
         var cv = await GetCvAsync(application.CvId, ct);
+        if (cv is not null && application.AnonymizedAt is not null)
+        {
+            cv = WithoutContent(cv);
+        }
+
         return job is null || cv is null
             ? null
             : new ApplicationSnapshot(application.Id, application.Status.ToString(), job, cv);
@@ -38,15 +51,30 @@ internal sealed class RecruitmentQueries : IRecruitmentQueries
         var job = await _db.Set<Job>().AsNoTracking().FirstOrDefaultAsync(j => j.Id == jobId, ct);
         return job is null
             ? null
-            : new JobSnapshot(job.Id, job.HrOwnerId, job.Title, job.Description, job.Requirements, job.Status.ToString());
+            : new JobSnapshot(
+                job.Id, job.HrOwnerId, job.Title, job.Description, job.Requirements, job.Status.ToString(),
+                job.IsExpired(_clock.GetUtcNow()));
     }
 
-    public Task<CvSnapshot?> GetCvAsync(Guid cvId, CancellationToken ct = default)
-        => (from cv in _db.Set<Cv>().AsNoTracking()
-            join c in _db.Set<Candidate>() on cv.CandidateId equals c.Id
-            where cv.Id == cvId
-            select new CvSnapshot(cv.Id, c.UserId, cv.Name, cv.ExtractedText))
+    public async Task<CvSnapshot?> GetCvAsync(Guid cvId, CancellationToken ct = default)
+    {
+        var snapshot = await (from cv in _db.Set<Cv>().AsNoTracking()
+                              join c in _db.Set<Candidate>() on cv.CandidateId equals c.Id
+                              where cv.Id == cvId
+                              select new CvSnapshot(cv.Id, c.UserId, cv.Name, cv.ExtractedText, c.FullName, null, c.Phone, c.Address, cv.ConsentedAt != null))
             .FirstOrDefaultAsync(ct);
+        if (snapshot is null)
+        {
+            return null;
+        }
+
+        return snapshot.AiAllowed
+            ? snapshot with { OwnerEmail = await _users.GetEmailAsync(snapshot.CandidateUserId, ct) }
+            : WithoutContent(snapshot);
+    }
+
+    // Khong duoc dua cho AI thi khong dua noi dung ra khoi module — ben goi co quen kiem co cung khong lo.
+    private static CvSnapshot WithoutContent(CvSnapshot cv) => cv with { ExtractedText = string.Empty, AiAllowed = false };
 
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
         => _db.Set<Interview>().AsNoTracking()
@@ -56,7 +84,7 @@ internal sealed class RecruitmentQueries : IRecruitmentQueries
 
     public async Task<IReadOnlyList<Guid>> ListApplicationIdsByJobAsync(Guid jobId, CancellationToken ct = default)
         => await _db.Set<JobApplication>().AsNoTracking()
-            .Where(a => a.JobId == jobId)
+            .Where(a => a.JobId == jobId && a.AnonymizedAt == null)
             .OrderBy(a => a.AppliedAt)
             .Select(a => a.Id)
             .ToListAsync(ct);

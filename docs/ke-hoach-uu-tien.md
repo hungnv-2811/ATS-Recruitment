@@ -15,6 +15,8 @@ Trong cùng một nhóm, việc **mở khoá việc khác** làm trước (ví d
 
 ## 2. Bảng thứ tự
 
+> Cập nhật 24/12/2026: dòng 1 (FR-19), 3 (FR-23) và 4 (FR-21/UC-13, mặc định tắt) đã làm.
+
 | # | Mức | Việc | Mã | Vì sao ở vị trí này | Phụ thuộc | Ước lượng | Chủ trì gợi ý |
 |---|---|---|---|---|---|---|---|
 | 1 | P1 | Nhật ký mỗi lần chấm | FR-19, NFR-12 | EU AI Act đòi lưu vết; MT1 và nhật ký đổi điểm của FR-22 đều cần nó | — | 10 giờ | TV4 + TV1 (bảng, migration) |

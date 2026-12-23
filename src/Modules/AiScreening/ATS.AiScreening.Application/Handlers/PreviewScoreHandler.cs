@@ -1,6 +1,7 @@
 using ATS.AiScreening.Application.Contracts;
 using ATS.AiScreening.Application.Ports;
 using ATS.AiScreening.Application.Scoring;
+using ATS.AiScreening.Domain.Entities;
 using ATS.AiScreening.Domain.Ports;
 using ATS.SharedKernel;
 
@@ -21,17 +22,23 @@ public sealed class PreviewScoreHandler
     private readonly IAnonymizer _anonymizer;
     private readonly CachedScoringService _scoring;
     private readonly IAiUsageQuota _quota;
+    private readonly IScoringLogRepository _log;
+    private readonly TimeProvider _clock;
 
     public PreviewScoreHandler(
         IRecruitmentReader recruitment,
         IAnonymizer anonymizer,
         CachedScoringService scoring,
-        IAiUsageQuota quota)
+        IAiUsageQuota quota,
+        IScoringLogRepository log,
+        TimeProvider clock)
     {
         _recruitment = recruitment;
         _anonymizer = anonymizer;
         _scoring = scoring;
         _quota = quota;
+        _log = log;
+        _clock = clock;
     }
 
     public async Task<Result<ScorePreviewResponse>> HandleAsync(
@@ -49,9 +56,15 @@ public sealed class PreviewScoreHandler
         }
 
         var job = await _recruitment.GetJobAsync(request.JobId, ct).ConfigureAwait(false);
-        if (job is null || !job.IsOpen)
+        if (job is null || !job.IsAcceptingApplications)
         {
-            return Result.Failure<ScorePreviewResponse>(Error.NotFound("Tin tuyen dung khong ton tai hoac da dong."));
+            return Result.Failure<ScorePreviewResponse>(Error.NotFound("Tin tuyen dung khong ton tai, da dong hoac da het han."));
+        }
+
+        if (!cv.AiAllowed)
+        {
+            return Result.Failure<ScorePreviewResponse>(Error.Validation(
+                "CV nay chua co dong y xu ly du lieu. Vao \"CV cua toi\" de dong y roi xem diem."));
         }
 
         if (string.IsNullOrWhiteSpace(cv.ExtractedText))
@@ -60,7 +73,7 @@ public sealed class PreviewScoreHandler
                 "CV nay khong trich duoc chu (file scan/anh?). Hay tai len ban PDF/DOCX co chu de xem diem."));
         }
 
-        var anonymized = await _anonymizer.AnonymizeAsync(cv.ExtractedText, ct).ConfigureAwait(false);
+        var anonymized = await _anonymizer.AnonymizeAsync(cv.ExtractedText, cv.Owner, ct).ConfigureAwait(false);
         var jd = JobRequirementParser.Parse(job);
         var key = _scoring.KeyFor(anonymized, jd);
 
@@ -76,8 +89,14 @@ public sealed class PreviewScoreHandler
             outcome = await _scoring.ScoreAndCacheAsync(key, anonymized, jd, ct).ConfigureAwait(false);
         }
 
-        var status = await _quota.GetStatusAsync(candidateUserId, ct).ConfigureAwait(false);
         var result = outcome.Result;
+        await _log.AddAsync(
+            ScoringLogEntry.Record(
+                ScoringKind.Preview, candidateUserId, job.JobId, cv.CvId, anonymized.Text, outcome.CacheHit,
+                result, outcome.ModelVersion, outcome.PromptVersion, _clock.GetUtcNow()),
+            ct).ConfigureAwait(false);
+
+        var status = await _quota.GetStatusAsync(candidateUserId, ct).ConfigureAwait(false);
 
         return new ScorePreviewResponse(
             result.Score.Value,

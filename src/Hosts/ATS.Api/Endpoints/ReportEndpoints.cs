@@ -1,5 +1,6 @@
 using ATS.Api.Auth;
 using ATS.Persistence.Reporting;
+using ATS.Recruitment.Domain;
 
 namespace ATS.Api.Endpoints;
 
@@ -27,12 +28,13 @@ public static class ReportEndpoints
     private static async Task<IResult> GetDashboardAsync(
         HttpContext http,
         IDashboardReportService reports,
+        TimeProvider clock,
         CancellationToken ct)
     {
         var user = http.User;
         Guid? scope = user.GetRole() == Roles.Admin ? null : user.GetUserId();
 
-        var dashboard = await reports.GetDashboardAsync(scope, ct).ConfigureAwait(false);
+        var dashboard = await reports.GetDashboardAsync(scope, Job.VietnamDate(clock.GetUtcNow()), ct).ConfigureAwait(false);
         return Results.Ok(dashboard);
     }
 }

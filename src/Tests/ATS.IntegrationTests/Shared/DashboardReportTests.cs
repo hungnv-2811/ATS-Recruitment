@@ -80,9 +80,12 @@ public sealed class DashboardReportTests : IClassFixture<WebApplicationFactory<P
     {
         public List<Guid?> Calls { get; } = [];
 
-        public Task<DashboardDto> GetDashboardAsync(Guid? hrOwnerUserId, CancellationToken ct = default)
+        public List<DateOnly> Days { get; } = [];
+
+        public Task<DashboardDto> GetDashboardAsync(Guid? hrOwnerUserId, DateOnly today, CancellationToken ct = default)
         {
             Calls.Add(hrOwnerUserId);
+            Days.Add(today);
             return Task.FromResult(DashboardCalculator.Build(1, 1, [("Applied", 1)], [], [], 0, 0));
         }
     }
@@ -98,12 +101,19 @@ public sealed class DashboardReportTests : IClassFixture<WebApplicationFactory<P
             builder.ConfigureTestServices(services =>
             {
                 services.Replace(ServiceDescriptor.Scoped<IDashboardReportService>(_ => stub));
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FixedClock()));
 
                 // Token tu ky cho user gia (khong co trong DB): bo qua kiem security stamp.
                 services.Replace(ServiceDescriptor.Singleton<ATS.Identity.Application.ITokenSessionValidator>(new AllowAllSessions()));
             });
         }).CreateClient();
         return (client, stub);
+    }
+
+    // 17:00 UTC = 00:00 hom sau o Viet Nam.
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2099, 1, 1, 17, 0, 0, TimeSpan.Zero);
     }
 
     private static string Token(Guid userId, string role)
@@ -163,6 +173,7 @@ public sealed class DashboardReportTests : IClassFixture<WebApplicationFactory<P
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal([hrId], stub.Calls);
+        Assert.Equal([new DateOnly(2099, 1, 2)], stub.Days);
 
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(1, json.RootElement.GetProperty("totalApplications").GetInt32());

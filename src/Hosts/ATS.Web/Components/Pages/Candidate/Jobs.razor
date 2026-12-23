@@ -34,13 +34,19 @@ else
         @foreach (var job in _page.Items)
         {
             <li class="card">
+                @if (job.ImageVersion is { } image)
+                {
+                    <img class="job-thumb" src="@Labels.JobImageUrl(job.Id, image)" alt="" loading="lazy" />
+                }
                 <div class="card-row">
                     <a class="card-title" href="jobs/@job.Id">@job.Title</a>
                     <span class="muted">@job.Location · @Labels.EmploymentType(job.EmploymentType)</span>
                 </div>
                 <div class="card-row">
                     <span class="muted clamp">Yêu cầu: @job.Requirements</span>
-                    <span class="muted">đăng @Labels.Date(job.PostedAt)</span>
+                    <span class="muted">
+                        đăng @Labels.Date(job.PostedAt)@(job.Deadline is { } deadline ? $" · hạn {Labels.Date(deadline)}" : "")
+                    </span>
                 </div>
             </li>
         }

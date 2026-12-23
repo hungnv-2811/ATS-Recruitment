@@ -49,6 +49,23 @@ public sealed class Cv : Entity<Guid>
 
     public bool HasText => !string.IsNullOrWhiteSpace(ExtractedText);
 
+    /// <summary>Luc ung vien dong y xu ly du lieu trong CV (FR-23). Null = CHUA dong y, ke ca CV co truoc khi co o dong y.</summary>
+    public DateTimeOffset? ConsentedAt { get; private set; }
+
+    public string? ConsentVersion { get; private set; }
+
+    public bool HasConsent => ConsentedAt is not null;
+
+    /// <summary>Ghi dong y voi noi dung hien hanh; da dong y dung phien ban nay thi giu moc cu.</summary>
+    public void GrantConsent(DateTimeOffset now)
+    {
+        if (ConsentVersion != ConsentNotice.CvProcessingVersion)
+        {
+            ConsentedAt = now;
+            ConsentVersion = ConsentNotice.CvProcessingVersion;
+        }
+    }
+
     public static Cv Create(Guid candidateId, string name, string filePath, string fileType, int fileSize, string? extractedText, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

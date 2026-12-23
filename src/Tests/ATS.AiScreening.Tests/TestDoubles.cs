@@ -36,6 +36,25 @@ internal static class Db
     }
 }
 
+internal sealed class InMemoryScoringLog : IScoringLogRepository
+{
+    public List<ScoringLogEntry> Rows { get; } = [];
+
+    /// <summary>true = gia lap khong ghi duoc nhat ky.</summary>
+    public bool Fail { get; set; }
+
+    public Task AddAsync(ScoringLogEntry entry, CancellationToken ct = default)
+    {
+        if (Fail)
+        {
+            throw new InvalidOperationException("Khong ghi duoc nhat ky (gia lap).");
+        }
+
+        Rows.Add(entry);
+        return Task.CompletedTask;
+    }
+}
+
 internal sealed class FakeRecruitmentReader : IRecruitmentReader
 {
     public Dictionary<Guid, JobInfo> Jobs { get; } = [];

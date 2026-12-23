@@ -8,6 +8,17 @@ internal sealed class NoOpScreeningTrigger : IApplicationScreeningTrigger
     public Task RequestScreeningAsync(Guid applicationId, CancellationToken ct = default) => Task.CompletedTask;
 }
 
+/// <summary>Khong co AiScreening thi khong co nhat ky cham de go dinh danh.</summary>
+internal sealed class NoOpScoringLogAnonymizer : IScoringLogAnonymizer
+{
+    public Task AnonymizeExpiredAsync(
+        IReadOnlyCollection<ExpiredApplicationRef> applications, IReadOnlyCollection<Guid> erasedCvIds,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    public Task AnonymizeAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default) => Task.CompletedTask;
+}
+
 /// <summary>Moi don deu "Pending" — dung RB9: thieu diem khong chan gi ca.</summary>
 internal sealed class NoScoreReader : IApplicationScoreReader
 {

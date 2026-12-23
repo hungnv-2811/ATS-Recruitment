@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ATS.Persistence;
+using ATS.Recruitment.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace ATS.IntegrationTests.EndToEnd;
@@ -307,6 +311,147 @@ public sealed class ApplyAndScreeningFlowTests : IClassFixture<E2eApiFactory>
         var detail = await hr.GetFromJsonAsync<JsonElement>($"/api/applications/{blankApp}");
         Assert.Equal("Rejected", detail.GetProperty("status").GetString());
         Assert.Equal("Failed", detail.GetProperty("screeningStatus").GetString());
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // 4. RB8 — danh gia la noi bo cua HR; tin da dong chi mo cho nguoi lien quan
+    // ---------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Ung_vien_thay_lich_phong_van_nhung_khong_thay_danh_gia_cua_HR()
+    {
+        var (hr, candidate, applicationId, _) = await SeedApplicationAsync();
+        var interview = await PostJsonAsync(hr, $"/api/applications/{applicationId}/interviews", new
+        {
+            scheduledAt = DateTimeOffset.UtcNow.AddDays(2),
+            mode = "online",
+            locationOrLink = "https://meet.example.test/x",
+            interviewerName = "Nguoi PV",
+        });
+        await PostJsonAsync(hr, $"/api/interviews/{interview.GetProperty("id").GetGuid()}/evaluations", new
+        {
+            rating = 1,
+            comment = "GHI-CHU-NOI-BO",
+            recommendation = "Reject",
+        });
+        var url = $"/api/applications/{applicationId}/interviews";
+
+        var seenByCandidate = Assert.Single((await candidate.GetFromJsonAsync<JsonElement>(url)).EnumerateArray());
+        var seenByHr = Assert.Single((await hr.GetFromJsonAsync<JsonElement>(url)).EnumerateArray());
+
+        Assert.Equal(JsonValueKind.Null, seenByCandidate.GetProperty("evaluation").ValueKind);
+        Assert.Equal("https://meet.example.test/x", seenByCandidate.GetProperty("locationOrLink").GetString());
+        Assert.DoesNotContain("GHI-CHU-NOI-BO", seenByCandidate.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal("GHI-CHU-NOI-BO", seenByHr.GetProperty("evaluation").GetProperty("comment").GetString());
+    }
+
+    [Fact]
+    public async Task Tin_da_dong_chi_chu_tin_va_ung_vien_da_nop_xem_duoc_va_khong_nop_them()
+    {
+        var (hr, applicant, _, jobId) = await SeedApplicationAsync();
+        var (stranger, _, _) = await _factory.RegisterAsync(Candidate, "Chua Nop");
+        var (otherHr, _, _) = await _factory.RegisterAsync(Hr, "HR Khac");
+        var anonymous = _factory.CreateClient();
+        var url = $"/api/jobs/{jobId}";
+        Assert.Equal(HttpStatusCode.NoContent, (await hr.PostAsync($"{url}/close", null)).StatusCode);
+
+        var seen = await applicant.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("Closed", seen.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await hr.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherHr.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(url)).StatusCode);
+
+        var cvId = (await applicant.GetFromJsonAsync<JsonElement>("/api/me/cvs"))[0].GetProperty("id").GetGuid();
+        var again = await applicant.PostAsJsonAsync("/api/applications", new { jobId, cvId });
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        var strangerCv = (await UploadCvAsync(stranger, DocxBuilder.Build(CvParagraphs), "CV")).GetProperty("id").GetGuid();
+        var late = await stranger.PostAsJsonAsync("/api/applications", new { jobId, cvId = strangerCv });
+        Assert.Equal(HttpStatusCode.BadRequest, late.StatusCode);
+    }
+
+    [Fact]
+    public async Task HR_khong_phai_chu_tin_khong_xem_duoc_lich_phong_van()
+    {
+        var (_, _, applicationId, _) = await SeedApplicationAsync();
+        var (otherHr, _, _) = await _factory.RegisterAsync(Hr, "HR Ngoai Cuoc");
+
+        var response = await otherHr.GetAsync($"/api/applications/{applicationId}/interviews");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ung_vien_khong_nop_duoc_danh_gia_phong_van()
+    {
+        var (hr, candidate, applicationId, _) = await SeedApplicationAsync();
+        var interview = await PostJsonAsync(hr, $"/api/applications/{applicationId}/interviews", new
+        {
+            scheduledAt = DateTimeOffset.UtcNow.AddDays(2),
+            mode = "online",
+            locationOrLink = "https://meet.example.test/x",
+            interviewerName = "Nguoi PV",
+        });
+
+        var response = await candidate.PostAsJsonAsync(
+            $"/api/interviews/{interview.GetProperty("id").GetGuid()}/evaluations",
+            new { rating = 5, comment = "Tu cham", recommendation = "Hire" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var seenByHr = Assert.Single(
+            (await hr.GetFromJsonAsync<JsonElement>($"/api/applications/{applicationId}/interviews")).EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, seenByHr.GetProperty("evaluation").ValueKind);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // 5. Han ung tuyen + quyen loi
+    // ---------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Han_va_quyen_loi_qua_API_khong_vao_cache_AI_va_qua_han_thi_chan_nop_va_preview()
+    {
+        var (hr, applicant, _, jobId) = await SeedApplicationAsync();
+        var (stranger, _, _) = await _factory.RegisterAsync(Candidate, "Nguoi Moi");
+        var cvId = (await UploadCvAsync(stranger, DocxBuilder.Build(CvParagraphs), "CV")).GetProperty("id").GetGuid();
+        var url = $"/api/jobs/{jobId}";
+        var before = await PostJsonAsync(stranger, "/api/ai/score-preview", new { cvId, jobId });
+
+        var set = await hr.PatchAsJsonAsync(url, new { benefits = "Bao hiem", deadline = "2099-01-31" });
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        var job = await stranger.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("2099-01-31", job.GetProperty("deadline").GetString());
+        Assert.Equal("Bao hiem", job.GetProperty("benefits").GetString());
+        Assert.False(job.GetProperty("isExpired").GetBoolean());
+        var after = await PostJsonAsync(stranger, "/api/ai/score-preview", new { cvId, jobId });
+        Assert.False(before.GetProperty("cacheHit").GetBoolean());
+        Assert.True(after.GetProperty("cacheHit").GetBoolean());
+
+        var cleared = await hr.PatchAsJsonAsync(url, new { benefits = "", clearDeadline = true });
+        var clearedJob = await cleared.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, clearedJob.GetProperty("deadline").ValueKind);
+        Assert.Equal(JsonValueKind.Null, clearedJob.GetProperty("benefits").ValueKind);
+
+        // API khong cho dat han qua khu, nen lui han thang trong database de gia lap "da qua han".
+        await SetDeadlineAsync(jobId, new DateOnly(2020, 1, 1));
+
+        Assert.True((await applicant.GetFromJsonAsync<JsonElement>(url)).GetProperty("isExpired").GetBoolean());
+        Assert.DoesNotContain(
+            jobId.ToString(),
+            (await stranger.GetFromJsonAsync<JsonElement>("/api/jobs?pageSize=100")).GetRawText(),
+            StringComparison.Ordinal);
+        var apply = await stranger.PostAsJsonAsync("/api/applications", new { jobId, cvId });
+        Assert.Equal(HttpStatusCode.BadRequest, apply.StatusCode);
+        var preview = await stranger.PostAsJsonAsync("/api/ai/score-preview", new { cvId, jobId });
+        Assert.Equal(HttpStatusCode.NotFound, preview.StatusCode);
+    }
+
+    private async Task SetDeadlineAsync(Guid jobId, DateOnly deadline)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AtsDbContext>();
+        var job = await db.Set<Job>().SingleAsync(j => j.Id == jobId);
+        db.Entry(job).Property(j => j.Deadline).CurrentValue = deadline;
+        await db.SaveChangesAsync();
     }
 
     // ---------------------------------------------------------------------------------------

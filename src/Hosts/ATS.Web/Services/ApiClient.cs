@@ -87,6 +87,9 @@ public sealed class ApiClient
     public Task<ApiResult<T>> PostContentAsync<T>(string url, HttpContent content, CancellationToken ct = default)
         => SendAsync<T>(HttpMethod.Post, url, content, ct);
 
+    public async Task<ApiResult> PutContentAsync(string url, HttpContent content, CancellationToken ct = default)
+        => await SendAsync<JsonElement?>(HttpMethod.Put, url, content, ct).ConfigureAwait(false);
+
     public async Task<ApiResult> PostAsync(string url, object? body, CancellationToken ct = default)
         => await SendAsync<JsonElement?>(HttpMethod.Post, url, ToJson(body), ct).ConfigureAwait(false);
 

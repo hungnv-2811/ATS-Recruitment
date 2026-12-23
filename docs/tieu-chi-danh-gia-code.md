@@ -40,11 +40,11 @@ theo code** và sửa lại `phan-tich.md` trong cùng commit.
 | FR-16 | Nhập đánh giá sau phỏng vấn | `Evaluate.razor` | Chạy thử | Có | | |
 | FR-17 | Báo cáo: theo trạng thái, tin nhiều hồ sơ, tỷ lệ trúng cache, phân bố nguồn điểm | `DashboardReportService` | `DashboardReportTests` | Có | | |
 | FR-18 | Admin: danh sách, khoá/mở, đổi vai | `UserAdminService` | Test | Có | | |
-| FR-19 | Nhật ký mỗi lần chấm đủ trường (QĐ-D4, D6); có cả lần trúng cache | — | — | Chưa | | |
+| FR-19 | Nhật ký mỗi lần chấm đủ trường (QĐ-D4, D6); có cả lần trúng cache | `ScoringLogEntry`, `scoring_logs` | `ScoringLogTests`, `ScoringLogLinkTests` | Có | | |
 | FR-20 | Báo cáo MT1 khung 72 giờ | — | — | Chưa | | |
-| FR-21 | Ẩn danh hồ sơ Từ chối sau 30 ngày / 12 tháng có đồng ý; job hằng ngày, idempotent | `RetentionPolicy` | `RetentionPolicyTests`; job chưa có | Một phần | | |
+| FR-21 | Ẩn danh hồ sơ Từ chối sau 30 ngày / 12 tháng có đồng ý; job hằng ngày, idempotent | `RetentionPolicy`, `RetentionService`, `RetentionWorker` (mặc định tắt) | `RetentionPolicyTests`, `RetentionTests`, `RetentionMigrationTests`, `ScoringLogLinkTests` | Có | | |
 | FR-22 | Một điểm chính thức; tầng thấp có nhãn "tạm thời" ở **cả hai phía**; lô lỗi không hạ điểm AI xuống Từ khoá; nâng tầng bị động (QĐ-D5); câu M1 | `ScoreTier`, `AiScore`, `CachedScoringService` | `OfficialScoreTests` | Có (trừ nhật ký) | | |
-| FR-23 | Ô đồng ý khi tải CV; ô giữ hồ sơ 12 tháng khi nộp, mặc định không tích | — | — | Chưa | | |
+| FR-23 | Ô đồng ý khi tải CV; ô giữ hồ sơ 12 tháng khi nộp, mặc định không tích | `ConsentNotice`, `CvService`, `ApplicationService` | `ConsentTests`, `ConsentEndpointTests` | Có | | |
 | FR-24 | Chọn ngành bằng `AI_INDUSTRY`; ≥ 2 ngành chạy được | `IndustryPacks`, `Packs/*.json`, `docker-compose.yml` | `IndustryPackTests`, chạy hai lần | Có | | |
 
 ## 2. Yêu cầu phi chức năng
@@ -62,7 +62,7 @@ theo code** và sửa lại `phan-tich.md` trong cùng commit.
 | NFR-09 | 5.000 hồ sơ ≤ 20 ms, có phân trang | truy vấn danh sách xếp hạng | TN-DB1 | Chưa đạt | | |
 | NFR-10 | 100% response và màn hình có nguồn điểm | DTO, `ScoreBadge.razor` | ArchitectureTests + xem UI | Có | | |
 | NFR-11 | Điểm không tăng ≥ 15 khi CV chèn chỉ thị | `Prompts.cs` (prompt v2) | `PromptInjectionTests`; TN-AI3b trên OpenAI | Có lớp chống, chưa đo | | |
-| NFR-12 | 100% điểm có bản ghi nhật ký | — | — | Chưa | | |
+| NFR-12 | 100% điểm có bản ghi nhật ký | `PreviewScoreHandler`, `ProcessScreeningHandler` | `ScoringLogTests` | Có (lần chấm sau migration) | | |
 | NFR-13 | `docker compose up` trên máy sạch 8 GB < 10 phút, không cần khoá OpenAI | `docker/` | Chạy trên máy sạch | Có | | |
 | NFR-14 | ArchitectureTests xanh; thêm ngành không sửa code lõi | `ATS.ArchitectureTests` | CI | Có | | |
 
