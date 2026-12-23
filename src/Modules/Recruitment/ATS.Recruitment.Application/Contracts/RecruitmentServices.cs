@@ -68,9 +68,6 @@ public interface ICvService
     /// <summary>Sinh CV DOCX tu form roi luu nhu mot CV upload. Form khong duoc luu lai.</summary>
     Task<Result<CvDto>> CreateAsync(Guid candidateUserId, CvForm form, CancellationToken ct = default);
 
-    /// <summary>Dong y xu ly du lieu cho CV da co tu truoc (FR-23). Goi lai giu moc dong y cu.</summary>
-    Task<Result> ConsentAsync(Guid candidateUserId, Guid cvId, string? consentVersion, CancellationToken ct = default);
-
     /// <summary>CV da dung de nop don → Conflict.</summary>
     Task<Result> DeleteAsync(Guid candidateUserId, Guid cvId, CancellationToken ct = default);
 
@@ -86,18 +83,40 @@ public interface IApplicationService
 
     Task<Result<IReadOnlyList<ApplicationDto>>> ListMineAsync(Guid candidateUserId, CancellationToken ct = default);
 
-    /// <summary>Xep diem AI giam dan, don chua cham o cuoi (RB9).</summary>
-    Task<Result<IReadOnlyList<RankedApplicationDto>>> ListForJobAsync(Guid hrUserId, Guid jobId, string? status, CancellationToken ct = default);
+    /// <summary>
+    /// Xep theo BAC tang cham (AI truoc, roi Ngu nghia, Tu khoa), trong moi bac theo diem giam dan; don chua
+    /// cham o cuoi nhung van hien (QĐ-C2 y 5, RB9).
+    /// </summary>
+    Task<Result<PagedResult<RankedApplicationDto>>> ListForJobAsync(
+        Guid hrUserId,
+        Guid jobId,
+        string? status,
+        int page = 1,
+        int pageSize = 50,
+        CancellationToken ct = default);
+
+    /// <summary>Ung vien rut dong y giu ho so (FR-23); goi lai la vo hai.</summary>
+    Task<Result> WithdrawKeepConsentAsync(Guid candidateUserId, Guid applicationId, CancellationToken ct = default);
 
     Task<Result<ApplicationDetailDto>> GetDetailAsync(Guid callerUserId, Guid applicationId, CancellationToken ct = default);
 
     Task<Result<CvFile>> GetCvFileAsync(Guid callerUserId, Guid applicationId, CancellationToken ct = default);
 
+    /// <summary>Email bao ket qua loi khong lam hong viec chuyen trang thai: ResultEmailSentAt de trong, HR gui lai sau.</summary>
     Task<Result> ChangeStatusAsync(Guid hrUserId, Guid applicationId, ChangeStatusRequest request, CancellationToken ct = default);
 
-    /// <summary>Ung vien chu don rut dong y giu ho so (FR-21). Chua dong y thi khong lam gi.</summary>
-    Task<Result> WithdrawKeepConsentAsync(Guid candidateUserId, Guid applicationId, CancellationToken ct = default);
+    /// <summary>Gui email bao ket qua cho don da Hired/Rejected ma chua gui duoc.</summary>
+    Task<Result> SendResultEmailAsync(Guid hrUserId, Guid applicationId, CancellationToken ct = default);
 }
+
+/// <summary>UC-13 — Worker goi hang ngay.</summary>
+public interface IRetentionService
+{
+    /// <summary>An danh moi ho so Tu choi da het thoi han. Chay lai khong lam gi them (idempotent).</summary>
+    Task<RetentionResult> AnonymizeExpiredAsync(CancellationToken ct = default);
+}
+
+public sealed record RetentionResult(int ApplicationCount, int CvCount);
 
 public interface IInterviewService
 {

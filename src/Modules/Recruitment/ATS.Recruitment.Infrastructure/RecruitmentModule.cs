@@ -2,6 +2,7 @@ using ATS.Identity.Application.Ports;
 using ATS.Recruitment.Application.Contracts;
 using ATS.Recruitment.Application.Ports;
 using ATS.Recruitment.Application.Services;
+using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 using ATS.Recruitment.Infrastructure.Shared;
 using ATS.Recruitment.Infrastructure.CrossModule;
@@ -27,7 +28,7 @@ public static class RecruitmentModule
         // duoc ma khong can nhanh cua nguoi khac.
         services.TryAddScoped<IApplicationScreeningTrigger, NoOpScreeningTrigger>();
         services.TryAddScoped<IApplicationScoreReader, NoScoreReader>();
-        services.TryAddScoped<IScoringLogAnonymizer, NoOpScoringLogAnonymizer>();
+        services.TryAddScoped<ICandidateScoringLogEraser, NoOpScoringLogEraser>();
 
         services.TryAddSingleton(TimeProvider.System);
 
@@ -49,6 +50,12 @@ public static class RecruitmentModule
         services.AddScoped<IApplicationService, ApplicationService>();
         services.AddScoped<IInterviewService, InterviewService>();
 
+        // UC-13: thoi han luu tru la cau hinh (QĐ-C1), mac dinh 30 ngay / 12 thang.
+        services.AddSingleton(new RetentionPolicy(
+            configuration.GetValue("Retention:RejectedDays", RetentionPolicy.Default.RejectedRetentionDays),
+            configuration.GetValue("Retention:ConsentMonths", RetentionPolicy.Default.ConsentRetentionMonths)));
+        services.AddScoped<IRetentionService, RetentionService>();
+
         // Cua doc cho AiScreening (contracts.md 8.2).
         services.AddScoped<IRecruitmentQueries, RecruitmentQueries>();
 
@@ -56,7 +63,6 @@ public static class RecruitmentModule
         services.AddScoped<IUserProfileProvisioner, RecruitmentProfileProvisioner>();
         services.AddScoped<IUserDirectory, IdentityUserDirectory>();
         services.AddScoped<CandidateDataEraser>();
-        services.AddScoped<RetentionService>();
         services.AddScoped<IUserDataEraser, RecruitmentUserDataEraser>();
 
         return services;

@@ -29,6 +29,8 @@ secrets.json
 uploads/
 storage/
 data/
+# Bo mau CV tong hop cho test an danh (Windows khong phan biet Data/ voi data/)
+!src/Tests/ATS.AiScreening.Tests/Data/
 *.pdf.local
 
 ## CV mẫu dùng để test AI: chỉ commit CV tự bịa, đặt trong docs/samples/

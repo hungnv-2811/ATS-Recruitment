@@ -26,8 +26,8 @@ public sealed partial record CvForm(
     string? Skills,
     string? Certificates)
 {
-    /// <summary>Phien ban noi dung dong y ung vien da tich (FR-23). Kiem o CvService, khong in vao CV.</summary>
-    public string? ConsentVersion { get; init; }
+    /// <summary>Ung vien da tich "dong y xu ly du lieu" (FR-23). Kiem o CvService, khong in vao CV.</summary>
+    public bool Consent { get; init; }
 
     public const int MaxEducation = 10;
     public const int MaxExperience = 15;

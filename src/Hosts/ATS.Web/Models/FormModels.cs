@@ -78,7 +78,7 @@ public sealed class CvBuilderForm
     public string Certificates { get; set; } = string.Empty;
 
     /// <summary>Chi co gia tri khi ung vien tich o dong y (FR-23).</summary>
-    public string? ConsentVersion { get; set; }
+    public bool Consent { get; set; }
 }
 
 public sealed class CvEducationForm

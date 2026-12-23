@@ -23,18 +23,22 @@
                 File (PDF hoặc DOCX, tối đa 5 MB)
                 <InputFile OnChange="OnFileSelected" accept=".pdf,.docx" />
             </label>
+            <button type="button" class="btn btn-primary" disabled="@(_file is null || !_consent || _uploading)" @onclick="UploadAsync">
+                @if (_uploading)
+                {
+                    <Spinner />
+                }
+                Tải lên
+            </button>
         </div>
-        <label class="consent">
+        @* FR-23: bat buoc, khong tich san. API cung tu choi neu thieu. *@
+        <label class="checkbox consent">
             <input type="checkbox" @bind="_consent" />
-            <span>@ConsentText.CvProcessing</span>
+            <span>
+                Tôi đồng ý cho hệ thống lưu CV này và dùng bản đã ẩn danh để chấm độ phù hợp.
+                <span class="muted">Bạn có thể xoá tài khoản cùng toàn bộ CV bất cứ lúc nào ở mục <a href="me/account">Tài khoản</a>.</span>
+            </span>
         </label>
-        <button type="button" class="btn btn-primary" disabled="@(_file is null || !_consent || _uploading)" @onclick="UploadAsync">
-            @if (_uploading)
-            {
-                <Spinner />
-            }
-            Tải lên
-        </button>
     </section>
 
     <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
@@ -65,7 +69,7 @@
                         <span class="card-title">
                             @if (cv.IsDefault)
                             {
-                                <span class="star" title="CV mặc định">★</span>
+                                <span class="tag">Mặc định</span>
                             }
                             @cv.Name
                         </span>
@@ -75,14 +79,6 @@
                     {
                         @* Van giu, van nop duoc — chi bao AI khong cham duoc (UC-01). *@
                         <div class="warning-line">⚠ Không đọc được nội dung — AI sẽ không chấm được CV này. Bạn vẫn có thể dùng nó để nộp.</div>
-                    }
-                    @if (!cv.HasConsent)
-                    {
-                        <div class="warning-line">
-                            ⚠ CV này chưa có đồng ý xử lý dữ liệu nên chưa chấm điểm và chưa nộp đơn được.
-                            <p>@ConsentText.CvProcessing</p>
-                            <button type="button" class="btn" @onclick="() => ConsentAsync(cv)">Tôi đồng ý với CV này</button>
-                        </div>
                     }
                     <div class="card-actions">
                         @if (cv.FileType == "pdf")
@@ -94,7 +90,7 @@
                         {
                             <button type="button" class="link-button" @onclick="() => SetDefaultAsync(cv)">Đặt mặc định</button>
                         }
-                        <button type="button" class="link-button text-danger" @onclick="() => DeleteAsync(cv)">Xoá</button>
+                        <ConfirmButton Question="Xoá CV này?" ConfirmText="Xoá" OnConfirm="() => DeleteAsync(cv)">Xoá</ConfirmButton>
                     </div>
                 </li>
             }
@@ -108,8 +104,8 @@
     private List<CvDto>? _cvs;
     private IBrowserFile? _file;
     private string _newName = string.Empty;
+    private bool _consent;
     private bool _uploading;
-    private bool _consent; // mac dinh KHONG tich
     private string? _error; // loi cua thao tac vua lam
     private string? _loadError; // loi tai danh sach: tach rieng de khong ghi de _error
     private string? _pdfUrl;
@@ -211,7 +207,7 @@
         _uploading = true;
         _error = null;
         var name = string.IsNullOrWhiteSpace(_newName) ? Path.GetFileNameWithoutExtension(_file.Name) : _newName.Trim();
-        var result = await Cvs.UploadAsync(_file, name);
+        var result = await Cvs.UploadAsync(_file, name, _consent);
         _uploading = false;
 
         if (!result.IsSuccess)
@@ -221,15 +217,8 @@
         }
 
         _file = null;
+        _consent = false;
         _newName = string.Empty;
-        _consent = false; // moi CV mot lan dong y
-        await LoadAsync();
-    }
-
-    private async Task ConsentAsync(CvDto cv)
-    {
-        var result = await Cvs.ConsentAsync(cv.Id);
-        _error = result.Error;
         await LoadAsync();
     }
 

@@ -22,6 +22,8 @@
 }
 else
 {
+    <a class="back" href="jobs">← Việc làm đang tuyển</a>
+    <div class="job-layout">
     <article class="job-detail">
         @if (_imageSrc is not null)
         {
@@ -64,13 +66,36 @@ else
         <h2>Mô tả công việc</h2>
         <p class="pre-wrap">@_job.Description</p>
         <h2>Yêu cầu</h2>
-        <p class="pre-wrap">@_job.Requirements</p>
+        @if (Labels.RequirementGroups(_job.Requirements) is { Count: > 0 } groups)
+        {
+            foreach (var (title, skills) in groups)
+            {
+                <div class="requirement">
+                    @if (title.Length > 0)
+                    {
+                        <span class="skill-title">@title</span>
+                    }
+                    <ul class="chips">
+                        @foreach (var skill in skills)
+                        {
+                            <li class="chip">@skill</li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+        else
+        {
+            <p class="pre-wrap">@_job.Requirements</p>
+        }
         @if (!string.IsNullOrWhiteSpace(_job.Benefits))
         {
             <h2>Quyền lợi</h2>
             <p class="pre-wrap">@_job.Benefits</p>
         }
     </article>
+
+    <aside class="job-side">
 
     @if (Session.Current is null && AcceptingApplications)
     {
@@ -104,7 +129,7 @@ else
                         <select value="@_selectedCvId" @onchange="OnCvChanged" disabled="@(_previewing || _applied is not null)">
                             @foreach (var cv in _cvs)
                             {
-                                <option value="@cv.Id">@cv.Name@(cv.IsDefault ? " ★" : "")</option>
+                                <option value="@cv.Id">@cv.Name@(cv.IsDefault ? " (mặc định)" : "")</option>
                             }
                         </select>
                     </label>
@@ -117,25 +142,20 @@ else
                     }
                     else
                     {
-                        <button type="button" class="btn btn-primary" @onclick="PreviewAsync" disabled="@(SelectedCv is null || !SelectedCv.HasText || !SelectedCv.HasConsent || _quotaExhausted)">
+                        <button type="button" class="btn" @onclick="PreviewAsync" disabled="@(SelectedCv is null || !SelectedCv.HasText || _quotaExhausted)">
                             Xem độ phù hợp
                         </button>
                     }
 
                     @if (_quota is not null)
                     {
-                        <span class="muted">còn @_quota.PreviewRemainingToday/@_quota.PreviewLimitPerDay lượt hôm nay</span>
+                        <span class="muted">Còn @_quota.PreviewRemainingToday/@_quota.PreviewLimitPerDay lượt hôm nay</span>
                     }
                 </div>
 
                 @if (SelectedCv is { HasText: false })
                 {
                     <div class="warning-line">Chưa chấm được CV này (không đọc được nội dung). Hãy chọn CV khác — bạn vẫn có thể nộp CV này.</div>
-                }
-
-                @if (SelectedCv is { HasConsent: false })
-                {
-                    <div class="warning-line">CV này chưa có đồng ý xử lý dữ liệu. Vào <a href="me/cvs">CV của tôi</a> để đồng ý trước khi xem điểm hoặc nộp.</div>
                 }
 
                 @if (_quotaExhausted)
@@ -148,25 +168,46 @@ else
                 @if (_preview is not null)
                 {
                     <div class="fit-result">
-                        <div class="fit-score">
-                            <span class="big-score">@_preview.Score <small>/ 100</small></span>
-                            <ScoreBadge Score="_preview.Score" AdapterUsed="@_preview.AdapterUsed" ShowHint="true" />
-                            @if (_preview.CacheHit)
-                            {
-                                <span class="muted small">đã xem trước đó — không trừ lượt</span>
-                            }
-                        </div>
-                        <p>@_preview.Summary</p>
-                        @if (_preview.Strengths is { Count: > 0 })
+                        <ScoreMeter Score="_preview.Score" AdapterUsed="@_preview.AdapterUsed" Threshold="@(_preview.AdapterUsed == "Fake" ? null : _preview.Guidance?.RecommendThreshold)" />
+                        @if (_preview.CacheHit)
                         {
-                            <p><span class="text-success">✓ Điểm mạnh</span> @string.Join(", ", _preview.Strengths)</p>
+                            <p class="muted small">Đã xem trước đó, không trừ lượt.</p>
                         }
-                        @if (_preview.Gaps is { Count: > 0 })
+                        <p>@_preview.Summary</p>
+                        @if (_preview.Requirements is { Count: > 0 })
                         {
-                            <p><span class="text-danger">✗ Còn thiếu</span> @string.Join(", ", _preview.Gaps)</p>
+                            <RequirementList Items="_preview.Requirements" />
+                        }
+                        else
+                        {
+                            <SkillList Title="Điểm mạnh" Items="_preview.Strengths" />
+                            <SkillList Title="Còn thiếu" Kind="gap" Items="_preview.Gaps" />
                         }
 
-                        @if (_preview.Guidance is { } guidance)
+                        @if (_preview.OtherCvMatches is { Count: > 0 } others)
+                        {
+                            <div class="alert alert-info">
+                                <strong>Bạn đã ghi kỹ năng này ở CV khác</strong>
+                                @foreach (var other in others)
+                                {
+                                    <div>
+                                        "@other.CvName" có @string.Join(", ", other.Skills).
+                                        @if (_applied is null)
+                                        {
+                                            <button type="button" class="link-button" @onclick="() => SelectCv(other.CvId)">Chọn CV này</button>
+                                        }
+                                    </div>
+                                }
+                                <div class="small">Nếu đúng là bạn có kỹ năng đó, hãy bổ sung vào CV đang chọn hoặc đổi CV.</div>
+                            </div>
+                        }
+
+                        @if (_preview.AdapterUsed == "Fake")
+                        {
+                            @* Diem gia lap la so ngau nhien on dinh: dua loi khuyen tu no la noi sai. *@
+                            <div class="alert alert-info">Điểm giả lập để thử giao diện, không dựa trên CV của bạn. Cấu hình khoá OpenAI hoặc chế độ từ khoá để có điểm thật.</div>
+                        }
+                        else if (_preview.Guidance is { } guidance)
                         {
                             <div class="fit-guidance fit-@guidance.Level.ToLowerInvariant()">
                                 <strong>@GuidanceTitle(guidance)</strong>
@@ -201,11 +242,14 @@ else
                     else
                     {
                         @* Nut Ung tuyen KHONG phu thuoc AI: het luot, AI loi, CV khong doc duoc — van nop duoc. *@
-                        <label class="consent">
+                        <label class="checkbox consent">
                             <input type="checkbox" @bind="_keepForFuture" />
-                            <span>@ConsentText.KeepProfile</span>
+                            <span>
+                                Cho phép giữ hồ sơ này 12 tháng để liên hệ khi có vị trí khác.
+                                <span class="muted">Không bắt buộc, không ảnh hưởng kết quả, rút lại được ở mục Hồ sơ đã nộp.</span>
+                            </span>
                         </label>
-                        <button type="button" class="btn btn-primary btn-lg" disabled="@(SelectedCv is null || !SelectedCv.HasConsent || _applying)" @onclick="ApplyAsync">
+                        <button type="button" class="btn btn-primary btn-lg btn-block" disabled="@(SelectedCv is null || _applying)" @onclick="ApplyAsync">
                             @if (_applying)
                             {
                                 <Spinner />
@@ -218,6 +262,8 @@ else
             }
         </section>
     }
+    </aside>
+    </div>
 
     @if (_related is { Count: > 0 })
     {
@@ -268,8 +314,8 @@ else
     private bool _previewing;
     private CancellationTokenSource? _previewCts;
     private ApplicationDto? _applied;
+    private bool _keepForFuture;
     private bool _applying;
-    private bool _keepForFuture; // mac dinh KHONG tich (QĐ-C1)
     private string? _applyError;
 
     [Parameter]
@@ -361,9 +407,11 @@ else
         }
     }
 
-    private void OnCvChanged(ChangeEventArgs e)
+    private void OnCvChanged(ChangeEventArgs e) => SelectCv(Guid.TryParse(e.Value?.ToString(), out var id) ? id : null);
+
+    private void SelectCv(Guid? id)
     {
-        _selectedCvId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        _selectedCvId = id;
         _preview = null;
         _previewError = null;
     }
@@ -429,7 +477,7 @@ else
     private static string GuidanceText(FitGuidanceDto guidance) => guidance.Level switch
     {
         "Strong" => $"Điểm từ {guidance.RecommendThreshold} trở lên — CV đã thể hiện phần lớn yêu cầu của tin.",
-        "Partial" => $"Dưới mức khuyến nghị {guidance.RecommendThreshold}. Xem mục \"Còn thiếu\": nếu bạn có kỹ năng đó mà CV chưa ghi, hãy bổ sung bằng dự án cụ thể rồi xem lại.",
+        "Partial" => $"Dưới mức khuyến nghị {guidance.RecommendThreshold}. Xem các yêu cầu chưa thấy trong CV: nếu bạn có kỹ năng đó mà CV chưa ghi, hãy bổ sung bằng dự án cụ thể rồi xem lại.",
         _ => "CV mới thể hiện ít yêu cầu của tin. Bạn vẫn có thể nộp, nhưng nên cân nhắc tin khác hoặc bổ sung CV trước.",
     };
 

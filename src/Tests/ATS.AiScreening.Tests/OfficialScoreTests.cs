@@ -40,6 +40,7 @@ public sealed class OfficialScoreRetryTests
     private readonly InMemoryScoreRepository _scores = new();
     private readonly InMemoryJobRepository _jobs = new();
     private readonly InMemoryCacheRepository _cache = new();
+    private readonly InMemoryScoringLog _log = new();
 
     private ProcessScreeningHandler Handler(IAiScoringService scoring)
         => new(
@@ -48,7 +49,7 @@ public sealed class OfficialScoreRetryTests
             new CachedScoringService(scoring, _cache, new AiScreeningOptions(), NullLogger<CachedScoringService>.Instance),
             _scores,
             _jobs,
-            new InMemoryScoringLog(),
+            _log,
             TimeProvider.System,
             NullLogger<ProcessScreeningHandler>.Instance);
 

@@ -141,7 +141,7 @@ public sealed class InterviewService : IInterviewService
                     i.ApplicationId,
                     application is null ? string.Empty : jobs.GetValueOrDefault(application.JobId)?.Title ?? string.Empty,
                     application is null ? string.Empty
-                        : application.IsAnonymized ? ApplicationService.AnonymizedName
+                        : application.IsAnonymized ? ApplicationService.AnonymizedCandidateName
                         : candidates.GetValueOrDefault(application.CandidateId)?.FullName ?? string.Empty,
                     i.ScheduledAt,
                     i.Mode,

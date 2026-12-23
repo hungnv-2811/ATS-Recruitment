@@ -48,9 +48,7 @@ internal sealed class CvConfiguration : IEntityTypeConfiguration<Cv>
         builder.Property(c => c.FilePath).HasMaxLength(500).IsRequired();
         builder.Property(c => c.FileType).HasMaxLength(10).IsRequired();
         builder.Property(c => c.ExtractedText).IsRequired();
-        builder.Property(c => c.ConsentVersion).HasMaxLength(50);
         builder.Ignore(c => c.HasText);
-        builder.Ignore(c => c.HasConsent);
 
         builder.HasOne<Candidate>()
             .WithMany()
@@ -120,8 +118,8 @@ internal sealed class ApplicationConfiguration : IEntityTypeConfiguration<JobApp
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(a => a.RejectionReason).HasConversion<string>().HasMaxLength(30);
         builder.Property(a => a.HrNote).HasMaxLength(JobApplication.HrNoteMaxLength);
-        builder.Property(a => a.KeepConsentVersion).HasMaxLength(50);
         builder.Ignore(a => a.IsFinal);
         builder.Ignore(a => a.ConsentsToKeep);
         builder.Ignore(a => a.IsAnonymized);
@@ -134,6 +132,9 @@ internal sealed class ApplicationConfiguration : IEntityTypeConfiguration<JobApp
         builder.HasIndex(a => new { a.JobId, a.Status });
         builder.HasIndex(a => a.CandidateId);
         builder.HasIndex(a => a.CvId);
+
+        // UC-13 quet hang ngay: chi cac don Tu choi chua an danh.
+        builder.HasIndex(a => a.RejectedAt).HasFilter("rejected_at IS NOT NULL AND anonymized_at IS NULL");
 
         // Moi ung vien nop MOT don cho moi tin.
         builder.HasIndex(a => new { a.JobId, a.CandidateId }).IsUnique();

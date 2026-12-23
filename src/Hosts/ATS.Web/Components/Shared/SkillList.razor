@@ -1,0 +1,30 @@
+@if (Items is { Count: > 0 })
+{
+    <div class="skill-list">
+        <span class="skill-title">@Title</span>
+        <ul class="chips">
+            @foreach (var item in Items)
+            {
+                <li class="chip chip-@Kind"><span aria-hidden="true">@(Kind == "good" ? "✓" : "–")</span> @Strip(item)</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>"good" | "gap".</summary>
+    [Parameter]
+    public string Kind { get; set; } = "good";
+
+    [Parameter]
+    public IReadOnlyList<string>? Items { get; set; }
+
+    // Tang tu khoa tra "Có Docker" / "Thiếu AWS" — tieu de da noi dieu do.
+    private static string Strip(string item)
+        => item.StartsWith("Có ", StringComparison.Ordinal) ? item[3..]
+            : item.StartsWith("Thiếu ", StringComparison.Ordinal) ? item[6..]
+            : item;
+}

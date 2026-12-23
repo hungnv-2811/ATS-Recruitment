@@ -40,7 +40,7 @@
                         <td><StatusPill Status="@(job is { Status: "Open", IsExpired: true } ? "Expired" : job.Status)" Kind="job" /></td>
                         <td class="num">@job.ApplicationCount</td>
                         <td>@Labels.Date(job.PostedAt)</td>
-                        <td class="row-actions">
+                        <td><div class="row-actions">
                             <a href="hr/jobs/@job.Id/applications">Ứng viên</a>
                             <a href="hr/jobs/@job.Id/edit">Sửa</a>
                             @if (job.Status == "Draft")
@@ -49,9 +49,9 @@
                             }
                             @if (job.Status == "Open")
                             {
-                                <button type="button" class="link-button text-danger" @onclick="() => CloseAsync(job)">Đóng tin</button>
+                                <ConfirmButton Question="Ngừng nhận hồ sơ?" ConfirmText="Đóng tin" OnConfirm="() => CloseAsync(job)">Đóng tin</ConfirmButton>
                             }
-                        </td>
+                        </div></td>
                     </tr>
                 }
             </tbody>

@@ -124,7 +124,7 @@
 
         <label class="consent">
             <input type="checkbox" @bind="_consent" required />
-            <span>@ConsentText.CvProcessing</span>
+            <span>Tôi đồng ý cho hệ thống lưu CV này và dùng bản đã ẩn danh để chấm độ phù hợp.</span>
         </label>
 
         <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
@@ -156,7 +156,7 @@
 
         _saving = true;
         _error = null;
-        _form.ConsentVersion = _consent ? ConsentText.CvProcessingVersion : null;
+        _form.Consent = _consent;
         var result = await Cvs.CreateAsync(_form);
         _saving = false;
 

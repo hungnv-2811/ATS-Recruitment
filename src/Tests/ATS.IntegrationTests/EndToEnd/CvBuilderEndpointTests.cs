@@ -30,7 +30,7 @@ public sealed class CvBuilderEndpointTests : IClassFixture<E2eApiFactory>
         ["experience"] = new[] { new { company = "Công ty Ví Dụ", position = "Thực tập sinh", period = "06/2024 - 12/2024", description = "Viết API bằng C# và ASP.NET Core.\n2 năm kinh nghiệm PostgreSQL." } },
         ["skills"] = "C#\nPostgreSQL\n\nDocker",
         ["certificates"] = "AWS Cloud Practitioner (2024)",
-        ["consentVersion"] = ATS.Recruitment.Domain.ConsentNotice.CvProcessingVersion,
+        ["consent"] = true,
     };
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class CvBuilderEndpointTests : IClassFixture<E2eApiFactory>
         Assert.Equal(HttpStatusCode.Created, applied.StatusCode);
         Assert.True(await _factory.RunWorkerAsync() >= 1);
         var ranked = await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/applications");
-        Assert.Equal("Scored", Assert.Single(ranked.EnumerateArray()).GetProperty("screeningStatus").GetString());
+        Assert.Equal("Scored", Assert.Single(ranked.GetProperty("items").EnumerateArray()).GetProperty("screeningStatus").GetString());
 
         // Da nop don thi khong xoa duoc — y het CV upload.
         Assert.Equal(HttpStatusCode.Conflict, (await candidate.DeleteAsync($"/api/me/cvs/{cvId}")).StatusCode);

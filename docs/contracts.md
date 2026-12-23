@@ -283,8 +283,6 @@ public sealed record JobRequirement(
 
 ## 4. DTO cho API
 
-> Phác thảo tuần 3 (DTO Job/AI ở đây còn thiếu trường). Bản đúng theo code là mục 8.3.
-
 ### Đăng ký / đăng nhập
 
 ```csharp
@@ -300,9 +298,8 @@ public record ResetPasswordRequest(string Token, string NewPassword);
 
 ```csharp
 public record CvDto(Guid Id, string Name, string FileType, int FileSizeKb,
-                    bool IsDefault, DateTimeOffset UploadedAt, bool HasText, bool HasConsent);
-// multipart: file + name + consentVersion (FR-23)
-public record CvConsentRequest(string? ConsentVersion);
+                    bool IsDefault, DateTime UploadedAt);
+public record UploadCvRequest(string Name);  // file gửi qua multipart
 ```
 
 ### Job
@@ -317,13 +314,12 @@ public record CreateJobRequest(string Title, string Description, string Requirem
 ### Application
 
 ```csharp
-public record ApplyRequest(Guid JobId, Guid CvId, bool KeepForFuture = false);
+public record ApplyRequest(Guid JobId, Guid CvId);
 public record ApplicationDto(Guid Id, Guid JobId, string JobTitle, Guid CvId, string CvName,
                               string Status, DateTime AppliedAt,
                               int? AiScore, string? AiSummary,
                               string? AiAdapterUsed,      // "OpenAI" | "Embedding" | "Keyword"
-                              string ScreeningStatus,     // Pending|Processing|Scored|Failed
-                              bool KeepForFuture = false);
+                              string ScreeningStatus);    // Pending|Processing|Scored|Failed
 ```
 
 ### AI
@@ -336,7 +332,14 @@ public record ScorePreviewResponse(int Score, string Summary,
                                     string AdapterUsed,   // tầng nào tạo ra điểm này
                                     bool CacheHit,
                                     int PreviewRemainingToday,
-                                    FitGuidanceDto Guidance);  // hướng dẫn đọc điểm (FR-AI-01)
+                                    FitGuidanceDto Guidance,   // hướng dẫn đọc điểm (FR-AI-01)
+                                    IReadOnlyList<RequirementCheckDto> Requirements,   // FR-27, có cả ở AiScoreDto
+                                    IReadOnlyList<OtherCvMatchDto> OtherCvMatches);    // FR-28, HR không thấy
+
+public record RequirementCheckDto(string Requirement, bool IsRequired,
+                                  string Status,       // "Met" | "Unclear" | "NotFound"
+                                  string? Evidence);   // trích từ CV đã ẩn danh; null khi CV/tin đã đổi hoặc CV đã xoá
+public record OtherCvMatchDto(Guid CvId, string CvName, IReadOnlyList<string> Skills);
 
 public record FitGuidanceDto(string Level,              // "Strong" | "Partial" | "Low"
                              int RecommendThreshold,    // 75
@@ -362,7 +365,7 @@ POST   /api/auth/reset-password           (token + mật khẩu mới)
 
 # CV
 GET    /api/me/cvs
-POST   /api/me/cvs                        (multipart: file + Name)
+POST   /api/me/cvs                        (multipart: file + Name + consent=true)
 POST   /api/me/cvs/form                   (JSON CvForm → sinh DOCX)
 DELETE /api/me/cvs/{id}
 PATCH  /api/me/cvs/{id}/default
@@ -447,12 +450,11 @@ POST   /api/interviews/{id}/evaluations   (HR: nhập đánh giá)
 |---|---|---|---|
 | `IApplicationScreeningTrigger` | `Recruitment.Application/Ports` | `AiScreening.Infrastructure` | Gọi sau khi nộp đơn thành công |
 | `IApplicationScoreReader` | `Recruitment.Application/Ports` | `AiScreening.Infrastructure` | Recruitment ghép điểm vào danh sách xếp hạng |
-| `IScoringLogAnonymizer` | `Recruitment.Application/Ports` | `AiScreening.Infrastructure` | UC-12 và UC-13 cắt liên kết người trong nhật ký chấm; không tự `SaveChanges` |
 | `IRecruitmentQueries` | `Recruitment.Application/Contracts` | `Recruitment.Infrastructure` | AiScreening đọc CV/JD qua đây, **không** đọc bảng `recruitment.*` trực tiếp. `JobSnapshot.IsExpired` chỉ để chặn preview, không vào prompt hay khoá cache |
 | `IProcessScreeningHandler` | `AiScreening.Application/Abstractions` | `AiScreening.Application` | Worker gọi cho mỗi `ScreeningTask` |
 | `ICvTextExtractor` | `Recruitment.Domain/Ports` | `Recruitment.Infrastructure/Shared` | Trích text **đồng bộ lúc upload**, lưu `cvs.extracted_text` |
 
-`Recruitment` đăng ký bản NoOp của ba port đầu bằng `TryAdd`; `AiScreening` đăng ký **sau** và
+`Recruitment` đăng ký bản NoOp của hai port đầu bằng `TryAdd`; `AiScreening` đăng ký **sau** và
 ghi đè bằng adapter thật. Nhờ vậy mỗi nhánh feature tự build/test được.
 
 ### 8.3. Endpoint và DTO
@@ -477,17 +479,16 @@ ghi đè bằng adapter thật. Nhờ vậy mỗi nhánh feature tự build/test
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
 | GET | `/api/me/cvs` | Candidate | → `CvDto[]` |
-| POST | `/api/me/cvs` | Candidate | multipart `file` + `name` + `consentVersion` (pdf/docx, ≤ 5 MB) → `201 CvDto`; thiếu/sai phiên bản đồng ý `400` (FR-23). CV đầu tiên tự thành mặc định |
-| POST | `/api/me/cvs/form` | Candidate | JSON `CvForm` (gồm `consentVersion`) → `201 CvDto` (file DOCX do máy chủ sinh, lưu như CV tải lên). Dữ liệu sai → `400`; HR/Admin → `403` |
+| POST | `/api/me/cvs` | Candidate | multipart `file` + `name` + `consent=true` (pdf/docx, ≤ 5 MB) → `201 CvDto`; thiếu `consent` → `400` (FR-23). CV đầu tiên tự thành mặc định |
+| POST | `/api/me/cvs/form` | Candidate | JSON `CvForm` (gồm `consent`) → `201 CvDto` (file DOCX do máy chủ sinh, lưu như CV tải lên). Dữ liệu sai → `400`; HR/Admin → `403` |
 | DELETE | `/api/me/cvs/{id}` | Candidate | → `204`; CV đã dùng để nộp đơn → `409` |
 | PATCH | `/api/me/cvs/{id}/default` | Candidate | → `204` |
-| POST | `/api/me/cvs/{id}/consent` | Candidate (CV của mình) | `CvConsentRequest(ConsentVersion)` → `204`; CV của người khác `404` |
 | GET | `/api/me/cvs/{id}/file` | Candidate (CV của mình) | → file gốc; CV của người khác `404` |
 
-`CvDto(Id, Name, FileType, FileSizeKb, IsDefault, UploadedAt, HasText, HasConsent)` — `HasText=false` khi
-không trích được chữ; `HasConsent=false` khi chưa đồng ý xử lý dữ liệu (FR-23).
+`CvDto(Id, Name, FileType, FileSizeKb, IsDefault, UploadedAt, HasText)` — `HasText=false` khi
+không trích được chữ.
 
-`CvForm(Name, FullName, Email, Phone, Address?, DateOfBirth?, Objective?, Education[], Experience[], Skills?, Certificates?, ConsentVersion)`
+`CvForm(Name, FullName, Email, Phone, Address?, DateOfBirth?, Objective?, Education[], Experience[], Skills?, Certificates?, Consent)`
 — `Education(School, Major?, Period?, Description?)`, `Experience(Company, Position, Period?, Description?)`.
 
 | Trường | Bắt buộc | Giới hạn |
@@ -536,22 +537,23 @@ Port sinh file: `Recruitment.Domain.Ports.ICvDocumentWriter` (adapter OpenXml). 
 
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
-| DELETE | `/api/applications/{id}/keep-consent` | Candidate chủ đơn | rút đồng ý giữ 12 tháng → `204` |
-| POST | `/api/applications` | Candidate | `ApplyRequest(JobId, CvId, KeepForFuture = false)` → `201 ApplicationDto`; CV chưa đồng ý `400`; đã nộp tin này `409`; tin không Open hoặc quá hạn `400` |
+| POST | `/api/applications` | Candidate | `ApplyRequest(JobId, CvId, KeepForFuture = false)` → `201 ApplicationDto`; đã nộp tin này `409`; tin không Open hoặc quá hạn `400` |
 | GET | `/api/me/applications` | Candidate | → `ApplicationDto[]` |
-| GET | `/api/jobs/{jobId}/applications?status=` | HR chủ tin | → `RankedApplicationDto[]` xếp điểm giảm dần, **chưa chấm ở cuối** (RB9) |
+| DELETE | `/api/applications/{id}/keep-consent` | Candidate chủ đơn | → `204`: rút đồng ý giữ hồ sơ 12 tháng; đơn của người khác `404` |
+| GET | `/api/jobs/{jobId}/applications?status=&page=1&pageSize=50` | HR chủ tin | → `PagedResult<RankedApplicationDto>` (tối đa 200/trang), nhóm theo **tầng điểm** trước (AI > Ngữ nghĩa > Từ khoá) rồi điểm giảm dần, **chưa chấm ở cuối** (RB9) |
 | GET | `/api/applications/{id}` | HR chủ tin / Candidate chủ đơn | → `ApplicationDetailDto` |
 | GET | `/api/applications/{id}/cv-file` | HR chủ tin / Candidate chủ đơn | → file gốc |
-| PATCH | `/api/applications/{id}/status` | HR chủ tin | `ChangeStatusRequest(Status, Note?)` → `204`; chuyển sai luật `400` |
+| PATCH | `/api/applications/{id}/status` | HR chủ tin | `ChangeStatusRequest(Status, Note?, RejectionReason?, NotifyCandidate = false)` → `204`; chuyển sai luật hoặc lý do sai `400`. Lý do chỉ dùng với `Rejected`; email chỉ gửi với `Hired`/`Rejected` |
+| POST | `/api/applications/{id}/send-result` | HR chủ tin | → `204`: gửi email kết quả chưa gửi được; đơn chưa kết thúc hoặc đã ẩn danh `400`, đã gửi `409`, SMTP lỗi `502` |
 | POST | `/api/applications/{id}/interviews` | HR chủ tin | `ScheduleInterviewRequest(ScheduledAt, Mode, LocationOrLink, InterviewerName)` → `201 InterviewDto` |
 | GET | `/api/applications/{id}/interviews` | HR chủ tin / Candidate chủ đơn | → `InterviewDto[]`; `Evaluation` chỉ trả cho HR chủ tin, Candidate luôn nhận `null` |
 | GET | `/api/hr/interviews` | HR | → `InterviewListItemDto[]` (lịch sắp tới của HR) |
 | POST | `/api/interviews/{id}/resend-invite` | HR chủ tin | → `204`; SMTP vẫn lỗi `502` |
 | POST | `/api/interviews/{id}/evaluations` | HR chủ tin | `SubmitEvaluationRequest(Rating 1–5, Comment, Recommendation)` → `201 EvaluationDto` |
 
-- `ApplicationDto(Id, JobId, JobTitle, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, KeepForFuture)`
+- `ApplicationDto(Id, JobId, JobTitle, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, KeepForFuture, ViewedAt, RejectionReason)`
 - `RankedApplicationDto(Id, CandidateName, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, IsAnonymized)`
-- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, CandidateLastActiveAt, CandidateRecentlyActive, IsAnonymized)` — `IsAnonymized=true`: hết hạn lưu trữ (UC-13), HR nhận tên thay thế, không có email, không tải được CV
+- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, CandidateLastActiveAt, CandidateRecentlyActive, IsAnonymized, RejectionReason, ResultEmailSentAt)` — `ResultEmailSentAt` chỉ có với HR; `IsAnonymized = true`: hồ sơ quá hạn lưu trữ (UC-13), không còn tên, email, CV
 - `InterviewDto(Id, ApplicationId, ScheduledAt, Mode, LocationOrLink, InterviewerName, Status, EmailSent, Evaluation)` — `Mode` ∈ `online`/`onsite`, `Status` ∈ `Scheduled`/`Done`/`Cancelled`
 - `InterviewListItemDto(Id, ApplicationId, JobTitle, CandidateName, ScheduledAt, Mode, Status, EmailSent)`
 - `EvaluationDto(Id, Rating, Comment, Recommendation, CreatedAt)` — `Recommendation` ∈ `Hire`/`Reject`/`Consider`
@@ -559,7 +561,7 @@ Port sinh file: `Recruitment.Domain.Ports.ICvDocumentWriter` (adapter OpenXml). 
   sang `Rejected`; không nhảy cóc. Hẹn phỏng vấn tự đưa đơn `Applied`/`Screening` sang `Interview`.
 - Email mời phỏng vấn gửi **sau** khi lưu, **ngoài** transaction; lỗi SMTP → `EmailSent=false`, vẫn `201`.
 
-**AI — TV4**
+**AI**
 
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
@@ -568,6 +570,7 @@ Port sinh file: `Recruitment.Domain.Ports.ICvDocumentWriter` (adapter OpenXml). 
 | POST | `/api/screening-jobs` | HR chủ tin | `StartScreeningRequest(JobId)` → `202 ScreeningJobDto` |
 | GET | `/api/screening-jobs/{id}` | HR | → `ScreeningJobDto` |
 | GET | `/api/jobs/{jobId}/screening-jobs/latest` | HR chủ tin | → `ScreeningJobDto` hoặc `404` (UI nối lại thanh tiến độ sau khi rời trang) |
+| GET | `/api/jobs/{jobId}/scoring-log?page=1&pageSize=50` | HR chủ tin / Admin | → `ScoringLogPage(Items, Total, Page, PageSize)`, mới nhất trước (FR-19) |
 | GET | `/api/applications/{id}/ai-score` | HR chủ tin / Candidate chủ đơn | → `AiScoreDto` |
 | POST | `/api/applications/{id}/questions` | HR chủ tin | → `InterviewQuestionDto[]` (sinh, **chưa lưu**) |
 | PUT | `/api/interviews/{id}/questions` | HR chủ tin | `SaveQuestionsRequest(Questions)` → `204` |
@@ -578,6 +581,7 @@ Port sinh file: `Recruitment.Domain.Ports.ICvDocumentWriter` (adapter OpenXml). 
 - `ScreeningJobDto(Id, JobId, TargetCount, DoneCount, FailedCount, Status, StartedAt, FinishedAt)` — `Status` ∈ `Queued`/`Running`/`Done`/`Cancelled`
 - `AiScoreDto(ApplicationId, Score, Summary, Strengths, Gaps, AdapterUsed, ScreeningStatus, ScoredAt)`
 - `InterviewQuestionDto(Category, Question, Source)`
+- `ScoringLogDto(Id, CreatedAt, Kind, ApplicationId, CvHash, CacheHit, AdapterUsed, ModelVersion, PromptVersion, Score, AppliedToApplication, PreviousScore, PreviousAdapterUsed)` — `Kind` ∈ `Preview`/`Batch`/`AutoOnApply`. Không trả `user_id`, `cv_id`: HR không được biết ứng viên **chưa nộp** nào đã xem trước.
 - `AdapterUsed` ∈ `OpenAI` | `Embedding` | `Keyword` | `Fake`.
 
 **Báo cáo — TV1**
@@ -585,6 +589,7 @@ Port sinh file: `Recruitment.Domain.Ports.ICvDocumentWriter` (adapter OpenXml). 
 | Method | Route | Quyền | Response |
 |---|---|---|---|
 | GET | `/api/reports/dashboard` | HR (tin của mình) / Admin (toàn hệ thống) | `DashboardDto` |
+| GET | `/api/reports/preview-outcomes` | như trên | `PreviewOutcomeDto(WindowHours, Applied, AppliedWithOtherCv, NotApplied, Pending, Excluded, ChangedDecisionRate)` (FR-20, QĐ-D4) |
 
 `DashboardDto(TotalJobs, OpenJobs, TotalApplications, ApplicationsByStatus, HiredRate, TopJobs, Ai)` —
 `OpenJobs` là tin `Open` chưa quá hạn (ngày theo giờ Việt Nam); `TotalJobs` vẫn gồm tin quá hạn ·
@@ -594,7 +599,7 @@ Port sinh file: `Recruitment.Domain.Ports.ICvDocumentWriter` (adapter OpenXml). 
 ### 8.4. Ghi chú hiện thực Identity + Recruitment (TV2, tuần 3–8)
 
 Route và **tên trường DTO ở 8.3 giữ nguyên**. Những chỗ dưới đây là phần 8.3 chưa nói rõ, hoặc
-lệch so với phác thảo ở mục 2.1/2.3 — đã ghi lại để người review và TV3/TV4 không phải đoán.
+lệch so với phác thảo ở mục 2.1/2.3 — đã ghi lại để người review và TV3 không phải đoán.
 
 **Port (lệch so với mục 2.1 / 2.3)**
 

@@ -16,9 +16,7 @@ public sealed record RetentionPolicy(int RejectedRetentionDays = 30, int Consent
     /// <summary>Thoi diem phai an danh ho so; null neu ho so khong thuoc dien (chua bi Tu choi).</summary>
     /// <param name="rejectedAt">Thoi diem HR chuyen ho so sang Tu choi.</param>
     /// <param name="consentToKeep">Ung vien dong y giu ho so va chua rut dong y.</param>
-    /// <param name="consentWithdrawnAt">Luc rut dong y. Rut SAU khi da bi Tu choi thi den han ngay (FR-21).</param>
-    public DateTimeOffset? DueAt(
-        ApplicationStatus status, DateTimeOffset rejectedAt, bool consentToKeep, DateTimeOffset? consentWithdrawnAt = null)
+    public DateTimeOffset? DueAt(ApplicationStatus status, DateTimeOffset rejectedAt, bool consentToKeep)
     {
         if (RejectedRetentionDays < 0 || ConsentRetentionMonths < 0)
         {
@@ -30,18 +28,12 @@ public sealed record RetentionPolicy(int RejectedRetentionDays = 30, int Consent
             return null;
         }
 
-        if (consentToKeep)
-        {
-            return rejectedAt.AddMonths(ConsentRetentionMonths);
-        }
-
-        var byDefault = rejectedAt.AddDays(RejectedRetentionDays);
-        return consentWithdrawnAt > rejectedAt && consentWithdrawnAt < byDefault ? consentWithdrawnAt : byDefault;
+        return consentToKeep
+            ? rejectedAt.AddMonths(ConsentRetentionMonths)
+            : rejectedAt.AddDays(RejectedRetentionDays);
     }
 
     /// <summary>Da den han an danh chua. Dung han (bang dung thoi diem) tinh la da den han.</summary>
-    public bool IsDue(
-        ApplicationStatus status, DateTimeOffset rejectedAt, bool consentToKeep, DateTimeOffset now,
-        DateTimeOffset? consentWithdrawnAt = null)
-        => DueAt(status, rejectedAt, consentToKeep, consentWithdrawnAt) is { } due && now >= due;
+    public bool IsDue(ApplicationStatus status, DateTimeOffset rejectedAt, bool consentToKeep, DateTimeOffset now)
+        => DueAt(status, rejectedAt, consentToKeep) is { } due && now >= due;
 }

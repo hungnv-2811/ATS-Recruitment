@@ -101,11 +101,6 @@ erDiagram
         uuid job_id FK
         uuid candidate_id FK
         uuid cv_id FK "CV nào được nộp cho tin này"
-        timestamp rejected_at "mốc tính thời hạn lưu trữ"
-        timestamp keep_consent_at "null = không đồng ý giữ 12 tháng"
-        string keep_consent_version
-        timestamp keep_consent_withdrawn_at
-        timestamp anonymized_at "UC-13"
         string status "Applied|Screening|Interview|Hired|Rejected"
         text hr_note
         timestamp applied_at
@@ -226,7 +221,7 @@ entity của `Recruitment.Domain` (`ICandidateRepository` nằm ở đó, xem `c
 |---|---|
 | `recruitment.candidates` | Hồ sơ cá nhân của Ứng viên (1-1 với `users` khi role=Candidate) |
 | `recruitment.hr_profiles` | Hồ sơ HR (1-1 với `users` khi role=HR) |
-| `recruitment.cvs` | Nhiều CV/ứng viên — điểm khác biệt so với bản trước; `consented_at`, `consent_version` (FR-23, `NULL` = chưa đồng ý) |
+| `recruitment.cvs` | Nhiều CV/ứng viên — điểm khác biệt so với bản trước |
 | `recruitment.jobs` | Tin tuyển dụng, HR sở hữu |
 | `recruitment.applications` | Bản đơn ứng tuyển: candidate + job + **cv** + trạng thái |
 | `recruitment.interviews` | Buổi phỏng vấn của một application |
@@ -243,7 +238,16 @@ entity của `Recruitment.Domain` (`ICandidateRepository` nằm ở đó, xem `c
 | `aiscreening.screening_jobs` | Lô sàng lọc HR chạy (tracking tiến độ) |
 | `aiscreening.interview_questions` | Câu hỏi phỏng vấn (nguồn: AI/Manual/Template) |
 | `aiscreening.ai_usage_quotas` | Bộ đếm hạn mức AI theo (user, ngày) — hiện thực RB2 |
-| `aiscreening.scoring_logs` | Nhật ký mỗi lần chấm (FR-19): chỉ id, mã băm CV đã ẩn danh, nguồn, mô hình, prompt, điểm, điểm trước; không FK, không tên/email/nội dung CV nhưng `user_id`/`cv_id`/`application_id` nối được tới người (**dữ liệu giả danh**); UC-12 và UC-13 đặt `NULL` ba cột này; index `(job_id, created_at)`, `application_id`, `cv_id`, `user_id` |
+| `aiscreening.scoring_logs` | Nhật ký **mỗi lần chấm** (FR-19), cả trúng cache; UC-12 đặt `user_id`, `cv_id` = NULL, không xoá dòng (QĐ-D6) |
+| `aiscreening.screening_job_items` | Mỗi hồ sơ của một lô đếm **một lần** dù việc được giao lại (NFR-08) |
+
+Cột thêm ngày 23/12/2026: `cvs.consented_at`; `applications.rejected_at`, `keep_consent_at`, `keep_consent_withdrawn_at`,
+`anonymized_at` (FR-21, FR-23); `ai_scores.input_hash` (điểm này thuộc nội dung CV + JD nào, FR-22).
+
+Cột phản hồi ứng viên (cùng ngày, FR-25…FR-27): `applications.rejection_reason` ∈
+`MissingSkills|InsufficientExperience|PositionFilled|LocationOrSchedule|Other`, `applications.first_viewed_at`,
+`applications.result_email_sent_at`; `ai_scores.requirement_checks` và `ai_score_cache.requirement_checks` là mảng JSON
+trong cột `text`. Mảng này **chỉ giữ vị trí** đoạn trích trong CV đã ẩn danh, không giữ nội dung: CV bị xoá thì trích dẫn mất theo.
 
 ### 2.1. Quy ước tên cột và kiểu (chốt tuần 3)
 
@@ -355,17 +359,18 @@ nhận phải giữ đồng bộ cột đó.
 
 ## 5. Migration
 
-**Hiện trạng:** bảy migration.
+**Hiện trạng:** tám migration.
 
 | Migration | Nội dung |
 |---|---|
 | `20260919131605_InitialCreate` (tuần 2) | Chỉ tạo 3 schema (viết tay — EF không sinh `EnsureSchema` khi model rỗng) |
 | `20261116055018_AddModuleTables` (pha tích hợp) | 14 bảng: `identity` 2, `recruitment` 7, `aiscreening` 5 + mọi index/FK trong module + phần viết tay bên dưới |
-| `20261116112621_AddUserSecurityStamp` | Thêm `identity.users.security_stamp` |
+| `20261116112621_AddUserSecurityStamp` | Cột dấu bảo mật của `identity.users` (token cũ hết hiệu lực khi đổi mật khẩu) |
+| `20261223114028_AddScoringLogAndRetention` | 2 bảng (`scoring_logs`, `screening_job_items`) và các cột đồng ý / lưu trữ. Viết tay một lệnh `UPDATE`: đơn Từ chối cũ lấy `rejected_at = updated_at`, nếu không UC-13 bỏ sót chúng |
+| `20261223122645_AddCandidateFeedback` | 5 cột phản hồi ứng viên (mục 2). Dòng cũ của `requirement_checks` nhận `[]` |
 | `20261223164211_AddJobDeadlineAndBenefits` | Thêm `recruitment.jobs.benefits` (`text`) và `deadline` (`date`), đều `NULL` — tin cũ để trống; `Down` xoá hai cột |
 | `20261223170608_AddSavedJobs` | Thêm bảng `recruitment.saved_jobs` + index `job_id`; `Down` xoá bảng |
 | `20261223172439_AddFollowedHrsAndJobImage` | Thêm `recruitment.jobs.image_path` (`NULL` — tin cũ không có ảnh) và bảng `recruitment.followed_hrs` + index `hr_profile_id`; `Down` xoá cả hai (file ảnh trên đĩa còn lại) |
-| `20261223190801_AddConsentRetentionAndScoringLog` | Thêm cột đồng ý/lưu trữ (đều `NULL`) và bảng `aiscreening.scoring_logs`. Viết tay: `rejected_at = updated_at` cho đơn đã Từ chối; **không** điền cột đồng ý cho dữ liệu cũ. `Down` xoá cột và bảng (mất đồng ý và nhật ký đã ghi) |
 
 **Quy trình đã chốt:** tuần 3 ba nhánh (Identity/Recruitment của TV2, AiScreening của TV4, hạ
 tầng của TV1) phát triển song song và **không nhánh nào tự tạo migration** — ba nhánh cùng sửa
@@ -419,7 +424,7 @@ Không có `ON DELETE CASCADE` xuyên module: `users` và `applications` không 
 | `recruitment.followed_hrs` | **xoá dòng** |
 | `aiscreening.*` | giữ — sinh từ CV đã ẩn danh, không còn nối được tới một người |
 
-Việc xoá không cần thêm cột nào.
+Không cần migration: mọi cột đã có.
 
 Ảnh tin (`jobs.image_path`) là nội dung của HR, lưu cùng thư mục `FileStorage:RootPath` với file CV (volume `cv-files`).
 

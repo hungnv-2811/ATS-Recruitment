@@ -2,7 +2,6 @@
 @inherits SecurePage
 @inject ApplicationApi Applications
 @inject InterviewApi Interviews
-@inject IJSRuntime Js
 
 <PageTitle>Hồ sơ đã nộp · ATS</PageTitle>
 
@@ -34,6 +33,10 @@
                         <span class="kv-key">Trạng thái</span>
                         <StatusTrack Status="@app.Status" />
                     </div>
+                    @if (ProgressNote(app) is { } note)
+                    {
+                        <p class="muted small">@note</p>
+                    }
                     <div class="kv">
                         <span class="kv-key">Độ phù hợp</span>
                         <ScoreBadge Score="app.AiScore" AdapterUsed="@app.AiAdapterUsed" ScreeningStatus="@app.ScreeningStatus" />
@@ -78,9 +81,9 @@
                     }
                     @if (app.KeepForFuture)
                     {
-                        <div class="card-actions">
-                            <span class="muted small">Bạn đồng ý giữ hồ sơ này 12 tháng.</span>
-                            <button type="button" class="link-button text-danger" @onclick="() => WithdrawAsync(app)">Rút đồng ý</button>
+                        <div class="card-foot">
+                            <span class="muted small">Bạn cho phép nhà tuyển dụng giữ hồ sơ này 12 tháng để liên hệ khi có vị trí khác.</span>
+                            <ConfirmButton Class="link-button" Question="Rút đồng ý?" ConfirmText="Rút" OnConfirm="() => WithdrawAsync(app)">Rút đồng ý</ConfirmButton>
                         </div>
                     }
                 </li>
@@ -96,7 +99,30 @@
 
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
 
-    protected override async Task OnAuthorizedAsync()
+    protected override Task OnAuthorizedAsync() => LoadAsync();
+
+    private static string? ProgressNote(ApplicationDto app) => app.Status switch
+    {
+        "Rejected" => $"Lý do: {Labels.RejectionReason(app.RejectionReason).ToLowerInvariant()}.",
+        "Applied" => app.ViewedAt is { } viewed
+            ? $"Nhà tuyển dụng đã xem hồ sơ ngày {Labels.Date(viewed)}."
+            : "Nhà tuyển dụng chưa mở hồ sơ này.",
+        _ => null,
+    };
+
+    private async Task WithdrawAsync(ApplicationDto app)
+    {
+        var result = await Applications.WithdrawKeepConsentAsync(app.Id);
+        if (result.IsSuccess)
+        {
+            await LoadAsync();
+            return;
+        }
+
+        _error = result.Error;
+    }
+
+    private async Task LoadAsync()
     {
         var result = await Applications.ListMineAsync();
         _items = result.Value ?? [];
@@ -112,22 +138,4 @@
 
     private static bool IsWebLink(string value)
         => Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-
-    private async Task WithdrawAsync(ApplicationDto app)
-    {
-        var message = app.Status == "Rejected"
-            ? "Rút đồng ý: hồ sơ đã bị từ chối sẽ đến hạn xoá ngay. Không hoàn tác được. Tiếp tục?"
-            : "Rút đồng ý giữ hồ sơ 12 tháng? Bạn không bật lại được cho đơn này.";
-        if (!await Js.InvokeAsync<bool>("confirm", message))
-        {
-            return;
-        }
-
-        var result = await Applications.WithdrawKeepConsentAsync(app.Id);
-        _error = result.Error;
-        if (result.IsSuccess)
-        {
-            _items = _items?.Select(a => a.Id == app.Id ? a with { KeepForFuture = false } : a).ToList();
-        }
-    }
 }

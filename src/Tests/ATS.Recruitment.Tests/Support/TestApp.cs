@@ -120,14 +120,14 @@ internal sealed class TestApp : IDisposable
         using var content = new MemoryStream(new byte[size]);
         var result = await Service<ICvService>().UploadAsync(
             candidateUserId,
-            new UploadCvCommand(name, fileName, size, content, ConsentNotice.CvProcessingVersion));
+            new UploadCvCommand(name, fileName, size, content, Consent: true));
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         return result.Value;
     }
 
-    public async Task<ApplicationDto> ApplyAsync(Guid candidateUserId, Guid jobId, Guid cvId)
+    public async Task<ApplicationDto> ApplyAsync(Guid candidateUserId, Guid jobId, Guid cvId, bool keepForFuture = false)
     {
-        var result = await Service<IApplicationService>().ApplyAsync(candidateUserId, new ApplyRequest(jobId, cvId));
+        var result = await Service<IApplicationService>().ApplyAsync(candidateUserId, new ApplyRequest(jobId, cvId, keepForFuture));
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         return result.Value;
     }

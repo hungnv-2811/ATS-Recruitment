@@ -19,6 +19,8 @@ public sealed class CvService : ICvService
     private readonly TimeProvider _clock;
     private readonly ILogger<CvService> _logger;
 
+    private const string ConsentRequired = "Can dong y cho xu ly du lieu trong CV truoc khi tai len.";
+
     public CvService(
         ICandidateRepository candidates,
         ICvRepository cvs,
@@ -58,14 +60,14 @@ public sealed class CvService : ICvService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (command.ConsentVersion != ConsentNotice.CvProcessingVersion)
-        {
-            return Result.Failure<CvDto>(Error.Validation(ConsentNotice.CvConsentRequired));
-        }
-
         if (string.IsNullOrWhiteSpace(command.Name) || command.Name.Trim().Length > Cv.NameMaxLength)
         {
             return Result.Failure<CvDto>(Error.Validation($"Ten CV bat buoc, toi da {Cv.NameMaxLength} ky tu."));
+        }
+
+        if (!command.Consent)
+        {
+            return Result.Failure<CvDto>(Error.Validation(ConsentRequired));
         }
 
         var fileType = Cv.NormalizeFileType(command.FileName);
@@ -104,14 +106,13 @@ public sealed class CvService : ICvService
         buffer.Position = 0;
         var text = await ExtractTextAsync(buffer, fileType, ct);
 
+        var now = _clock.GetUtcNow();
         var existing = await _cvs.ListByCandidateAsync(candidate.Id, ct);
-        var cv = Cv.Create(candidate.Id, command.Name, path, fileType, (int)buffer.Length, text, _clock.GetUtcNow());
+        var cv = Cv.Create(candidate.Id, command.Name, path, fileType, (int)buffer.Length, text, now, consentedAt: now);
         if (!existing.Any(c => c.IsDefault))
         {
             cv.MarkDefault();
         }
-
-        cv.GrantConsent(_clock.GetUtcNow());
 
         try
         {
@@ -132,9 +133,9 @@ public sealed class CvService : ICvService
         ArgumentNullException.ThrowIfNull(form);
 
         // Kiem truoc khi sinh file: khong dong y thi khong xu ly gi.
-        if (form.ConsentVersion != ConsentNotice.CvProcessingVersion)
+        if (!form.Consent)
         {
-            return Result.Failure<CvDto>(Error.Validation(ConsentNotice.CvConsentRequired));
+            return Result.Failure<CvDto>(Error.Validation(ConsentRequired));
         }
 
         var valid = form.Normalize(DateOnly.FromDateTime(_clock.GetUtcNow().DateTime));
@@ -146,25 +147,7 @@ public sealed class CvService : ICvService
         // Di qua dung luong upload: luu file, trich text, mac dinh — khong co loai CV rieng.
         var docx = _writer.WriteDocx(valid.Value);
         using var content = new MemoryStream(docx, writable: false);
-        return await UploadAsync(candidateUserId, new UploadCvCommand(valid.Value.Name, "cv.docx", docx.Length, content, form.ConsentVersion), ct);
-    }
-
-    public async Task<Result> ConsentAsync(Guid candidateUserId, Guid cvId, string? consentVersion, CancellationToken ct = default)
-    {
-        if (consentVersion != ConsentNotice.CvProcessingVersion)
-        {
-            return Result.Failure(Error.Validation(ConsentNotice.CvConsentRequired));
-        }
-
-        var owned = await GetOwnedAsync(candidateUserId, cvId, ct);
-        if (owned.IsFailure)
-        {
-            return owned;
-        }
-
-        owned.Value.GrantConsent(_clock.GetUtcNow());
-        await _uow.SaveChangesAsync(ct);
-        return Result.Success();
+        return await UploadAsync(candidateUserId, new UploadCvCommand(valid.Value.Name, "cv.docx", docx.Length, content, form.Consent), ct);
     }
 
     public async Task<Result> DeleteAsync(Guid candidateUserId, Guid cvId, CancellationToken ct = default)
@@ -242,8 +225,7 @@ public sealed class CvService : ICvService
         (int)Math.Ceiling(cv.FileSize / 1024d),
         cv.IsDefault,
         cv.UploadedAt,
-        cv.HasText,
-        cv.HasConsent);
+        cv.HasText);
 
     private async Task<Result<Cv>> GetOwnedAsync(Guid candidateUserId, Guid cvId, CancellationToken ct)
     {

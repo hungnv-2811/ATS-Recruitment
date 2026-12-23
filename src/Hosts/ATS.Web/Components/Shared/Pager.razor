@@ -1,0 +1,24 @@
+@if (TotalPages > 1)
+{
+    <nav class="pager" aria-label="Phân trang">
+        <button type="button" class="btn" disabled="@(Page <= 1)" @onclick="() => OnChange.InvokeAsync(Page - 1)">Trước</button>
+        <span>Trang @Page / @TotalPages</span>
+        <button type="button" class="btn" disabled="@(Page >= TotalPages)" @onclick="() => OnChange.InvokeAsync(Page + 1)">Sau</button>
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int Page { get; set; }
+
+    [Parameter, EditorRequired]
+    public int PageSize { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnChange { get; set; }
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Total / (double)Math.Max(1, PageSize)));
+}

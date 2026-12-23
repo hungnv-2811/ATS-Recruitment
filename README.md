@@ -7,7 +7,7 @@
 > nộp*; HR xếp hạng CV với lý do rõ ràng; dữ liệu cá nhân được bảo vệ ở **cấp kiểu dữ liệu**
 > (compile-time); mở ngành mới chỉ cần thêm **1 Industry Pack**.
 
-Bối cảnh, vấn đề, người dùng và mục tiêu đo được: [`docs/project-brief.md`](docs/project-brief.md).
+Bối cảnh, vấn đề, người dùng và mục tiêu đo được: [`docs/khao-sat.md`](docs/khao-sat.md) và [`docs/phan-tich.md`](docs/phan-tich.md).
 
 ### Khác gì các sản phẩm đã có
 
@@ -115,7 +115,7 @@ ATS-Recruitment/
 │   └── Tests/
 │       ├── ATS.AiScreening.Tests/
 │       ├── ATS.Recruitment.Tests/
-│       ├── ATS.ArchitectureTests/        # 10 quy tắc (14 test), ép bằng reflection
+│       ├── ATS.ArchitectureTests/        # 5 quy tắc, ép bằng reflection
 │       └── ATS.IntegrationTests/
 ├── docker/                               # Dockerfile + docker-compose.yml
 ├── docs/                                 # Tài liệu thiết kế
@@ -130,19 +130,16 @@ ATS-Recruitment/
 
 | File | Nội dung |
 |---|---|
-| [`docs/project-brief.md`](docs/project-brief.md) | Bối cảnh, vấn đề, người dùng, mục tiêu đo được, định vị, phạm vi không làm |
 | [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt 19/12/2026: lý do tồn tại, 8 sản phẩm, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
-| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-24 và FR-29…FR-33, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
+| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-28, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 4 quyết định lớn (ADR-1…4), đánh đổi |
 | [`docs/use-cases.md`](docs/use-cases.md) | Tác nhân, use case, sơ đồ, trạng thái |
 | [`docs/wireframes.md`](docs/wireframes.md) | Bố cục & hành vi từng màn hình, bản đồ màn hình → tuần |
 | [`docs/database-design.md`](docs/database-design.md) | ERD, bảng, quan hệ, khóa ngoại |
 | [`docs/contracts.md`](docs/contracts.md) | Port/Interface & DTO (contract-first) |
 | [`docs/ai-integration.md`](docs/ai-integration.md) | Prompt, pipeline, fallback, chi phí |
-| [`docs/weekly-plan.md`](docs/weekly-plan.md) | Kế hoạch 10 tuần theo milestone |
-| [`docs/team-assignment.md`](docs/team-assignment.md) | Phân công 4 thành viên theo module |
+| [`docs/phan-cong.md`](docs/phan-cong.md) | Phân công 3 thành viên theo tuần |
 | [`docs/code-review.md`](docs/code-review.md) | Checklist review |
-| [`docs/worklog/`](docs/worklog/README.md) | Báo cáo công việc hàng tuần của từng thành viên + bảng tiến độ chung |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Nhánh, commit, PR |
 
 ## 7. Chạy thử
@@ -169,7 +166,7 @@ Cổng bị dự án khác chiếm thì đổi trong `docker/.env` (ví dụ `AP
 `docker-compose.yml`**. Xem [`CONTRIBUTING.md`](CONTRIBUTING.md) mục 7.
 
 Migration và dữ liệu demo tự chạy lúc API khởi động (`DB_AUTO_MIGRATE=true`,
-`DB_SEED_DEMO_DATA=true` trong `docker/.env`), nên sau `up -d` là có ngay 3 schema, 17 bảng và
+`DB_SEED_DEMO_DATA=true` trong `docker/.env`), nên sau `up -d` là có ngay 3 schema, 16 bảng và
 dữ liệu để demo — **không cần** `OPENAI_API_KEY`. Seed idempotent: khởi động lại không nhân đôi.
 
 ### Cho máy khác truy cập (Cloudflare Tunnel)
@@ -214,7 +211,7 @@ Chỉ dùng cho môi trường dev/demo. Deploy thật: đặt `DB_SEED_DEMO_DAT
 
 ```bash
 dotnet build          # 0 warning (TreatWarningsAsErrors)
-dotnet test           # 571 test (24/12/2026): unit, ArchitectureTests (14), integration + end-to-end
+dotnet test           # ~370 test: unit, ArchitectureTests (14), integration + end-to-end
 ```
 
 Bộ test `Category=Postgres` (migration, seeder, SQL báo cáo, quota, nộp đơn đồng thời) chỉ chạy
@@ -254,15 +251,11 @@ nước ngoài).
 - Pack **`marketing` mới ở mức demo** — chứng minh kiến trúc Industry Pack, chưa kiểm độ chính xác.
 - **Khảo sát người dùng sơ cấp chưa thu kết quả**; nhu cầu hiện dựa trên báo cáo thứ cấp
   (JobsGO, Jobscan, Huntr) — mẫu không đại diện riêng cho sinh viên IT Việt Nam.
-- Ẩn danh bằng luật gỡ họ tên, email, điện thoại, địa chỉ, ngày sinh của chính chủ CV (kể cả viết lại
-  trong ô tự do) nhưng vẫn có thể sót tên người khác, tên công ty cũ, địa chỉ lạ; bản dùng LLM
-  (`IPiiRedactor`) để phase sau. Danh sách giới hạn: `docs/ai-integration.md` mục 3.
-- **Job xoá hồ sơ hết hạn (FR-21, UC-13) mặc định tắt** vì không hoàn tác được. Đặt `RETENTION_MODE=DryRun`
-  trong `docker/.env` để chỉ đếm (xem log `retention.run`), `Delete` để xoá thật.
-- Nhật ký chấm điểm (FR-19) chưa có API/màn hình đọc; FR-20 (tính MT1 từ nhật ký) chưa làm.
+- Ẩn danh bằng regex có thể sót tên công ty cũ hoặc tên riêng lạ; có prompt chặn thêm, bản dùng
+  LLM (`IPiiRedactor`) để phase sau.
 - Nhận xét phỏng vấn của HR là văn bản tự do và được giữ khi ứng viên xoá dữ liệu — giao diện
   nhắc HR không ghi thông tin cá nhân vào đây.
 
 ## 10. Nhóm
 
-Nhóm 3 — 4 thành viên, xem [`docs/team-assignment.md`](docs/team-assignment.md).
+Nhóm 3 — 3 thành viên, xem [`docs/phan-cong.md`](docs/phan-cong.md).

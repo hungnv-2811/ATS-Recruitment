@@ -6,8 +6,7 @@ Tài liệu này là bản phác màn hình **ở mức bố cục và hành vi*
 Mục đích: để TV2 biết API cần trả gì, và để TV3 không phải chờ API xong mới bắt đầu dựng.
 
 Nguyên tắc: **mỗi màn hình ghi rõ nó thuộc tuần nào.** UI bám theo API ngay trong tuần API
-xong, không dồn sang tuần 9 — xem [`weekly-plan.md`](weekly-plan.md), mục "Hai điều chỉnh so
-với bản nháp đầu".
+xong, không dồn sang tuần 9.
 
 ---
 
@@ -90,7 +89,7 @@ là biếu không cho kẻ tấn công công cụ dò tài khoản (UC-06).
 CV không trích xuất được text **vẫn cho giữ và vẫn cho nộp** — chỉ đánh dấu là AI không chấm
 được (UC-01).
 
-### UV-2b · Tạo CV trên trang (mới, 24/12/2026 — UC-14)
+### UV-2b · Tạo CV trên trang (mới, 24/12/2026 — UC-15)
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -362,8 +361,7 @@ làm việc không.
 | HR-5 | Nhập đánh giá | 8 | UC-04 | Không |
 | HR-6 | Dashboard | 9 | — | **Có** (vị trí 1 trong danh sách cắt) |
 
-Nếu chậm tiến độ, thứ tự cắt bám theo [`weekly-plan.md`](weekly-plan.md) mục "Fallback nếu
-chậm tiến độ": bỏ HR-6 trước, sau đó hạ toàn bộ UI xuống form thô + Swagger. **Không cắt**
+Nếu chậm tiến độ: bỏ HR-6 trước, sau đó hạ toàn bộ UI xuống form thô + Swagger. **Không cắt**
 nhãn nguồn điểm ở mục 0.1 và quy tắc RB9 ở mục 0.2 — hai thứ đó là nghiệp vụ, không phải
 trang trí.
 

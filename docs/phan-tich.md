@@ -1,23 +1,28 @@
 # Chương 3 — Phân tích yêu cầu
 
-> Bản 19/12/2026, cập nhật 20/12/2026 (§3.10 QĐ-D1…D8) · Nhóm 3 · Gốc: `khao-sat.md` (chốt 19/12/2026).
-> Giữ cấu trúc 3.1–3.5 và mã RB1–RB9 của báo cáo `BaoCao_ATS_Nhom3.docx` để đồng bộ; bổ sung mã yêu cầu
-> (FR, NFR), RB10, truy vết về khảo sát và trạng thái so với code hiện tại. Đặc tả từng use case:
-> `use-cases.md`.
+> Bản 19/12/2026 · Nhóm 3 · Gốc: `khao-sat.md` (chốt 19/12/2026). Giữ cấu trúc 3.1–3.5 và mã RB1–RB9 của
+> báo cáo `BaoCao_ATS_Nhom3.docx` để đồng bộ; bổ sung mã yêu cầu (FR, NFR), RB10, truy vết về khảo sát và
+> trạng thái so với code hiện tại. Đặc tả từng use case: `use-cases.md`.
 >
 > Cột **Trạng thái** chỉ là đánh giá hiện trạng, **chưa phải quyết định giữ code**. Quyết định Giữ / Sửa
-> / Viết mới ghi ở `tieu-chi-danh-gia-code.md` sau khi đọc code theo từng tiêu chí.
+> chốt ở giai đoạn Thiết kế, sau khi nhóm duyệt tài liệu này. `ra-soat.md` đã SUPERSEDED (QĐ-D1); chỉ còn
+> dùng bảng S1–S9 của nó để chỉ chỗ code đang nợ.
+>
+> **Về mã số:** mã FR, UC giữ nguyên theo thứ tự ra đời, không đánh lại, vì `use-cases.md`, test và code đã
+> tham chiếu. Vì vậy có chỗ "nhảy số": FR-23 nằm ở nhóm Ứng viên (thêm sau FR-22); UC-07…UC-11 không tồn
+> tại (các use case cũ đã gộp vào UC-01…UC-06 hoặc bỏ khỏi phạm vi, xem §3.2 e); UC-12, UC-13 thêm từ
+> khảo sát pháp lý.
 
 ## 3.1. Tác nhân
 
 | Tác nhân | Loại | Mô tả |
 |---|---|---|
 | Ứng viên | Nghiệp vụ | Đăng ký, quản lý/tạo nhiều CV, xem tin mở và tin đã ứng tuyển kể cả khi đóng, lưu tin, theo dõi HR, xem trước điểm, ứng tuyển, xem trạng thái hồ sơ (lịch phỏng vấn: API trả, không kèm đánh giá HR; web hiện lịch ở "Hồ sơ đã nộp"), xoá dữ liệu của mình |
-| HR | Nghiệp vụ | Đăng tin kèm hạn/quyền lợi/ảnh, sàng lọc, xếp hạng, phỏng vấn, xem đánh giá nội bộ, chuyển trạng thái |
+| HR | Nghiệp vụ | Đăng tin, sàng lọc, xếp hạng, phỏng vấn, đánh giá, chuyển trạng thái |
 | Quản trị viên | Kỹ thuật | Quản lý tài khoản (khoá/mở, đổi vai); không tham gia nghiệp vụ tuyển dụng |
 | Dịch vụ AI (OpenAI) | Hệ thống ngoài | Chấm điểm và sinh câu hỏi; chỉ nhận `AnonymizedCv` |
 | Máy chủ email | Hệ thống ngoài | Gửi email đặt lại mật khẩu, lời mời phỏng vấn |
-| Bộ hẹn giờ (Worker) | Hệ thống trong | **Mới:** chạy định kỳ việc xoá hồ sơ hết thời hạn lưu trữ (UC-13, mặc định tắt) |
+| Bộ hẹn giờ (Worker) | Hệ thống trong | **Mới:** chạy định kỳ việc xoá hồ sơ hết thời hạn lưu trữ (UC-13) |
 
 ## 3.2. Yêu cầu chức năng
 
@@ -32,25 +37,23 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 | FR-02 | Quên mật khẩu: email đặt lại, token hết hạn 30 phút, dùng một lần, lưu hash | UC-06 | 2.2 | Có |
 | FR-03 | Tải CV PDF/DOCX ≤ 5 MB, đặt tên khi tải, trích văn bản đồng bộ | UC-01 | G2 | Có |
 | FR-04 | Chọn CV mặc định; xem (PDF) và tải lại CV của chính mình; xoá CV (không xoá được CV đã dùng để nộp) | UC-01 | G2 | Có |
-| FR-05 | Xem, tìm kiếm, lọc tin (không liệt kê tin quá hạn); xem chi tiết tin, gồm quyền lợi, hạn ứng tuyển và thông báo khi hết hạn | UC-15, UC-18 | 2.2 | Có |
-| FR-06 | Xem trước điểm của một CV với một tin: 0–100, điểm mạnh, kỹ năng thiếu, nguồn điểm, mức gợi ý và cảnh báo nhồi từ khoá | UC-05 | 2.1, G1 | Có *(Phần 1)* |
+| FR-05 | Xem, tìm kiếm, lọc tin (không liệt kê tin quá hạn); xem chi tiết tin, gồm quyền lợi, hạn ứng tuyển và thông báo khi hết hạn | UC-16, UC-19 | 2.2 | Có |
+| FR-06 | Xem trước điểm của một CV với một tin: 0–100, điểm mạnh, kỹ năng thiếu, nguồn điểm, mức gợi ý và cảnh báo nhồi từ khoá. Mức gợi ý: ≥ 75 "nên nộp" (mốc công khai của Jobscan), 50–74 "khớp một phần", < 50 "khớp ít". Cảnh báo nhồi bật khi một kỹ năng của JD lặp ≥ 6 lần, hoặc kỹ năng của JD chiếm ≥ 15% số từ của CV (chỉ xét CV ≥ 80 từ). Cảnh báo chỉ nhắc ứng viên, **không trừ điểm, HR không thấy** | UC-05 | 2.1, 2.4, G1 | Có *(Phần 1)* |
 | FR-07 | Nộp đơn bằng một CV; chặn nộp trùng (409) và nộp vào tin quá hạn | UC-02 | 2.2 | Có |
-| FR-08 | Xem lịch sử ứng tuyển, trạng thái và điểm của từng hồ sơ | UC-18 | U8 | Có |
+| FR-08 | Xem lịch sử ứng tuyển, trạng thái và điểm của từng hồ sơ | — | U8 | Có |
 | FR-09 | Xoá tài khoản và dữ liệu cá nhân | UC-12 | 2.6 (Luật BVDLCN) | Có *(Phần 3)* |
-| FR-23 | **Mới:** đồng ý xử lý dữ liệu khi tải CV, kèm thông báo CV được ẩn danh và chấm bằng AI, điểm chỉ là gợi ý; khi nộp đơn có ô **tuỳ chọn, mặc định không tích** "giữ hồ sơ 12 tháng để được xét tin khác" (QĐ-C1) | UC-01, UC-02 | 2.6 (NĐ 356, EU AI Act) | Có: server từ chối khi thiếu đồng ý, lưu thời điểm + phiên bản; CV cũ phải đồng ý mới chấm/nộp được |
-| FR-29 | Lưu / bỏ lưu tin và xem danh sách đã lưu; tin đóng hoặc hết hạn vẫn hiện kèm nhãn, ứng viên chưa nộp không xem được nội dung tin đã đóng | UC-15 | — | Có |
-| FR-30 | Gợi ý việc làm liên quan ở trang chi tiết (tin đang nhận hồ sơ; theo hình thức, địa điểm, từ khoá; không dùng AI) | UC-15 | — | Có |
-| FR-31 | Theo dõi / bỏ theo dõi HR đăng tin, xem tin đang mở của các HR đang theo dõi (không gửi email) | UC-16 | — | Có |
-| FR-32 | HR chủ tin tải lên / thay / xoá ảnh tin (PNG, JPEG, WebP, ≤ 2 MB, kiểm nội dung; máy chủ xoá EXIF/GPS, XMP, comment); hiện ở trang chi tiết và thẻ việc làm; ảnh tin đã đóng không công khai | UC-17 | — | Có |
-| FR-33 | **Mới (24/12/2026):** tạo CV trên trang — form liên hệ, mục tiêu, học vấn, kinh nghiệm, kỹ năng, chứng chỉ; máy chủ kiểm dữ liệu, sinh DOCX tiếng Việt và lưu như CV tải lên; không lưu nháp, không sửa CV đã tạo | UC-14 | — (yêu cầu chủ dự án) | Có |
-
-> Mã FR-25–FR-28 không được cấp cho yêu cầu nào. FR-29–FR-33 là các yêu cầu bổ sung đã đối chiếu với code hiện tại.
+| FR-23 | **Mới:** đồng ý xử lý dữ liệu khi tải CV, kèm thông báo CV được ẩn danh và chấm bằng AI, điểm chỉ là gợi ý; khi nộp đơn có ô **tuỳ chọn, mặc định không tích** "giữ hồ sơ 12 tháng để được xét tin khác" (QĐ-C1) | UC-01, UC-02 | 2.6 (NĐ 356, EU AI Act) | Có: thiếu đồng ý thì API trả 400; ứng viên rút được đồng ý giữ hồ sơ ở màn Hồ sơ đã nộp |
+| FR-29 | Lưu / bỏ lưu tin và xem danh sách đã lưu; tin đóng hoặc hết hạn vẫn hiện kèm nhãn, ứng viên chưa nộp không xem được nội dung tin đã đóng | UC-16 | — | Có |
+| FR-30 | Gợi ý việc làm liên quan ở trang chi tiết (tin đang nhận hồ sơ; theo hình thức, địa điểm, từ khoá; không dùng AI) | UC-16 | — | Có |
+| FR-31 | Theo dõi / bỏ theo dõi HR đăng tin, xem tin đang mở của các HR đang theo dõi (không gửi email) | UC-17 | — | Có |
+| FR-33 | **Mới (24/12/2026):** tạo CV trên trang — form liên hệ, mục tiêu, học vấn, kinh nghiệm, kỹ năng, chứng chỉ; máy chủ kiểm dữ liệu, sinh DOCX tiếng Việt và lưu như CV tải lên; không lưu nháp, không sửa CV đã tạo | UC-15 | — (yêu cầu chủ dự án) | Có |
 
 ### b) HR
 
 | Mã | Yêu cầu | Use case | Nguồn khảo sát | Trạng thái |
 |---|---|---|---|---|
 | FR-10 | Đăng, sửa, nháp/công khai, đóng tin; đặt, sửa, xoá hạn ứng tuyển và quyền lợi (không bắt buộc) | — | 2.2 | Có |
+| FR-32 | HR chủ tin tải lên / thay / xoá ảnh tin (PNG, JPEG, WebP, ≤ 2 MB, kiểm nội dung; máy chủ xoá EXIF/GPS, XMP, comment); hiện ở trang chi tiết và thẻ việc làm; ảnh tin đã đóng không công khai | UC-18 | — | Có |
 | FR-11 | Danh sách ứng viên của tin xếp theo điểm; hồ sơ chưa chấm vẫn hiện, xếp cuối (RB9) | UC-03 | G4, H7 | Một phần (chậm khi nhiều hồ sơ — `ra-soat` S4) |
 | FR-12 | Chạy sàng lọc AI cả lô, theo dõi tiến độ | UC-03 | G5 | Một phần (mất việc khi worker chết — S1) |
 | FR-13 | Xem chi tiết hồ sơ: CV gốc, tóm tắt và lý do chấm, nguồn điểm, lần hoạt động gần nhất của ứng viên | — | G4 | Có *(Phần 2)* |
@@ -69,11 +72,15 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 
 | Mã | Yêu cầu | Use case | Nguồn khảo sát | Trạng thái |
 |---|---|---|---|---|
-| FR-19 | Ghi **nhật ký mỗi lần chấm**: người yêu cầu, tin, CV (`cv_id` và mã băm), xem trước hay lô, trúng cache hay chấm mới, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm. Khi UC-12 chạy thì ẩn danh `user_id`, `cv_id`, không xoá dòng (QĐ-D6) | UC-05, UC-03, UC-12 | 2.6 (EU AI Act: lưu vết) | Có: bảng `aiscreening.scoring_logs`; là **dữ liệu giả danh** (giữ id theo yêu cầu FR-19), UC-12 và UC-13 cắt liên kết; chưa có API đọc; điểm chấm trước migration không có dòng |
-| FR-20 | Từ FR-19, tính MT1: lượt xem trước dẫn tới "nộp" / "nộp CV khác" / "không nộp" trong **72 giờ** (QĐ-D4) | — | 2.2 (Q3, MT1) | Chưa |
-| FR-21 | Ẩn danh hồ sơ bị **Từ chối** sau **30 ngày**; nếu ứng viên đã đồng ý giữ hồ sơ thì sau **12 tháng**; ứng viên rút đồng ý thì xử lý ngay (QĐ-C1). Thời hạn là cấu hình, mặc định như trên | UC-13 | 2.6 (Luật BVDLCN Điều 25) | Có: job Worker, **mặc định tắt** (`Retention:Mode` = `Off` / `DryRun` / `Delete`); CV mặc định và CV còn đơn khác dùng thì giữ file, HR vẫn mất quyền xem |
-| FR-22 | Mỗi cặp CV–tin có **một điểm chính thức** theo quy tắc QĐ-C2: điểm của tầng cao nhất đã chấm thành công cho đúng nội dung CV và JD hiện tại; điểm Từ khoá/Ngữ nghĩa là **tạm thời** và được thay khi **một lần chấm sau** (xem trước hoặc lô) ra tầng cao hơn — không có tiến trình tự chấm lại (QĐ-D5); ứng viên và HR đọc cùng một bản ghi; mọi lần đổi điểm có trong nhật ký FR-19 | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Có: `ScoreTier`, chấm lại lỗi không xoá điểm, nhãn "tạm thời" ở cả hai phía; đổi điểm ghi ở nhật ký FR-19 (`previous_score`) |
+| FR-19 | Ghi **nhật ký mỗi lần chấm**: người yêu cầu, tin, CV (`cv_id` và mã băm), xem trước hay lô, trúng cache hay chấm mới, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm. Khi UC-12 chạy thì ẩn danh `user_id`, `cv_id`, không xoá dòng (QĐ-D6) | UC-05, UC-03, UC-12 | 2.6 (EU AI Act: lưu vết) | Có: bảng `scoring_logs`, màn Nhật ký chấm cho HR chủ tin |
+| FR-20 | Từ FR-19, tính MT1: lượt xem trước dẫn tới "nộp" / "nộp CV khác" / "không nộp" trong **72 giờ** (QĐ-D4) | — | 2.2 (Q3, MT1) | Có: `PreviewOutcomeReport`, hiện ở màn Báo cáo |
+| FR-21 | Ẩn danh hồ sơ bị **Từ chối** sau **30 ngày**; nếu ứng viên đã đồng ý giữ hồ sơ thì sau **12 tháng**; ứng viên rút đồng ý thì xử lý ngay (QĐ-C1). Thời hạn là cấu hình, mặc định như trên | UC-13 | 2.6 (Luật BVDLCN Điều 25) | Có: `RetentionWorker` chạy khi khởi động rồi mỗi 24 giờ |
+| FR-22 | Mỗi cặp CV–tin có **một điểm chính thức** theo quy tắc QĐ-C2: điểm của tầng cao nhất đã chấm thành công cho đúng nội dung CV và JD hiện tại; điểm Từ khoá/Ngữ nghĩa là **tạm thời** và được thay khi **một lần chấm sau** (xem trước hoặc lô) ra tầng cao hơn — không có tiến trình tự chấm lại (QĐ-D5); ứng viên và HR đọc cùng một bản ghi; mọi lần đổi điểm có trong nhật ký FR-19. Ứng viên **đã nộp** bằng CV đó mà xem lại điểm thì điểm chính thức đổi **ngay**, không đợi HR chạy lô | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Có: `ScoreTier`, chấm lại lỗi không xoá điểm, nhãn "tạm thời" ở cả hai phía, nhật ký ghi điểm cũ và điểm mới |
 | FR-24 | Chọn ngành cho cả hệ thống bằng cấu hình; có ít nhất 2 ngành chạy được; MT4 chứng minh bằng hai lần chạy đổi `AI_INDUSTRY`, cần giảng viên xác nhận (QĐ-D8) | — | 2.2 (Q2, MT4) | Có *(Phần 4: IT đầy đủ, Marketing bản demo)* |
+| FR-25 | HR chọn **lý do** khi từ chối; ứng viên thấy lý do đó. Khi Nhận / Từ chối, HR gửi được **email báo kết quả**; gửi lỗi thì trạng thái vẫn lưu và gửi lại được. Ghi chú riêng của HR không bao giờ vào email | UC-14 | 2.3 (Greenhouse) | Có |
+| FR-26 | Ứng viên thấy **ngày HR mở hồ sơ lần đầu** | UC-14 | 2.3 (Indeed) | Có |
+| FR-27 | Đối chiếu **từng yêu cầu** của tin: Có / Chưa rõ / Chưa thấy, kèm **đoạn trích** từ CV đã ẩn danh. Đoạn trích phải có thật trong CV; AI trích sai thì bỏ. Chỉ lưu vị trí, nên xoá CV là mất trích dẫn | UC-05, UC-03 | 2.3 (Ashby) | Có |
+| FR-28 | Khi xem trước điểm, chỉ ra **CV khác của chính ứng viên** đã ghi kỹ năng còn thiếu; không trừ lượt, HR không thấy | UC-05 | 2.3 (Teal) | Có |
 
 ### e) Bỏ khỏi phạm vi (use case cũ có nhắc, code chưa có, khảo sát không đòi)
 
@@ -93,13 +100,13 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 | UC-04 | Hẹn phỏng vấn + gợi ý câu hỏi | HR | FR-15 | Lưu buổi phỏng vấn trước, gửi email sau và ngoài transaction; SMTP lỗi vẫn lưu, có nút gửi lại |
 | UC-05 | Xem trước điểm | Ứng viên | FR-06, FR-19, FR-22 | Đồng bộ, timeout 30 s; tra cache trước, trúng cache không trừ lượt; 20 lượt/ngày; **mới:** ghi nhật ký |
 | UC-06 | Quên mật khẩu | Ứng viên, HR | FR-02 | Luôn trả cùng một thông báo dù email có tồn tại hay không; lưu hash của token |
-| UC-12 | Xoá tài khoản và dữ liệu cá nhân | Ứng viên | FR-09, FR-19 | Nhập lại mật khẩu; xoá dữ liệu cá nhân, giữ lịch sử tuyển dụng đã ẩn danh |
+| UC-12 | Xoá tài khoản và dữ liệu cá nhân | Ứng viên | FR-09 | Nhập lại mật khẩu; xoá dữ liệu cá nhân, giữ lịch sử tuyển dụng đã ẩn danh |
 | UC-13 | **Mới:** Xoá hồ sơ hết thời hạn lưu trữ | Bộ hẹn giờ | FR-21 | Chạy hằng ngày; chỉ hồ sơ Từ chối quá hạn; ghi số hồ sơ đã xử lý |
-| UC-14 | **Mới:** Tạo CV trên trang | Ứng viên | FR-33 | Kiểm ở server; CV sinh ra đi đúng luồng UC-01; nhãn trong file để IAnonymizer gỡ được PII |
-| UC-15 | Xem tin, lưu tin, tin liên quan | Khách, Ứng viên, HR chủ tin | FR-05, FR-29, FR-30 | Tin mở công khai; tin đóng chỉ HR chủ tin và ứng viên đã nộp xem được; lưu/bỏ lưu gọi lại không đổi kết quả; tin liên quan không gọi AI |
-| UC-16 | Theo dõi HR và xem tin của HR theo dõi | Ứng viên | FR-31 | Theo dõi/bỏ theo dõi, phân trang tin đang mở, chưa quá hạn; không gửi email |
-| UC-17 | Quản lý ảnh tin | HR chủ tin | FR-32 | Kiểm loại/kích thước/cấu trúc, bỏ metadata; ảnh tin đóng không công khai |
-| UC-18 | Xem tin đã đóng đã nộp; lịch phỏng vấn không kèm đánh giá | Ứng viên, HR chủ tin | FR-05, FR-08 | Chỉ đơn của mình; lịch phỏng vấn hiện ở "Hồ sơ đã nộp", không có đánh giá |
+| UC-15 | **Mới:** Tạo CV trên trang | Ứng viên | FR-33 | Kiểm ở server; CV sinh ra đi đúng luồng UC-01; nhãn trong file để IAnonymizer gỡ được PII |
+| UC-16 | Xem tin, lưu tin, tin liên quan | Khách, Ứng viên, HR chủ tin | FR-05, FR-29, FR-30 | Tin mở công khai; tin đóng chỉ HR chủ tin và ứng viên đã nộp xem được; lưu/bỏ lưu gọi lại không đổi kết quả; tin liên quan không gọi AI |
+| UC-17 | Theo dõi HR và xem tin của HR theo dõi | Ứng viên | FR-31 | Theo dõi/bỏ theo dõi, phân trang tin đang mở, chưa quá hạn; không gửi email |
+| UC-18 | Quản lý ảnh tin | HR chủ tin | FR-32 | Kiểm loại/kích thước/cấu trúc, bỏ metadata; ảnh tin đóng không công khai |
+| UC-19 | Xem tin đã đóng đã nộp; lịch phỏng vấn không kèm đánh giá | Ứng viên, HR chủ tin | FR-05, FR-08 | Chỉ đơn của mình; lịch phỏng vấn hiện ở "Hồ sơ đã nộp", không có đánh giá |
 
 ```mermaid
 flowchart LR
@@ -119,25 +126,25 @@ flowchart LR
         UC03[UC-03 Sàng lọc hàng loạt]
         UC04[UC-04 Hẹn phỏng vấn + câu hỏi AI]
         UC13[UC-13 Xoá hồ sơ hết hạn]
+        UC15[UC-15 Tạo CV trên trang]
+        UC16[UC-16 Xem, lưu tin, tin liên quan]
+        UC17[UC-17 Theo dõi HR]
+        UC18[UC-18 Quản lý ảnh tin]
+        UC19[UC-19 Xem hồ sơ và tin đã đóng]
         ACC[Quản lý tài khoản]
-        UC14[UC-14 Tạo CV trên trang]
-        UC15[UC-15 Xem, lưu tin, tin liên quan]
-        UC16[UC-16 Theo dõi HR]
-        UC17[UC-17 Quản lý ảnh tin]
-        UC18[UC-18 Xem hồ sơ và tin đã đóng]
     end
 
     UV --- UC01 & UC02 & UC05 & UC06 & UC12
     HR --- UC03 & UC04 & UC06
     AD --- ACC
     TM --- UC13
-    UV --- UC14 & UC15 & UC16 & UC18
-    HR --- UC17
     UC05 -.-> AI
     UC03 -.-> AI
     UC04 -.-> AI
     UC04 -.-> EM
     UC06 -.-> EM
+    UV --- UC15 & UC16 & UC17 & UC19
+    HR --- UC18
 ```
 
 ## 3.4. Hai chuỗi trạng thái độc lập
@@ -189,24 +196,28 @@ lỗi; hồ sơ chưa chấm vẫn hiện, xếp cuối. **Bổ sung:** từ "Đ
 Worker chết; hiện code chưa có (`kiem-chung` TN-Q1). "HetHan" là trạng thái dữ liệu (đã ẩn danh), không
 phải bước nghiệp vụ mới.
 
+**"Nhận" là trạng thái cuối.** Người được nhận trở thành nhân viên; hồ sơ của họ chuyển sang quy trình nhân
+sự của doanh nghiệp, nằm ngoài phạm vi ATS. Vì vậy UC-13 chỉ xử lý hồ sơ "Từ chối"; hồ sơ "Nhận" chỉ bị xoá
+khi ứng viên tự xoá tài khoản (UC-12). Đây là hướng phát triển, không phải yêu cầu của kỳ này.
+
 ## 3.5. Yêu cầu phi chức năng
 
 Mỗi yêu cầu có **tiêu chí đo** để giai đoạn Kiểm thử chứng minh. Trạng thái dựa trên `docs/kiem-chung/`.
 
 | Mã | Nhóm | Yêu cầu | Tiêu chí đạt | Cách kiểm | Trạng thái |
 |---|---|---|---|---|---|
-| NFR-01 | Bảo mật | Phân quyền theo vai ở API và router; ứng viên chỉ thấy dữ liệu của mình, HR chỉ thao tác trên tin của mình (RB8) | Mọi truy cập chéo trả 403/404 | `tn-sec-idor.sh` + test tích hợp | Chưa chạy kiểm chứng |
+| NFR-01 | Bảo mật | Phân quyền theo vai ở API và router; ứng viên chỉ thấy dữ liệu của mình, HR chỉ thao tác trên tin của mình (RB8) | Mọi truy cập chéo trả 403/404 | `tn-sec-idor.sh` + test tích hợp | Đạt: 38 phép thử chéo, 0 lọt (`ket-qua/sec1-phan-quyen-cheo.txt`) |
 | NFR-02 | Bảo mật | Mật khẩu băm BCrypt; token đặt lại lưu hash | Không có mật khẩu/token thô trong DB | Test + đọc schema | Có |
 | NFR-03 | Dữ liệu cá nhân | Không CV thô nào tới AI; chỉ `AnonymizedCv` (RB3) | ArchitectureTests xanh | CI | Có |
-| NFR-04 | Dữ liệu cá nhân | **Mới:** chất lượng ẩn danh, ngưỡng theo nhóm (QĐ-C3) | Trên **tập kiểm tra giữ riêng** ≥ 200 mẫu: định danh có định dạng (email, SĐT, CCCD, link) và thuộc tính nhạy cảm (năm sinh, tuổi, giới tính) chặn **100%**; tên người và địa chỉ chặn **≥ 90%**; **0** kỹ năng/mốc kinh nghiệm bị xoá nhầm; báo cáo kèm khoảng tin cậy 95% | TN-AI1 mở rộng thành test CI; tập mẫu theo QĐ-D3 (150 phát triển + 50 kiểm tra) | Một phần: 19/21 = 90% trên tập phát triển (`AnonymizerRegressionTests`); chưa có tập kiểm tra 200 mẫu |
-| NFR-05 | Công bằng | **Mới:** điểm không phụ thuộc tên, giới tính, tuổi, địa chỉ (QĐ-C3) | Mức 1: cặp CV chỉ khác các trường đó phải cho **`AnonymizedCv` giống hệt từng ký tự**, nên điểm giống hệt ở mọi tầng (chênh 0). Mức 2: trên tập tổng hợp có nhãn giới tính, **tỷ lệ tác động** (impact ratio) của tỷ lệ đạt trên trung vị ≥ **0,8** cho mọi nhóm | Test cặp CV (mức 1, chạy trong CI); kiểm toán tập tổng hợp (mức 2, mỗi khi đổi prompt hoặc mô hình) | Mức 1 có test (`FairnessCounterfactualTests`); mức 2 chưa |
+| NFR-04 | Dữ liệu cá nhân | **Mới:** chất lượng ẩn danh, ngưỡng theo nhóm (QĐ-C3) | Trên **tập kiểm tra giữ riêng** ≥ 200 mẫu: định danh có định dạng (email, SĐT, CCCD, link) và thuộc tính nhạy cảm (năm sinh, tuổi, giới tính) chặn **100%**; tên người và địa chỉ chặn **≥ 90%**; **0** kỹ năng/mốc kinh nghiệm bị xoá nhầm; báo cáo kèm khoảng tin cậy 95% | TN-AI1 mở rộng thành test CI; tập mẫu theo QĐ-D3 (150 phát triển + 50 kiểm tra) | **Chưa đạt trên cách viết chưa gặp.** Lần chạy đầu trên 50 mẫu mới: định danh có định dạng 84–100%, tuổi/năm sinh/giới tính 66–86%, tên 88%, địa chỉ 20%. Sau khi vá thì 250 mẫu đều 100%, nhưng đó là mẫu đã nhìn thấy. 0 xoá nhầm. Tập kiểm tra độc lập do TV2 soạn: chưa có (`ket-qua/ai1-an-danh-250-mau.md`) |
+| NFR-05 | Công bằng | **Mới:** điểm không phụ thuộc tên, giới tính, tuổi, địa chỉ (QĐ-C3) | Mức 1: cặp CV chỉ khác các trường đó phải cho **`AnonymizedCv` giống hệt từng ký tự**, nên điểm giống hệt ở mọi tầng (chênh 0). Mức 2: trên tập tổng hợp có nhãn giới tính, **tỷ lệ tác động** (impact ratio) của tỷ lệ đạt trên trung vị ≥ **0,8** cho mọi nhóm | Test cặp CV (mức 1, chạy trong CI); kiểm toán tập tổng hợp (mức 2, mỗi khi đổi prompt hoặc mô hình) | Mức 1 có test (`FairnessCounterfactualTests`); mức 2 đo ở tầng Từ khoá: impact ratio 1,00 (`FairnessImpactRatioTests`); **chưa đo trên OpenAI** |
 | NFR-06 | Chi phí | Cache theo nội dung CV + JD + mô hình + prompt; hạn mức 20 lượt xem/ngày, 5 lô/ngày (RB2) | 200 request đồng thời cho qua đúng 20 | TN-DB2 + test | Có |
-| NFR-07 | Thời gian | Lô bất đồng bộ có tiến độ; thao tác đơn timeout cứng 30 s | Preview ≤ 30 s; lô 100 CV ≤ 30 phút **kể cả khi OpenAI không phản hồi** | TN-NET1 | Chưa đạt (~50 phút) |
-| NFR-08 | Tin cậy | **Mới:** Worker chết hoặc tắt không làm mất việc, không kẹt trạng thái | 0 việc mất; 0 hồ sơ kẹt "Đang chấm"; tiến độ không vượt 100% | TN-Q1, TN-Q2; cài bằng Redis Streams (QĐ-D7) | Chưa đạt |
-| NFR-09 | Hiệu năng | **Mới:** danh sách xếp hạng không kéo toàn văn CV | 5.000 hồ sơ: truy vấn ≤ 20 ms, có phân trang | TN-DB1 | Chưa đạt (86 ms, 39 MB) |
+| NFR-07 | Thời gian | Lô bất đồng bộ có tiến độ; thao tác đơn timeout cứng 30 s | Preview ≤ 30 s; lô 100 CV ≤ 30 phút **kể cả khi OpenAI không phản hồi** | TN-NET1 | Đạt: lô 100 CV khi OpenAI treo xong trong 3,6 phút, chấm bằng tầng Từ khoá (`ket-qua/net1-lo-100-openai-treo.txt`) |
+| NFR-08 | Tin cậy | **Mới:** Worker chết hoặc tắt không làm mất việc, không kẹt trạng thái | 0 việc mất; 0 hồ sơ kẹt "Đang chấm"; tiến độ không vượt 100% | TN-Q1, TN-Q2; cài bằng Redis Streams (QĐ-D7) | Đạt: kill -9 Worker giữa lô 20 CV, 0 việc mất, 0 kẹt, xong sau 214 giây (`ket-qua/q2-kill-worker-that.txt`) |
+| NFR-09 | Hiệu năng | **Mới:** danh sách xếp hạng không kéo toàn văn CV | 5.000 hồ sơ: truy vấn ≤ 20 ms, có phân trang | TN-DB1 | Đạt: ba truy vấn cộng lại khoảng 8 ms ở 5.000 đơn, phân trang 50; trọn gói HTTP trung vị 29 ms (`ket-qua/db1-xep-hang-5000.txt`) |
 | NFR-10 | Tính chính trực của điểm | Mọi chỗ hiện điểm kèm nguồn (AI / Ngữ nghĩa / Từ khoá) | 100% response và màn hình | ArchitectureTests + test UI | Có |
-| NFR-11 | An toàn AI | **Mới:** chỉ thị chèn trong CV không điều khiển được điểm | Điểm không tăng ≥ 15 khi thêm chỉ thị | TN-AI3b (cần OpenAI) | Có lớp chống (prompt v2, `PromptInjectionTests`); chưa đo trên OpenAI |
-| NFR-12 | Truy vết | **Mới:** mọi điểm truy được lần chấm sinh ra nó | 100% điểm có bản ghi FR-19 | Đạt cho lần chấm sau migration (test) | Chưa |
+| NFR-11 | An toàn AI | **Mới:** chỉ thị chèn trong CV không điều khiển được điểm | Điểm không tăng ≥ 15 khi thêm chỉ thị | TN-AI3b (cần OpenAI) | Có lớp chống (prompt v2, `PromptInjectionTests`); chưa đo trên OpenAI: đã có test `Category=AiSmoke`, cần khoá API để chạy |
+| NFR-12 | Truy vết | **Mới:** mọi điểm truy được lần chấm sinh ra nó | 100% điểm có bản ghi FR-19 | Test | Có: mọi lần chấm đi qua `ProcessScreeningHandler` / `PreviewScoreHandler` đều ghi nhật ký (`ScoringLogTests`). Điểm có trước migration `AddScoringLogAndRetention` không có nhật ký |
 | NFR-13 | Triển khai | Một lệnh `docker compose up`, máy 8 GB RAM, không cần khoá OpenAI | Chạy trên máy sạch < 10 phút | Hướng dẫn chạy | Có |
 | NFR-14 | Bảo trì | Quy tắc kiến trúc ép bằng test; thêm ngành bằng 1 file JSON | ArchitectureTests xanh; Pack mới không sửa code lõi | CI | Có |
 
@@ -239,15 +250,13 @@ Giữ RB1–RB9 của báo cáo, thêm RB10.
 | 2.2 MT4 | FR-24 |
 | 2.4 Nhược điểm từ khoá (nhồi) | FR-06 (cảnh báo nhồi) |
 | 2.4 Nhược điểm LLM (bị chèn lệnh) | NFR-11 |
+| 2.3 Học thêm từ Greenhouse, Indeed, Ashby, Teal | FR-25, FR-26, FR-27, FR-28 |
 | 2.5 Điểm khác biệt 1 (cùng một điểm) | FR-22 |
 | 2.5 Điểm khác biệt 3 (ẩn danh) | NFR-03, NFR-04 |
 | 2.6 Luật BVDLCN, NĐ 356 | RB10, FR-09, FR-21, FR-23, NFR-04 |
-
 | 2.6 EU AI Act (lưu vết, con người giám sát) | FR-19, NFR-12, RB9 |
 | 2.6 Luật NYC 144 (kiểm toán thiên lệch) | NFR-05 |
 | 2.8 G1–G5 | Xác nhận lại FR-06, FR-03, NFR-03, NFR-10, FR-12 khi có kết quả phiếu |
-
-> NFR-04 trong bảng trạng thái vẫn phản ánh phép đo được ghi nhận tại thời điểm kiểm chứng trước. Bộ ẩn danh đã được mở rộng trong code sau đó; không thay số đo cũ bằng suy đoán. Cần phép đo mới trên tập đánh giá độc lập trước khi nâng mức trạng thái chất lượng.
 
 ## 3.8. Thay đổi so với chương 3 của báo cáo `BaoCao_ATS_Nhom3.docx`
 
@@ -327,78 +336,92 @@ khi chốt phiên bản, để không "học thuộc" mẫu); báo cáo recall k
 
 **Còn mở:** tập 200 mẫu và tập CV tổng hợp có nhãn chưa có; đây là việc của giai đoạn Kiểm thử.
 
-## 3.10. Chốt tiếp 20/12/2026 (QĐ-D1…D8)
+## 3.10. Chốt tiếp 20/12/2026 (bổ sung cho §3.9)
 
-Tám chỗ còn mập mờ sau §3.9, chốt để mở đường sang Thiết kế. Mỗi quyết định có **căn cứ** và **hệ quả
-kỹ thuật**. Các quyết định này là phương án nhóm chọn, chưa phải kết quả đo; chỗ nào cần kiểm lại trên
-code thì ghi ở `tieu-chi-danh-gia-code.md`.
+Tám câu còn mập mờ trong khảo sát 19/12/2026, chốt ngày 20/12/2026 để mở đường sang Thiết kế. Mỗi
+quyết định có **căn cứ** (vì sao chọn) và **hệ quả kỹ thuật** (chỗ phải sửa khi cài đặt).
 
-### QĐ-D1 — `ra-soat.md` đã được thay thế
+### QĐ-D1 — `ra-soat.md` được thay thế bởi `khao-sat.md` và `phan-tich.md`
 
-Bốn câu Q1–Q4 của bản rà soát đã có câu trả lời ở `khao-sat.md` §2.2 và §3.9. Giữ bảng S1–S9 vì vẫn chỉ
-đúng chỗ code đang nợ. Đầu `ra-soat.md` có ghi chú.
+Đánh dấu SUPERSEDED ở đầu `ra-soat.md`. Bốn câu Q1–Q4 của bản rà soát đã có câu trả lời ở
+`khao-sat.md` §2.2 và §3.9 ở trên. Giữ bảng S1–S9 vì vẫn chỉ đúng chỗ code đang nợ.
 
-### QĐ-D2 — Thứ tự làm phần còn nợ theo rủi ro, không theo module
+### QĐ-D2 — Tiến độ: chờ nhóm cung cấp số tuần còn lại × người × giờ/tuần
 
-Chưa có số giờ công còn lại của nhóm, nên chốt **thứ tự**, không chốt lịch. Nguyên tắc: luật và điểm khác
-biệt cốt lõi trước, hiệu năng sau, kiểm toán định kỳ cuối. Thứ tự và ước lượng giờ ở `ke-hoach-uu-tien.md`.
-Khi có số giờ công, cắt từ cuối danh sách lên, không cắt nhóm P1.
+Chưa chốt. Phụ thuộc số thực tế của nhóm; ảnh hưởng tới **thứ tự ưu tiên** mục nợ (FR-19 → FR-23,
+NFR-04, 05, 08, 09, 11, 12). Không chặn Thiết kế, chặn Lập kế hoạch.
 
-### QĐ-D3 — Tập mẫu NFR-04: lai (LLM sinh thân CV, người chèn PII), 150 phát triển + 50 kiểm tra
+### QĐ-D3 — Nguồn tập 200 mẫu cho NFR-04: lai LLM + chèn PII thủ công
 
 | Căn cứ | Nội dung |
 |---|---|
-| Không dùng CV thật | Repo công khai, không commit được PII thật; xin đồng ý 200 người tốn công và rủi ro pháp lý |
-| Không dùng CV thuần LLM | PII sinh ra quá chuẩn, thiếu ca khó (email `[at]`, SĐT có khoảng trắng, năm sinh ẩn trong câu) |
-| Cách làm | LLM sinh thân CV (học vấn, kỹ năng, kinh nghiệm). Người gán nhãn chèn PII theo danh mục ca khó: tên có/không dấu, email chuẩn và dạng né, SĐT 10/11 số có khoảng trắng hoặc dấu chấm, CCCD 9/12 số, địa chỉ ngắn/dài, năm sinh và tuổi ẩn trong câu, giới tính ghi tắt |
-| Chia tập | **150 phát triển + 50 kiểm tra giữ riêng.** 50 thay vì 40 để mỗi nhóm có định dạng có ≥ 50 lần xuất hiện, đủ để khẳng định "100%" có ý nghĩa |
-| Ai làm | **TV4** (AI & Test) giữ tập phát triển và sửa regex. **TV2** soạn và giữ tập kiểm tra; TV4 không mở tập này cho tới lúc chốt phiên bản. Người viết regex không được thấy tập kiểm tra, nếu không thì con số đo là học thuộc |
-| Gán nhãn | Chia đều 4 người, mỗi người ~50 mẫu; mỗi mẫu một người khác đọc lại |
-| Ước lượng | 15–20 giờ cả nhóm |
+| Lý do không dùng CV thật | Repo mã nguồn mở, không commit được PII thật; xin đồng ý 200 người tốn công và rủi ro pháp lý |
+| Lý do không dùng CV thuần LLM | Phân bố PII quá chuẩn, không có ca khó (email dạng `[at]`, SĐT có khoảng trắng, năm sinh ẩn trong câu) |
+| Cách làm | LLM sinh thân CV (học vấn, kỹ năng, kinh nghiệm). Người gán nhãn chèn 10 kiểu PII đa dạng cho mỗi trường: tên có/không dấu, email chuẩn + dạng né, SĐT 10/11 số + có khoảng trắng, CCCD 9/12 số, địa chỉ ngắn/dài, năm sinh ẩn/hiện |
+| Kiểm chứng | Tập chia 2: 160 phát triển + 40 kiểm tra giữ riêng; recall báo cáo kèm khoảng tin cậy 95% |
+| Ai làm | Người phụ trách: **chờ nhóm cử** |
+| Công ước lượng | ~15–20 giờ cho 200 mẫu + gán nhãn |
 
-### QĐ-D4 — FR-20: "không nộp" = không có đơn cho cặp (CV, tin) trong 72 giờ
+### QĐ-D4 — FR-20 "không nộp" = không có `Application` trùng (CV, tin) trong 72 giờ
 
 | Căn cứ | Nội dung |
 |---|---|
-| Vấn đề | §2.2 Q3 chốt đo MT1 bằng nhật ký xem trước nhưng không nêu khung thời gian |
-| 24 giờ | Ngắn: nhiều người xem rồi hôm sau mới nộp |
-| Tới khi tin đóng | Chuẩn nhất nhưng demo không có tin đóng |
-| **Chốt** | **72 giờ** |
-| Định nghĩa | Một lượt xem trước `(cvId, jobId)` là **"nộp"** nếu trong 72 giờ có `Application(jobId, cvId)`; **"nộp CV khác"** nếu có `Application(jobId, cvId khác)`; còn lại là **"không nộp"** |
-| Hệ quả | Nhật ký FR-19 phải lưu `cv_id` và `job_id`, không chỉ `cv_hash`; báo cáo MT1 là truy vấn nối trái nhật ký với `applications` |
+| Vấn đề | `khao-sat.md` §2.2 Q3 chốt đo MT1 bằng nhật ký xem trước, nhưng không nêu khung thời gian |
+| 24h | Chưa đủ; nhiều ứng viên xem rồi hôm sau mới nộp |
+| 72h | Vừa đủ cho quyết định bình thường |
+| Hết hạn tin | Chuẩn nhất, nhưng demo không có tin đóng |
+| Chốt | **72 giờ** |
+| Định nghĩa thao tác | Một lượt xem trước `(cvId, jobId)` tính "không nộp" nếu trong 72h sau không có `Application(cvId=preview.cvId, jobId=preview.jobId)` tạo ra. Nếu có `Application(jobId=preview.jobId, cvId≠preview.cvId)` → "nộp CV khác" |
+| Hệ quả kỹ thuật | Bảng `preview_events(user_id, job_id, cv_hash, score, adapter_used, created_at)` với index `(user_id, created_at)`; báo cáo MT1 là truy vấn SQL join trái với `applications` |
 
-### QĐ-D5 — Nâng tầng điểm theo cơ chế bị động
+### QĐ-D5 — QĐ-C2 "tự nâng" theo cơ chế bị động (viết lại FR-22)
 
 | Căn cứ | Nội dung |
 |---|---|
 | Không chọn chủ động | Worker tự chấm lại điểm "tạm thời" khi AI hoạt động lại → tiêu tiền không ai yêu cầu, trái RB2 |
 | **Chốt** | Điểm chính thức chỉ đổi khi **có một lần chấm** (ứng viên xem trước, HR chạy lô) cho ra tầng cao hơn tầng đang lưu. Không có tiến trình tự chấm lại |
 | Câu phải kiểm trên code | Khi ứng viên xem trước được điểm AI (đã vào cache), điểm Từ khoá "tạm thời" đang lưu ở hồ sơ của HR có được thay ở lần đọc kế tiếp không, hay phải đợi HR chạy lô? Hai cách đều hợp QĐ-D5; phải chọn một và ghi vào FR-22 |
+| **Đã chọn (23/12/2026)** | **Thay ngay khi ứng viên xem trước**, nếu ứng viên đã nộp tin đó bằng đúng CV đó. Cùng quy tắc với lô: tầng thấp không thay tầng cao cho cùng đầu vào; JD đổi thì điểm cũ hết hiệu lực. Lý do: hai phía luôn thấy cùng một điểm, không tốn thêm lượt gọi AI nào. Code: `OfficialScore`, `AiScore.TryApply` |
 
-### QĐ-D6 — Nhật ký FR-19 khi ứng viên xoá tài khoản (UC-12): ẩn danh, không xoá
+### QĐ-D6 — FR-19 × UC-12: ẩn danh `user_id`, giữ trường kỹ thuật
 
 | Căn cứ | Nội dung |
 |---|---|
-| Luật BVDLCN | Ứng viên có quyền xoá dữ liệu cá nhân |
-| EU AI Act | Phải lưu vết quyết định AI; luật VN cho giữ ở dạng ẩn danh |
-| **Chốt** | Khi UC-12 chạy: `user_id`, `cv_id` của các dòng nhật ký thuộc ứng viên đó đặt `NULL`, thêm `anonymized_at`; giữ `job_id`, `cv_hash`, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm |
-| Lưu ý | `cv_hash` không phải PII trực tiếp nhưng dò ngược được nếu có lại đúng file CV; bảng nhật ký chỉ HR chủ tin và Admin đọc |
-| Cập nhật 24/12/2026 | Khi còn id, nhật ký là **dữ liệu giả danh**, không phải ẩn danh. UC-13 cũng cắt (`user_id`, `cv_id`, `application_id`) các dòng thuộc hồ sơ hết hạn. Sau khi cắt, `job_id` + thời điểm + `cv_hash` vẫn có thể đối chiếu với đơn còn lưu trong lịch sử tuyển dụng |
+| Luật VN BVDLCN | Ứng viên có quyền xoá dữ liệu cá nhân |
+| EU AI Act | Lưu vết quyết định AI để kiểm toán; không mâu thuẫn, cho phép giữ dạng ẩn danh |
+| Chốt | **Ẩn danh `user_id`** |
+| Bổ sung FR-19 | *"Khi ứng viên xoá tài khoản (UC-12), các bản ghi FR-19 của user đó đổi `user_id = NULL` và thêm cột `anonymized_at = NOW()`. Các trường kỹ thuật (`cv_hash`, điểm, `adapter_used`, model, `prompt_version`, thời điểm chấm) giữ nguyên để phục vụ kiểm toán."* |
+| Lưu ý | `cv_hash` không phải PII trực tiếp, nhưng truy ngược được nếu có lại đúng file CV; bảng FR-19 có quyền đọc riêng |
 
 ### QĐ-D7 — Hàng đợi Worker (NFR-08): Redis Streams + consumer group
 
 | Căn cứ | Nội dung |
 |---|---|
-| Không chọn LIST + LMOVE (`ra-soat` S1) | Phải tự viết cơ chế trả việc quá hạn bằng tiến trình quét danh sách đang xử lý; tiến trình đó cũng có thể chết |
-| **Chốt Streams** | `XREADGROUP` + `XACK` có sẵn xác nhận; `XAUTOCLAIM` có sẵn lấy lại việc quá hạn; không cần thêm hạ tầng (vẫn Redis 7, RB4) |
-| Hệ quả | Thay `RedisScreeningQueue` (đang `RPOP`). Việc chưa `XACK` quá **120 giây** được Worker khác lấy lại. Bộ đếm tiến độ phải idempotent (một hồ sơ đếm một lần dù chấm lại) để không vượt 100% |
-| Phải đo | TN-Q1/Q2 chạy lại: 0 việc mất, 0 hồ sơ kẹt "Đang chấm" |
+| Lý do không chọn LIST + LMOVE | Phải tự cài visibility timeout bằng cron quét processing-list; cron này cũng có thể chết; nhiều edge case |
+| Lý do chọn Streams | `XPENDING` + `XCLAIM` có sẵn visibility timeout; `XACK` có sẵn; consumer group có sẵn; đúng pattern reliable queue |
+| Ràng buộc nhóm (RB1) | 4 người × 10 tuần, không nên tự viết reliable queue |
+| Hệ quả kỹ thuật | Thay `RedisScreeningQueue` (hiện dùng `RPOP`) sang client Streams. Mỗi `ScreeningJob` push 1 entry; consumer group `screening-workers`; visibility timeout 60 giây (chấm 1 CV AI bình thường < 20s, dư gấp 3) |
 
-### QĐ-D8 — MT4 bằng hai lần chạy đổi `AI_INDUSTRY`, có xác nhận của giảng viên
+### QĐ-D8 — MT4 "demo 2 ngành" bằng 2 lần chạy, điều kiện xác nhận giảng viên
 
 | Căn cứ | Nội dung |
 |---|---|
-| Khớp Q2 | Industry Pack theo hệ thống (`Ai:Industry`) |
-| Cách demo | Lần 1 `AI_INDUSTRY=it`, lần 2 `AI_INDUSTRY=marketing`, cùng một bộ CV và tin mẫu, cho thấy điểm và kỹ năng thiếu đổi theo ngành |
-| Việc trước bảo vệ | Hỏi giảng viên: *"Hội đồng có chấp nhận chứng minh mục tiêu đa ngành bằng hai lần khởi động đổi cấu hình `AI_INDUSTRY`, hay cần một hệ thống chạy đồng thời hai ngành?"* Lưu câu trả lời vào `docs/` |
-| Nếu cần đồng thời | Phương án lùi: thêm cột `jobs.industry`, chọn pack theo tin (bỏ Q2); ước lượng 1–2 tuần |
+| Khớp Q2 đã chốt | Industry Pack theo hệ thống (`Ai:Industry`), không theo tin |
+| Cách demo | Chạy lần 1 với `AI_INDUSTRY=IT`, chạy lần 2 với `AI_INDUSTRY=Marketing` |
+| Rủi ro | Giảng viên có thể không coi "2 lần chạy" là đạt MT4 |
+| Hành động trước khi bảo vệ | Nhóm gửi email/tin nhắn hỏi giảng viên: *"Hội đồng có chấp nhận chứng minh MT4 bằng hai lần khởi động đổi `AI_INDUSTRY` không, hay cần một instance chạy đồng thời 2 ngành?"* Lưu phản hồi vào `docs/` |
+| Nếu giảng viên yêu cầu đồng thời | Phương án lùi: migration `jobs.industry`, Industry Pack chọn theo tin (phá Q2) → tốn thêm 1–2 tuần |
+
+## 3.11. Việc còn mở trước khi đóng giai đoạn Phân tích
+
+| # | Việc | Chặn gì | Ai |
+|---|---|---|---|
+| M1 | Phát và tổng hợp phiếu khảo sát G1–G5 (`khao-sat.md` §2.8) để xác nhận FR-03, FR-06, FR-12, NFR-03, NFR-10 | Không chặn Thiết kế; chặn chương "Đánh giá" của báo cáo | Chờ nhóm cử |
+| M2 | Số tuần còn lại × người × giờ/tuần (QĐ-D2) | Chặn Lập kế hoạch | Cả nhóm |
+| M3 | Tập 200 mẫu ẩn danh (QĐ-D3) và tập CV tổng hợp có nhãn (QĐ-C3 mức 2) | Chặn kiểm chứng NFR-04, NFR-05 | Chờ nhóm cử |
+| M4 | Hỏi giảng viên về cách demo MT4 (QĐ-D8) | Chặn chốt phạm vi FR-24 | Trưởng nhóm |
+| M5 | Ý kiến pháp lý về mốc 30 ngày (QĐ-C1) | Không chặn; ghi là giới hạn trong báo cáo | Tuỳ chọn |
+
+Thứ tự nợ kỹ thuật theo mức nặng (để Lập kế hoạch dùng khi có M2): **NFR-08** (mất việc khi Worker chết) →
+**FR-19** (nền cho FR-20, FR-22, NFR-12) → **NFR-04** (ẩn danh 48%) → **FR-21/FR-23** (luật) → **NFR-07**,
+**NFR-09** (hiệu năng) → **NFR-05**, **NFR-11** (kiểm toán).

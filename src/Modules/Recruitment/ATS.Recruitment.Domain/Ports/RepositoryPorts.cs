@@ -88,7 +88,8 @@ public interface ICvRepository
 {
     Task<Cv?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    Task<IReadOnlyList<Cv>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+    /// <summary>Chi id va ten — danh sach khong duoc keo toan van CV (NFR-09).</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetNamesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 
     Task<IReadOnlyList<Cv>> ListByCandidateAsync(Guid candidateId, CancellationToken ct = default);
 
@@ -103,7 +104,17 @@ public interface IApplicationRepository
 
     Task<IReadOnlyList<Application>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 
-    Task<IReadOnlyList<Application>> ListByJobAsync(Guid jobId, ApplicationStatus? status = null, CancellationToken ct = default);
+    /// <summary>Khoa cua moi don trong mot tin — du de xep hang, khong keo noi dung nao.</summary>
+    Task<IReadOnlyList<ApplicationKey>> ListKeysByJobAsync(Guid jobId, ApplicationStatus? status = null, CancellationToken ct = default);
+
+    /// <summary>Dong hien thi cua mot TRANG danh sach xep hang: ten ung vien, ten CV, khong co toan van CV.</summary>
+    Task<IReadOnlyList<ApplicationRow>> GetRowsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+
+    /// <summary>Don Tu choi truoc moc nay va chua an danh (duoc theo doi) — UC-13.</summary>
+    Task<IReadOnlyList<Application>> ListRejectedBeforeAsync(DateTimeOffset rejectedBefore, CancellationToken ct = default);
+
+    /// <summary>CV con duoc mot don CHUA an danh nao khac dung khong, bo qua cac don trong <paramref name="excludedIds"/>.</summary>
+    Task<bool> AnyActiveUsingCvAsync(Guid cvId, IReadOnlyCollection<Guid> excludedIds, CancellationToken ct = default);
 
     Task<IReadOnlyList<Application>> ListByCandidateAsync(Guid candidateId, CancellationToken ct = default);
 
@@ -112,17 +123,22 @@ public interface IApplicationRepository
     /// <summary>CV nay da duoc dung de nop don nao chua (chan xoa CV).</summary>
     Task<bool> AnyUsingCvAsync(Guid cvId, CancellationToken ct = default);
 
-    /// <summary>Don Tu choi chua an danh (UC-13). Duoc theo doi de sua duoc.</summary>
-    Task<IReadOnlyList<Application>> ListRejectedNotAnonymizedAsync(CancellationToken ct = default);
-
-    /// <summary>CV con don CHUA an danh, ngoai <paramref name="exceptIds"/>, tro toi khong.</summary>
-    Task<bool> AnyLiveUsingCvAsync(Guid cvId, IReadOnlyCollection<Guid> exceptIds, CancellationToken ct = default);
-
     /// <summary>So don theo tin (tin khong co don thi khong co trong ket qua).</summary>
     Task<IReadOnlyDictionary<Guid, int>> CountByJobsAsync(IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default);
 
     Task AddAsync(Application application, CancellationToken ct = default);
 }
+
+public sealed record ApplicationKey(Guid Id, DateTimeOffset AppliedAt);
+
+public sealed record ApplicationRow(
+    Guid Id,
+    string CandidateName,
+    Guid CvId,
+    string CvName,
+    ApplicationStatus Status,
+    DateTimeOffset AppliedAt,
+    bool IsAnonymized);
 
 public interface IInterviewRepository
 {

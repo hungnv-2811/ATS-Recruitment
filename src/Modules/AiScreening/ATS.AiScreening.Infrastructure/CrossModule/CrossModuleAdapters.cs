@@ -2,10 +2,8 @@ using ATS.AiScreening.Application.Ports;
 using ATS.AiScreening.Domain;
 using ATS.AiScreening.Domain.Entities;
 using ATS.AiScreening.Domain.Ports;
-using ATS.Persistence;
 using ATS.Recruitment.Application.Contracts;
 using ATS.Recruitment.Application.Ports;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ATS.AiScreening.Infrastructure.CrossModule;
@@ -33,6 +31,9 @@ public sealed class RecruitmentReaderAdapter : IRecruitmentReader
         return cv is null ? null : Map(cv);
     }
 
+    public async Task<IReadOnlyList<CvInfo>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => [.. (await _queries.ListCvsOfCandidateAsync(candidateUserId, ct).ConfigureAwait(false)).Select(Map)];
+
     public async Task<ApplicationInfo?> GetApplicationAsync(Guid applicationId, CancellationToken ct = default)
     {
         var app = await _queries.GetApplicationAsync(applicationId, ct).ConfigureAwait(false);
@@ -41,6 +42,9 @@ public sealed class RecruitmentReaderAdapter : IRecruitmentReader
 
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
         => _queries.GetApplicationIdOfInterviewAsync(interviewId, ct);
+
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
+        => _queries.FindApplicationIdAsync(jobId, cvId, ct);
 
     public Task<IReadOnlyList<Guid>> ListApplicationIdsByJobAsync(Guid jobId, CancellationToken ct = default)
         => _queries.ListApplicationIdsByJobAsync(jobId, ct);
@@ -51,53 +55,7 @@ public sealed class RecruitmentReaderAdapter : IRecruitmentReader
     private static CvInfo Map(CvSnapshot cv)
         => new(
             cv.CvId, cv.CandidateUserId, cv.Name, cv.ExtractedText ?? string.Empty,
-            new CandidatePii(cv.OwnerFullName, cv.OwnerEmail, cv.OwnerPhone, cv.OwnerAddress),
-            cv.AiAllowed);
-}
-
-/// <summary>UC-12 / QĐ-D6: go dinh danh khoi nhat ky cham. Khong SaveChanges — luu cung luot xoa cua Recruitment.</summary>
-public sealed class ScoringLogAnonymizer : IScoringLogAnonymizer
-{
-    private readonly AtsDbContext _db;
-    private readonly TimeProvider _clock;
-
-    public ScoringLogAnonymizer(AtsDbContext db, TimeProvider clock)
-    {
-        _db = db;
-        _clock = clock;
-    }
-
-    public async Task AnonymizeAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default)
-    {
-        var ids = cvIds.ToList();
-        var rows = await _db.Set<ScoringLogEntry>()
-            .Where(x => x.UserId == candidateUserId || (x.CvId != null && ids.Contains(x.CvId.Value)))
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-        rows.ForEach(r => r.Anonymize(_clock.GetUtcNow()));
-    }
-
-    public async Task AnonymizeExpiredAsync(
-        IReadOnlyCollection<ExpiredApplicationRef> applications, IReadOnlyCollection<Guid> erasedCvIds,
-        CancellationToken ct = default)
-    {
-        var logs = _db.Set<ScoringLogEntry>();
-        var cvIds = erasedCvIds.ToList();
-        var rows = await logs.Where(x => x.CvId != null && cvIds.Contains(x.CvId.Value)).ToListAsync(ct).ConfigureAwait(false);
-
-        // shortcut: mot truy van moi ho so, gop lai khi mot dot het han len toi hang nghin.
-        foreach (var a in applications)
-        {
-            // Xem truoc khong co application_id nen tim theo tin + nguoi (ke ca xem bang CV khac).
-            rows.AddRange(await logs
-                .Where(x => x.ApplicationId == a.ApplicationId
-                    || (x.JobId == a.JobId && (x.UserId == a.CandidateUserId || x.CvId == a.CvId)))
-                .ToListAsync(ct)
-                .ConfigureAwait(false));
-        }
-
-        rows.ForEach(r => r.Anonymize(_clock.GetUtcNow()));
-    }
+            new CandidatePii(cv.OwnerFullName, cv.OwnerEmail, cv.OwnerPhone, cv.OwnerAddress));
 }
 
 /// <summary>
@@ -115,7 +73,13 @@ public sealed class EmptyRecruitmentQueries : IRecruitmentQueries
     public Task<CvSnapshot?> GetCvAsync(Guid cvId, CancellationToken ct = default)
         => Task.FromResult<CvSnapshot?>(null);
 
+    public Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<CvSnapshot>>([]);
+
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
+        => Task.FromResult<Guid?>(null);
+
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
         => Task.FromResult<Guid?>(null);
 
     public Task<IReadOnlyList<Guid>> ListApplicationIdsByJobAsync(Guid jobId, CancellationToken ct = default)
@@ -190,4 +154,23 @@ public sealed class ApplicationScoreReader : IApplicationScoreReader
             r => r.ApplicationId,
             r => new ApplicationAiScore(r.Score, r.Summary, r.AdapterUsed, r.ScreeningStatus.ToString()));
     }
+
+    public async Task<IReadOnlyDictionary<Guid, ApplicationRankKey>> GetRankKeysAsync(
+        IReadOnlyCollection<Guid> applicationIds,
+        CancellationToken ct = default)
+    {
+        var rows = await _scores.ListKeysAsync(applicationIds, ct).ConfigureAwait(false);
+        return rows.ToDictionary(r => r.ApplicationId, r => new ApplicationRankKey(r.Score, ScoreTier.Rank(r.AdapterUsed)));
+    }
+}
+
+/// <summary>UC-12: Recruitment bao "ung vien nay xoa du lieu" → an danh nhat ky cham cua ho (QĐ-D6).</summary>
+public sealed class CandidateScoringLogEraser : ICandidateScoringLogEraser
+{
+    private readonly IScoringLogRepository _log;
+
+    public CandidateScoringLogEraser(IScoringLogRepository log) => _log = log;
+
+    public Task AnonymizeAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default)
+        => _log.AnonymizeForCandidateAsync(candidateUserId, cvIds, ct);
 }

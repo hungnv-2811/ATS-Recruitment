@@ -123,7 +123,7 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
     {
         var n = Interlocked.Increment(ref _sequence);
         text ??= $"Ho so so {n}. 4 năm kinh nghiệm C#, PostgreSQL. Email: a@b.com";
-        var cv = new CvSnapshot(Guid.NewGuid(), candidateUserId, "CV", text, AiAllowed: true);
+        var cv = new CvSnapshot(Guid.NewGuid(), candidateUserId, "CV", text);
         lock (_gate)
         {
             _cvs[cv.CvId] = cv;
@@ -153,6 +153,14 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
         }
     }
 
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_applications.Where(a => a.Value == (jobId, cvId)).Select(a => (Guid?)a.Key).FirstOrDefault());
+        }
+    }
+
     public Task<JobSnapshot?> GetJobAsync(Guid jobId, CancellationToken ct = default)
     {
         lock (_gate)
@@ -166,6 +174,14 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
         lock (_gate)
         {
             return Task.FromResult(_cvs.GetValueOrDefault(cvId));
+        }
+    }
+
+    public Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<CvSnapshot>>(_cvs.Values.Where(c => c.CandidateUserId == candidateUserId).ToArray());
         }
     }
 

@@ -44,6 +44,11 @@ public static class AiScreeningEndpoints
             .WithTags("AI")
             .WithName("GetLatestScreeningJob");
 
+        app.MapGet("/api/jobs/{jobId:guid}/scoring-log", ListScoringLogAsync)
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Hr, Roles.Admin))
+            .WithTags("AI")
+            .WithName("ListScoringLog");
+
         app.MapGet("/api/applications/{id:guid}/ai-score", GetAiScoreAsync)
             .RequireAuthorization()
             .WithTags("AI")
@@ -113,6 +118,15 @@ public static class AiScreeningEndpoints
 
     private static async Task<IResult> GetLatestScreeningJobAsync(Guid jobId, ClaimsPrincipal user, AiScreeningQueries queries, CancellationToken ct)
         => (await queries.GetLatestScreeningJobAsync(user.GetUserId(), jobId, ct).ConfigureAwait(false)).Match(Results.Ok);
+
+    private static async Task<IResult> ListScoringLogAsync(
+        Guid jobId,
+        ClaimsPrincipal user,
+        AiScreeningQueries queries,
+        CancellationToken ct,
+        int page = 1,
+        int pageSize = 50)
+        => (await queries.ListScoringLogAsync(user.GetUserId(), user.GetRole(), jobId, page, pageSize, ct).ConfigureAwait(false)).Match(Results.Ok);
 
     private static async Task<IResult> GetAiScoreAsync(Guid id, ClaimsPrincipal user, AiScreeningQueries queries, CancellationToken ct)
         => (await queries.GetAiScoreAsync(user.GetUserId(), user.GetRole(), id, ct).ConfigureAwait(false)).Match(Results.Ok);

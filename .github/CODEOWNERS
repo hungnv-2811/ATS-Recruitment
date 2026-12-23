@@ -1,67 +1,67 @@
 # CODEOWNERS — tự động gán reviewer theo MODULE (không phải layer).
 #
 # GitHub đọc file này khi có PR: ai sở hữu file bị chạm sẽ được gán làm reviewer.
-# Xem CONTRIBUTING.md mục 4 và docs/team-assignment.md.
+# Xem CONTRIBUTING.md mục 4 và docs/phan-cong.md.
 #
-# !!! VIỆC TUẦN 1: thay 4 tài khoản dưới đây bằng username GitHub thật của từng người,
-#     nếu không GitHub sẽ bỏ qua toàn bộ file này mà không báo lỗi.
+#   TV1 Hoạt      — Dữ liệu, hạ tầng, Worker                  @thoathoang019-arch
+#   TV2 Tuấn Anh  — Nghiệp vụ, API (Recruitment + Identity)    @Porsona
+#   TV3 Hùng      — Giao diện                                  @hungnv-2811
 #
-#   @tv1-hoat      → TV1 Hoạt      — Kiến trúc & Data
-#   @tv2-tuananh   → TV2 Tuấn Anh  — Backend Business (Recruitment + Identity)
-#   @tv3-hung      → TV3 Hùng      — Frontend
-#   @tv4-tien      → TV4 Tiền      — AI & Test
+#   Phần AI (module AiScreening) và kiểm thử chia cho cả ba.
 #
 # Quy tắc khớp: dòng SAU ghi đè dòng TRƯỚC.
 
 # Mặc định
-*                                       @tv1-hoat
+*                                       @thoathoang019-arch
 
 # ── Shared kernel: đụng chạm rộng → cả nhóm review ──────────────────────
-/src/Shared/                            @tv1-hoat @tv2-tuananh @tv3-hung @tv4-tien
+/src/Shared/                            @thoathoang019-arch @hungnv-2811 @Porsona
 
 # ── Module Recruitment ──────────────────────────────────────────────────
-/src/Modules/Recruitment/               @tv2-tuananh @tv1-hoat
+/src/Modules/Recruitment/               @Porsona
 
 # ── Module Identity ─────────────────────────────────────────────────────
-/src/Modules/Identity/                  @tv2-tuananh @tv1-hoat
+/src/Modules/Identity/                  @Porsona
 
-# ── Module AiScreening — mọi PR ở đây phải có TV4 approve ───────────────
-/src/Modules/AiScreening/               @tv4-tien @tv1-hoat
+# ── Module AiScreening — phần chung, cả ba cùng review ────────────────
+/src/Modules/AiScreening/               @thoathoang019-arch @Porsona @hungnv-2811
 
 # ── Hosts ───────────────────────────────────────────────────────────────
-/src/Hosts/ATS.Api/                     @tv2-tuananh
-/src/Hosts/ATS.Api/Endpoints/ReportEndpoints.cs      @tv1-hoat
-/src/Hosts/ATS.Api/Endpoints/AiScreeningEndpoints.cs @tv4-tien
+/src/Hosts/ATS.Api/                     @Porsona
+/src/Hosts/ATS.Api/Endpoints/ReportEndpoints.cs @thoathoang019-arch
+/src/Hosts/ATS.Api/Endpoints/AiScreeningEndpoints.cs @Porsona
 # Ha tang dung chung (email, file, trich CV) nam trong Recruitment.Infrastructure nhung do TV1 giu.
-/src/Modules/Recruitment/ATS.Recruitment.Infrastructure/Shared/  @tv1-hoat @tv2-tuananh
-/src/Hosts/ATS.Worker/                  @tv1-hoat @tv4-tien
-/src/Hosts/ATS.Web/                     @tv3-hung
+/src/Modules/Recruitment/ATS.Recruitment.Infrastructure/Shared/ @thoathoang019-arch
+/src/Hosts/ATS.Worker/                  @thoathoang019-arch
+/src/Hosts/ATS.Web/                     @hungnv-2811
 
 # ── Tests ───────────────────────────────────────────────────────────────
-/src/Tests/ATS.ArchitectureTests/       @tv4-tien
-/src/Tests/ATS.AiScreening.Tests/       @tv4-tien
-/src/Tests/ATS.Recruitment.Tests/       @tv2-tuananh
-/src/Tests/ATS.IntegrationTests/        @tv4-tien @tv1-hoat
+/src/Tests/ATS.ArchitectureTests/       @Porsona
+/src/Tests/ATS.AiScreening.Tests/       @thoathoang019-arch @Porsona @hungnv-2811
+/src/Tests/ATS.Recruitment.Tests/       @Porsona
+/src/Tests/ATS.IntegrationTests/        @Porsona @hungnv-2811
 
 # ── Hạ tầng ─────────────────────────────────────────────────────────────
-/docker/                                @tv1-hoat
-/.github/                               @tv1-hoat
+/docker/                                @thoathoang019-arch
+/.github/                               @thoathoang019-arch
 
 # Hai file props này chi phối CẢ 18 project: đổi một dòng là cả solution đổi theo.
 # dotnet-tools.json ghim version dotnet-ef — lệch version là migration của người này
 # không chạy được trên máy người kia.
-/Directory.Build.props                  @tv1-hoat @tv4-tien
-/Directory.Packages.props               @tv1-hoat @tv4-tien
-/dotnet-tools.json                      @tv1-hoat
+/Directory.Build.props                  @thoathoang019-arch
+/Directory.Packages.props               @thoathoang019-arch
+/dotnet-tools.json                      @thoathoang019-arch
 
 # ── Tài liệu ────────────────────────────────────────────────────────────
-/docs/architecture.md                   @tv1-hoat
-/docs/database-design.md                @tv1-hoat
-/docs/contracts.md                      @tv2-tuananh
-/docs/use-cases.md                      @tv2-tuananh
-/docs/wireframes.md                     @tv3-hung
-/docs/ai-integration.md                 @tv4-tien
-/docs/weekly-plan.md                    @tv1-hoat
-/docs/team-assignment.md                @tv1-hoat
-/docs/code-review.md                    @tv4-tien
-/docs/worklog/                          @tv1-hoat
+/docs/architecture.md                   @thoathoang019-arch
+/docs/database-design.md                @thoathoang019-arch
+/docs/contracts.md                      @Porsona
+/docs/use-cases.md                      @Porsona
+/docs/wireframes.md                     @hungnv-2811
+/docs/ai-integration.md                 @hungnv-2811
+/docs/khao-sat.md                       @thoathoang019-arch
+/docs/khao-sat-doi-thu-chi-tiet.md      @thoathoang019-arch
+/docs/phan-tich.md                      @thoathoang019-arch
+/docs/thiet-ke-base.md                  @thoathoang019-arch
+/docs/phan-cong.md                      @thoathoang019-arch
+/docs/code-review.md                    @thoathoang019-arch
