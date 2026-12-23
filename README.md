@@ -7,7 +7,7 @@
 > nộp*; HR xếp hạng CV với lý do rõ ràng; dữ liệu cá nhân được bảo vệ ở **cấp kiểu dữ liệu**
 > (compile-time); mở ngành mới chỉ cần thêm **1 Industry Pack**.
 
-Bối cảnh, vấn đề, người dùng và mục tiêu đo được: [`docs/project-brief.md`](docs/project-brief.md).
+Bối cảnh, vấn đề, người dùng và mục tiêu đo được: [`docs/khao-sat.md`](docs/khao-sat.md) và [`docs/phan-tich.md`](docs/phan-tich.md).
 
 ### Khác gì các sản phẩm đã có
 
@@ -129,19 +129,19 @@ ATS-Recruitment/
 
 | File | Nội dung |
 |---|---|
-| [`docs/project-brief.md`](docs/project-brief.md) | Bối cảnh, vấn đề, người dùng, mục tiêu đo được, định vị, phạm vi không làm |
-| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt 19/12/2026: lý do tồn tại, 8 sản phẩm, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
+| [`docs/README.md`](docs/README.md) | Bản đồ tài liệu theo 5 giai đoạn, thứ tự đọc |
+| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt: lý do tồn tại, sản phẩm có sẵn, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
+| [`docs/khao-sat-doi-thu-chi-tiet.md`](docs/khao-sat-doi-thu-chi-tiet.md) | Từng đối thủ: tính năng, nguồn, cách tự kiểm chứng |
 | [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-24, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
+| [`docs/thiet-ke-base.md`](docs/thiet-ke-base.md) | Thiết kế base: công nghệ, sơ đồ, luồng chấm điểm cốt lõi |
 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 4 quyết định lớn (ADR-1…4), đánh đổi |
 | [`docs/use-cases.md`](docs/use-cases.md) | Tác nhân, use case, sơ đồ, trạng thái |
 | [`docs/wireframes.md`](docs/wireframes.md) | Bố cục & hành vi từng màn hình, bản đồ màn hình → tuần |
 | [`docs/database-design.md`](docs/database-design.md) | ERD, bảng, quan hệ, khóa ngoại |
 | [`docs/contracts.md`](docs/contracts.md) | Port/Interface & DTO (contract-first) |
 | [`docs/ai-integration.md`](docs/ai-integration.md) | Prompt, pipeline, fallback, chi phí |
-| [`docs/weekly-plan.md`](docs/weekly-plan.md) | Kế hoạch 10 tuần theo milestone |
-| [`docs/team-assignment.md`](docs/team-assignment.md) | Phân công 4 thành viên theo module |
+| [`docs/phan-cong.md`](docs/phan-cong.md) | Phân công 3 thành viên theo tháng |
 | [`docs/code-review.md`](docs/code-review.md) | Checklist review |
-| [`docs/worklog/`](docs/worklog/README.md) | Báo cáo công việc hàng tuần của từng thành viên + bảng tiến độ chung |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Nhánh, commit, PR |
 
 ## 7. Chạy thử
@@ -260,4 +260,4 @@ nước ngoài).
 
 ## 10. Nhóm
 
-Nhóm 3 — 4 thành viên, xem [`docs/team-assignment.md`](docs/team-assignment.md).
+Nhóm 3 — 3 thành viên, xem [`docs/phan-cong.md`](docs/phan-cong.md).
