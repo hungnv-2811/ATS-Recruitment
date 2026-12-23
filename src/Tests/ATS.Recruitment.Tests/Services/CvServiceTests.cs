@@ -67,7 +67,20 @@ public sealed class CvServiceTests : IDisposable
         using var content = new MemoryStream(new byte[100]);
 
         var result = await _app.Service<ICvService>()
-            .UploadAsync(candidate.UserId, new UploadCvCommand("CV", fileName, 100, content));
+            .UploadAsync(candidate.UserId, new UploadCvCommand("CV", fileName, 100, content, ConsentGiven: true));
+
+        Assert.Equal("validation", result.Error.Code);
+        Assert.Empty(_app.Files.Files);
+    }
+
+    [Fact]
+    public async Task FR23_khong_dong_y_xu_ly_du_lieu_thi_khong_tai_duoc_CV()
+    {
+        var candidate = await _app.RegisterAsync("c@example.com");
+        using var content = new MemoryStream(new byte[100]);
+
+        var result = await _app.Service<ICvService>()
+            .UploadAsync(candidate.UserId, new UploadCvCommand("CV", "cv.pdf", 100, content, ConsentGiven: false));
 
         Assert.Equal("validation", result.Error.Code);
         Assert.Empty(_app.Files.Files);
@@ -81,7 +94,7 @@ public sealed class CvServiceTests : IDisposable
         using var content = new MemoryStream(new byte[size]);
 
         var result = await _app.Service<ICvService>()
-            .UploadAsync(candidate.UserId, new UploadCvCommand("CV", "cv.pdf", size, content));
+            .UploadAsync(candidate.UserId, new UploadCvCommand("CV", "cv.pdf", size, content, ConsentGiven: true));
 
         Assert.Equal("validation", result.Error.Code);
     }

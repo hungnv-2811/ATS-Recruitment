@@ -117,7 +117,7 @@ internal sealed class TestApp : IDisposable
         using var content = new MemoryStream(new byte[size]);
         var result = await Service<ICvService>().UploadAsync(
             candidateUserId,
-            new UploadCvCommand(name, fileName, size, content));
+            new UploadCvCommand(name, fileName, size, content, ConsentGiven: true));
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         return result.Value;
     }

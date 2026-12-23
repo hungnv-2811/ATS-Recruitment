@@ -57,7 +57,8 @@ public sealed record CvDto(
     bool HasText);
 
 /// <summary>Du lieu upload da tach khoi IFormFile (Application khong biet ASP.NET Core).</summary>
-public sealed record UploadCvCommand(string? Name, string? FileName, long Length, Stream Content);
+/// <param name="ConsentGiven">FR-23: ứng viên đồng ý xử lý dữ liệu (CV được ẩn danh, chấm bằng AI, điểm chỉ là gợi ý).</param>
+public sealed record UploadCvCommand(string? Name, string? FileName, long Length, Stream Content, bool ConsentGiven);
 
 /// <summary>File goc de tai ve.</summary>
 public sealed record CvFile(Stream Content, string ContentType, string FileName);

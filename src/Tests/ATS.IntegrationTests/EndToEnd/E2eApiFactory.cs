@@ -158,6 +158,7 @@ public static class DocxBuilder
         file.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         form.Add(file, "file", "cv.docx");
         form.Add(new StringContent(name), "name");
+        form.Add(new StringContent("true"), "consent");
         return form;
     }
 }

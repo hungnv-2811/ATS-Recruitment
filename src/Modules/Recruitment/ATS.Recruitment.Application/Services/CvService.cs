@@ -54,6 +54,12 @@ public sealed class CvService : ICvService
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        // Luat BVDLCN 2025 + ND 356/2025: phai co dong y truoc khi xu ly du lieu ca nhan trong CV.
+        if (!command.ConsentGiven)
+        {
+            return Result.Failure<CvDto>(Error.Validation("Can dong y xu ly du lieu ca nhan truoc khi tai CV."));
+        }
+
         if (string.IsNullOrWhiteSpace(command.Name) || command.Name.Trim().Length > Cv.NameMaxLength)
         {
             return Result.Failure<CvDto>(Error.Validation($"Ten CV bat buoc, toi da {Cv.NameMaxLength} ky tu."));

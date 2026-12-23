@@ -105,10 +105,11 @@ public static class RecruitmentEndpoints
     private static async Task<IResult> ListCvsAsync(ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
         => (await cvs.ListAsync(user.GetUserId(), ct)).Match(r => Results.Ok(r));
 
-    /// <summary>multipart/form-data: <c>file</c> (pdf/docx, toi da 5 MB) + <c>name</c>.</summary>
+    /// <summary>multipart/form-data: <c>file</c> (pdf/docx, toi da 5 MB) + <c>name</c> + <c>consent=true</c> (FR-23).</summary>
     private static async Task<IResult> UploadCvAsync(
         IFormFile file,
         [FromForm] string name,
+        [FromForm] bool? consent,
         ClaimsPrincipal user,
         ICvService cvs,
         CancellationToken ct)
@@ -116,7 +117,7 @@ public static class RecruitmentEndpoints
         await using var content = file.OpenReadStream();
         var result = await cvs.UploadAsync(
             user.GetUserId(),
-            new UploadCvCommand(name, file.FileName, file.Length, content),
+            new UploadCvCommand(name, file.FileName, file.Length, content, consent == true),
             ct);
         return result.Match(r => Results.Created($"/api/me/cvs/{r.Id}", r));
     }
