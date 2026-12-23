@@ -1,0 +1,106 @@
+@page "/hr/jobs/{JobId:guid}/scoring-log"
+@inherits SecurePage
+@inject JobApi JobsApi
+@inject AiApi Ai
+
+<PageTitle>Nhật ký chấm · ATS</PageTitle>
+
+<PageGuard State="Guard">
+    <a class="back" href="hr/jobs/@JobId/applications">← @(_job?.Title ?? "Ứng viên")</a>
+    <h1>Nhật ký chấm</h1>
+    <p class="muted">Mỗi lần hệ thống chấm một CV cho tin này. Lượt xem trước của ứng viên chưa nộp không kèm danh tính.</p>
+
+    <ErrorAlert Message="@_error" />
+
+    @if (_page is null)
+    {
+        @if (_error is null)
+        {
+            <Spinner Text="Đang tải…" />
+        }
+    }
+    else if (_page.Items.Count == 0)
+    {
+        <EmptyState Title="Chưa có lần chấm nào" />
+    }
+    else
+    {
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Lúc</th>
+                    <th>Loại</th>
+                    <th>Điểm</th>
+                    <th>Kết quả</th>
+                    <th>Phiên bản</th>
+                    <th>Hồ sơ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in _page.Items)
+                {
+                    <tr>
+                        <td>@Labels.DateTime(entry.CreatedAt)</td>
+                        <td>@Labels.ScoringKind(entry.Kind)</td>
+                        <td><ScoreBadge Score="entry.Score" AdapterUsed="@entry.AdapterUsed" /></td>
+                        <td>
+                            @Outcome(entry)
+                            @if (entry.CacheHit)
+                            {
+                                <div class="muted small">lấy từ kết quả đã lưu</div>
+                            }
+                        </td>
+                        <td class="small">@entry.ModelVersion<div class="muted">prompt @entry.PromptVersion · CV @entry.CvHash[..Math.Min(8, entry.CvHash.Length)]</div></td>
+                        <td>
+                            @if (entry.ApplicationId is { } id)
+                            {
+                                <a href="hr/applications/@id">Mở</a>
+                            }
+                            else
+                            {
+                                <span class="muted">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <Pager Page="_pageNumber" PageSize="PageSize" Total="_page.Total" OnChange="GoToAsync" />
+    }
+</PageGuard>
+
+@code {
+    private const int PageSize = 50;
+
+    private JobDto? _job;
+    private PagedResult<ScoringLogDto>? _page;
+    private int _pageNumber = 1;
+    private string? _error;
+
+    [Parameter]
+    public Guid JobId { get; set; }
+
+    protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Hr];
+
+    protected override async Task OnAuthorizedAsync()
+    {
+        _job = (await JobsApi.GetAsync(JobId)).Value;
+        await GoToAsync(1);
+    }
+
+    private async Task GoToAsync(int page)
+    {
+        _pageNumber = page;
+        var result = await Ai.GetScoringLogAsync(JobId, page, PageSize);
+        _page = result.Value;
+        _error = result.Error;
+    }
+
+    private static string Outcome(ScoringLogDto entry) => entry switch
+    {
+        { ApplicationId: null } => "Chỉ xem trước",
+        { AppliedToApplication: false } => "Giữ điểm đang có",
+        { PreviousScore: { } previous } => $"Thay điểm cũ {previous} ({ScoreBadge.SourceName(entry.PreviousAdapterUsed)})",
+        _ => "Thành điểm chính thức",
+    };
+}

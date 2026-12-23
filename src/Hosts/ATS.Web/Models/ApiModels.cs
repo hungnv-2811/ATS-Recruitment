@@ -71,7 +71,7 @@ public sealed record UpdateJobRequest(
     string? EmploymentType);
 
 // ---- Ung tuyen ----
-public sealed record ApplyRequest(Guid JobId, Guid CvId);
+public sealed record ApplyRequest(Guid JobId, Guid CvId, bool KeepForFuture);
 
 public sealed record ApplicationDto(
     Guid Id,
@@ -84,7 +84,8 @@ public sealed record ApplicationDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string? ScreeningStatus);
+    string? ScreeningStatus,
+    bool KeepForFuture = false);
 
 public sealed record RankedApplicationDto(
     Guid Id,
@@ -96,7 +97,8 @@ public sealed record RankedApplicationDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string? ScreeningStatus);
+    string? ScreeningStatus,
+    bool IsAnonymized = false);
 
 public sealed record ApplicationDetailDto(
     Guid Id,
@@ -115,7 +117,8 @@ public sealed record ApplicationDetailDto(
     string? AiAdapterUsed,
     string? ScreeningStatus,
     DateTimeOffset? CandidateLastActiveAt = null,
-    bool? CandidateRecentlyActive = null);
+    bool? CandidateRecentlyActive = null,
+    bool IsAnonymized = false);
 
 public sealed record ChangeStatusRequest(string Status, string? Note);
 
@@ -208,7 +211,32 @@ public sealed record InterviewQuestionDto(string Category, string Question, stri
 
 public sealed record SaveQuestionsRequest(IReadOnlyList<InterviewQuestionDto> Questions);
 
+/// <param name="Kind">"Preview" | "Batch" | "AutoOnApply".</param>
+public sealed record ScoringLogDto(
+    Guid Id,
+    DateTimeOffset CreatedAt,
+    string Kind,
+    Guid? ApplicationId,
+    string CvHash,
+    bool CacheHit,
+    string AdapterUsed,
+    string ModelVersion,
+    string PromptVersion,
+    int Score,
+    bool AppliedToApplication,
+    int? PreviousScore,
+    string? PreviousAdapterUsed);
+
 // ---- Bao cao ----
+public sealed record PreviewOutcomeDto(
+    int WindowHours,
+    int Applied,
+    int AppliedWithOtherCv,
+    int NotApplied,
+    int Pending,
+    int Excluded,
+    double? ChangedDecisionRate);
+
 public sealed record TopJobDto(Guid JobId, string Title, int ApplicationCount);
 
 public sealed record AiStatsDto(

@@ -40,7 +40,7 @@
             </section>
 
             <section class="panel">
-                <h2>AI &amp; ngân sách (RB2)</h2>
+                <h2>Chấm điểm AI</h2>
                 @if (_data.Ai is { } ai)
                 {
                     <p>Tỉ lệ trúng cache: <strong>@Labels.Percent(ai.CacheHitRate)</strong>
@@ -67,6 +67,35 @@
             </section>
         </div>
 
+        @if (_outcomes is { } mt1)
+        {
+            <section class="panel">
+                <h2>Sau khi xem trước điểm, ứng viên làm gì?</h2>
+                <p class="muted small">Tính trong @mt1.WindowHours giờ sau lần xem đầu tiên của mỗi ứng viên với mỗi tin.</p>
+                @if (Concluded(mt1) == 0)
+                {
+                    <p class="muted">Chưa có lượt xem nào đủ @mt1.WindowHours giờ để kết luận.</p>
+                }
+                else
+                {
+                    @foreach (var (label, count) in new[] { ("Nộp đúng CV đó", mt1.Applied), ("Đổi CV rồi nộp", mt1.AppliedWithOtherCv), ("Không nộp", mt1.NotApplied) })
+                    {
+                        <div class="bar-row bar-row-wide">
+                            <span class="bar-label">@label</span>
+                            <span class="bar-track"><span class="bar-fill" style="width: @BarWidth(count, Concluded(mt1))"></span></span>
+                            <span class="bar-value">@count</span>
+                        </div>
+                    }
+                    <p><strong>@Labels.Percent(mt1.ChangedDecisionRate ?? 0)</strong> đổi CV hoặc không nộp sau khi xem, trên @Concluded(mt1) lượt đã kết luận.
+                        <span class="muted">Con số này cho biết hành vi sau khi xem, không chứng minh điểm là nguyên nhân.</span></p>
+                }
+                @if (mt1.Pending > 0)
+                {
+                    <p class="muted small">@mt1.Pending lượt chưa đủ @mt1.WindowHours giờ, chưa tính.</p>
+                }
+            </section>
+        }
+
         <section class="panel">
             <h2>Tin nhiều hồ sơ nhất</h2>
             @if (_data.TopJobs is { Count: > 0 } top)
@@ -83,7 +112,7 @@
                             {
                                 @job.Title
                             }
-                            <span class="muted">— @job.ApplicationCount hồ sơ</span>
+                            <span class="muted"> · @job.ApplicationCount hồ sơ</span>
                         </li>
                     }
                 </ol>
@@ -98,6 +127,7 @@
 
 @code {
     private DashboardDto? _data;
+    private PreviewOutcomeDto? _outcomes;
     private string? _error;
 
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Hr, Roles.Admin];
@@ -106,13 +136,17 @@
 
     protected override async Task OnAuthorizedAsync()
     {
+        var outcomesTask = Reports.GetPreviewOutcomesAsync();
         var result = await Reports.GetDashboardAsync();
+        _outcomes = (await outcomesTask).Value;
         _data = result.Value;
         _error = result.Error;
     }
 
     private int StatusCount(string status)
         => _data?.ApplicationsByStatus is { } map && map.TryGetValue(status, out var count) ? count : 0;
+
+    private static int Concluded(PreviewOutcomeDto o) => o.Applied + o.AppliedWithOtherCv + o.NotApplied;
 
     private static string BarWidth(int value, int max)
         => $"{Math.Clamp(value * 100 / Math.Max(1, max), 0, 100)}%";

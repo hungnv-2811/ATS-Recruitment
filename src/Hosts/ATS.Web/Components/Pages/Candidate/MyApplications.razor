@@ -40,6 +40,13 @@
                     {
                         <p class="muted small">@app.AiSummary</p>
                     }
+                    @if (app.KeepForFuture)
+                    {
+                        <div class="card-foot">
+                            <span class="muted small">Bạn cho phép nhà tuyển dụng giữ hồ sơ này 12 tháng để liên hệ khi có vị trí khác.</span>
+                            <ConfirmButton Class="link-button" Question="Rút đồng ý?" ConfirmText="Rút" OnConfirm="() => WithdrawAsync(app)">Rút đồng ý</ConfirmButton>
+                        </div>
+                    }
                 </li>
             }
         </ul>
@@ -52,7 +59,21 @@
 
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
 
-    protected override async Task OnAuthorizedAsync()
+    protected override Task OnAuthorizedAsync() => LoadAsync();
+
+    private async Task WithdrawAsync(ApplicationDto app)
+    {
+        var result = await Applications.WithdrawKeepConsentAsync(app.Id);
+        if (result.IsSuccess)
+        {
+            await LoadAsync();
+            return;
+        }
+
+        _error = result.Error;
+    }
+
+    private async Task LoadAsync()
     {
         var result = await Applications.ListMineAsync();
         _items = result.Value ?? [];
