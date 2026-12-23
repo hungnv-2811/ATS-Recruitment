@@ -160,6 +160,9 @@ services:
       - api
     environment:
       ApiBaseUrl: "http://api:8080"
+      # Blazor Server chạy ở máy chủ: "giờ địa phương" là giờ container. Thiếu dòng này thì giờ hiển thị và
+      # giờ hẹn phỏng vấn HR nhập bị lệch 7 tiếng.
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - "${WEB_PORT:-8081}:8080"
 

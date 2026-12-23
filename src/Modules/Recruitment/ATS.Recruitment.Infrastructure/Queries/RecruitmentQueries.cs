@@ -52,6 +52,14 @@ internal sealed class RecruitmentQueries : IRecruitmentQueries
             select new CvSnapshot(cv.Id, c.UserId, cv.Name, cv.ExtractedText))
             .FirstOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => await (from cv in _db.Set<Cv>().AsNoTracking()
+                  join c in _db.Set<Candidate>() on cv.CandidateId equals c.Id
+                  where c.UserId == candidateUserId
+                  orderby cv.UploadedAt descending
+                  select new CvSnapshot(cv.Id, c.UserId, cv.Name, cv.ExtractedText))
+            .ToListAsync(ct);
+
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
         => _db.Set<Interview>().AsNoTracking()
             .Where(i => i.Id == interviewId)

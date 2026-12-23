@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ATS.AiScreening.Domain.Entities;
 using ATS.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,19 +13,20 @@ namespace ATS.AiScreening.Infrastructure.Persistence.Configurations;
 // KHONG co FK sang recruitment.applications/interviews trong code: AiScreening khong tham chieu entity
 // cua Recruitment; rang buoc do (neu muon) them o migration tich hop.
 
-internal static class StringListColumn
+internal static class JsonListColumn
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General) { Converters = { new JsonStringEnumConverter() } };
 
-    /// <summary>Danh sach chuoi (strengths/gaps) luu thanh JSON trong mot cot text — khop ERD (cot `text`).</summary>
-    public static PropertyBuilder<IReadOnlyList<string>> AsJsonText(this PropertyBuilder<IReadOnlyList<string>> property)
+    /// <summary>Danh sach (strengths, gaps, requirement_checks) luu thanh JSON trong mot cot text — khop ERD.</summary>
+    public static PropertyBuilder<IReadOnlyList<T>> AsJsonText<T>(this PropertyBuilder<IReadOnlyList<T>> property)
+        where T : notnull
         => property
             .HasConversion(
                 v => JsonSerializer.Serialize(v, Json),
-                s => (IReadOnlyList<string>)(JsonSerializer.Deserialize<string[]>(s, Json) ?? Array.Empty<string>()),
-                new ValueComparer<IReadOnlyList<string>>(
+                s => (IReadOnlyList<T>)(JsonSerializer.Deserialize<T[]>(s, Json) ?? Array.Empty<T>()),
+                new ValueComparer<IReadOnlyList<T>>(
                     (a, b) => (a == null && b == null) || (a != null && b != null && a.SequenceEqual(b)),
-                    v => v.Aggregate(17, (h, s) => HashCode.Combine(h, s.GetHashCode(StringComparison.Ordinal))),
+                    v => v.Aggregate(17, (h, s) => HashCode.Combine(h, s.GetHashCode())),
                     v => v.ToArray()))
             .IsRequired();
 }
@@ -49,6 +51,7 @@ internal sealed class AiScoreConfiguration : IEntityTypeConfiguration<AiScore>
         builder.Property(x => x.InputHash).HasMaxLength(64);
         builder.Property(x => x.Strengths).AsJsonText();
         builder.Property(x => x.Gaps).AsJsonText();
+        builder.Property(x => x.RequirementChecks).AsJsonText();
 
         builder.HasOne<AiScoreCacheEntry>()
             .WithMany()
@@ -74,6 +77,7 @@ internal sealed class AiScoreCacheEntryConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.PromptVersion).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Strengths).AsJsonText();
         builder.Property(x => x.Gaps).AsJsonText();
+        builder.Property(x => x.RequirementChecks).AsJsonText();
     }
 }
 

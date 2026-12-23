@@ -56,34 +56,42 @@ public sealed class SkillVocabulary
     /// So lan ky nang <paramref name="skill"/> xuat hien trong <paramref name="text"/>, tinh ca ten goi khac.
     /// Moi vi tri trong van ban chi dem mot lan: "Node.js" khong bi dem them mot lan cho alias "Node".
     /// </summary>
-    public int CountMentions(string text, string skill)
+    public int CountMentions(string text, string skill) => FindMentions(text, skill).Count;
+
+    /// <summary>Vi tri moi lan nhac toi ky nang, tinh ca ten goi khac; moi vi tri chi mot lan.</summary>
+    public IReadOnlyList<(int Start, int Length)> FindMentions(string text, string skill)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(skill);
 
+        if (string.IsNullOrWhiteSpace(skill))
+        {
+            return [];
+        }
+
         var entry = Find(skill);
         if (entry is null)
         {
-            return SkillCatalog.CountTerm(text, skill.Trim(), caseSensitive: false);
+            var term = skill.Trim();
+            return SkillCatalog.WholeTermIndexes(text, term, caseSensitive: false).Select(i => (i, term.Length)).ToArray();
         }
 
         var comparer = entry.CaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
-        var claimed = new List<(int Start, int End)>();
+        var claimed = new List<(int Start, int Length)>();
 
         // Alias dai truoc: "ASP.NET Core" chiem cho truoc khi "ASP.NET" kip dem.
         foreach (var alias in entry.Aliases.Append(entry.Name).Distinct(comparer).OrderByDescending(a => a.Length))
         {
             foreach (var index in SkillCatalog.WholeTermIndexes(text, alias, entry.CaseSensitive))
             {
-                var end = index + alias.Length;
-                if (!claimed.Exists(c => index < c.End && end > c.Start))
+                if (!claimed.Exists(c => index < c.Start + c.Length && index + alias.Length > c.Start))
                 {
-                    claimed.Add((index, end));
+                    claimed.Add((index, alias.Length));
                 }
             }
         }
 
-        return claimed.Count;
+        return claimed;
     }
 
     /// <summary>Ten chuan neu <paramref name="skill"/> la ten/alias co trong danh muc; nguoc lai tra lai chinh no (da trim).</summary>

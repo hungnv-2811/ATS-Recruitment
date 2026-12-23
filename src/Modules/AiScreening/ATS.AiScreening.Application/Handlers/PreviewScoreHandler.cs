@@ -4,6 +4,7 @@ using ATS.AiScreening.Application.Scoring;
 using ATS.AiScreening.Domain;
 using ATS.AiScreening.Domain.Entities;
 using ATS.AiScreening.Domain.Ports;
+using ATS.AiScreening.Domain.Services;
 using ATS.SharedKernel;
 
 namespace ATS.AiScreening.Application.Handlers;
@@ -22,6 +23,8 @@ namespace ATS.AiScreening.Application.Handlers;
 /// </remarks>
 public sealed class PreviewScoreHandler
 {
+    private const int MaxOtherCvs = 10;
+
     private readonly IRecruitmentReader _recruitment;
     private readonly IAnonymizer _anonymizer;
     private readonly CachedScoringService _scoring;
@@ -103,7 +106,46 @@ public sealed class PreviewScoreHandler
             result.AdapterUsed,
             outcome.CacheHit,
             status.PreviewRemainingToday,
-            FitGuidance.Evaluate(result.Score.Value, anonymized, jd));
+            FitGuidance.Evaluate(result.Score.Value, anonymized, jd),
+            RequirementCheckDto.From(result.Requirements, anonymized.Text),
+            await FindInOtherCvsAsync(cv, jd, result.Requirements, ct).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Ky nang CV nay chua ghi nhung CV khac cua ung vien co ghi. Chi so tu khoa: khong goi AI, khong tru luot.
+    /// </summary>
+    private async Task<IReadOnlyList<OtherCvMatchDto>> FindInOtherCvsAsync(
+        CvInfo current,
+        JobRequirement jd,
+        IReadOnlyList<RequirementCheck> checks,
+        CancellationToken ct)
+    {
+        var skills = jd.RequiredSkills.Concat(jd.NiceToHaveSkills).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = checks
+            .Where(c => c.Status != RequirementStatus.Met && skills.Contains(c.Requirement))
+            .Select(c => c.Requirement)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (missing.Count == 0)
+        {
+            return [];
+        }
+
+        var matches = new List<OtherCvMatchDto>();
+        var others = await _recruitment.ListCvsOfCandidateAsync(current.CandidateUserId, ct).ConfigureAwait(false);
+        foreach (var other in others.Where(c => c.CvId != current.CvId && !string.IsNullOrWhiteSpace(c.ExtractedText)).Take(MaxOtherCvs))
+        {
+            var text = await _anonymizer.AnonymizeAsync(other.ExtractedText, ct).ConfigureAwait(false);
+            var found = RequirementMatcher.Match(text, jd)
+                .Where(c => c.Status == RequirementStatus.Met && missing.Contains(c.Requirement))
+                .Select(c => c.Requirement)
+                .ToArray();
+            if (found.Length > 0)
+            {
+                matches.Add(new OtherCvMatchDto(other.CvId, other.Name, found));
+            }
+        }
+
+        return [.. matches.OrderByDescending(m => m.Skills.Count)];
     }
 
     private async Task RecordAsync(

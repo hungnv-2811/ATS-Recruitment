@@ -37,6 +37,8 @@ public sealed class AiScore : Entity<Guid>
 
     public IReadOnlyList<string> Gaps { get; private set; } = [];
 
+    public IReadOnlyList<RequirementCheck> RequirementChecks { get; private set; } = [];
+
     public ScreeningStatus ScreeningStatus { get; private set; }
 
     /// <summary>"OpenAI" | "Embedding" | "Keyword" | "Fake" — mot phan cua ket qua, khong phai cot debug.</summary>
@@ -94,6 +96,7 @@ public sealed class AiScore : Entity<Guid>
         Summary = result.Summary;
         Strengths = result.Strengths.ToArray();
         Gaps = result.Gaps.ToArray();
+        RequirementChecks = result.Requirements.ToArray();
         AdapterUsed = result.AdapterUsed;
         ModelVersion = modelVersion;
         CacheId = cacheId;
@@ -152,6 +155,7 @@ public sealed class AiScore : Entity<Guid>
         Summary = null;
         Strengths = [];
         Gaps = [];
+        RequirementChecks = [];
         AdapterUsed = null;
         CacheId = null;
         ScreeningStatus = ScreeningStatus.Failed;

@@ -67,6 +67,10 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 | FR-21 | Ẩn danh hồ sơ bị **Từ chối** sau **30 ngày**; nếu ứng viên đã đồng ý giữ hồ sơ thì sau **12 tháng**; ứng viên rút đồng ý thì xử lý ngay (QĐ-C1). Thời hạn là cấu hình, mặc định như trên | UC-13 | 2.6 (Luật BVDLCN Điều 25) | Có: `RetentionWorker` chạy khi khởi động rồi mỗi 24 giờ |
 | FR-22 | Mỗi cặp CV–tin có **một điểm chính thức** theo quy tắc QĐ-C2: điểm của tầng cao nhất đã chấm thành công cho đúng nội dung CV và JD hiện tại; điểm Từ khoá/Ngữ nghĩa là **tạm thời** và được thay khi **một lần chấm sau** (xem trước hoặc lô) ra tầng cao hơn — không có tiến trình tự chấm lại (QĐ-D5); ứng viên và HR đọc cùng một bản ghi; mọi lần đổi điểm có trong nhật ký FR-19. Ứng viên **đã nộp** bằng CV đó mà xem lại điểm thì điểm chính thức đổi **ngay**, không đợi HR chạy lô | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Có: `ScoreTier`, chấm lại lỗi không xoá điểm, nhãn "tạm thời" ở cả hai phía, nhật ký ghi điểm cũ và điểm mới |
 | FR-24 | Chọn ngành cho cả hệ thống bằng cấu hình; có ít nhất 2 ngành chạy được; MT4 chứng minh bằng hai lần chạy đổi `AI_INDUSTRY`, cần giảng viên xác nhận (QĐ-D8) | — | 2.2 (Q2, MT4) | Có *(Phần 4: IT đầy đủ, Marketing bản demo)* |
+| FR-25 | HR chọn **lý do** khi từ chối; ứng viên thấy lý do đó. Khi Nhận / Từ chối, HR gửi được **email báo kết quả**; gửi lỗi thì trạng thái vẫn lưu và gửi lại được. Ghi chú riêng của HR không bao giờ vào email | UC-14 | 2.3 (Greenhouse) | Có |
+| FR-26 | Ứng viên thấy **ngày HR mở hồ sơ lần đầu** | UC-14 | 2.3 (Indeed) | Có |
+| FR-27 | Đối chiếu **từng yêu cầu** của tin: Có / Chưa rõ / Chưa thấy, kèm **đoạn trích** từ CV đã ẩn danh. Đoạn trích phải có thật trong CV; AI trích sai thì bỏ. Chỉ lưu vị trí, nên xoá CV là mất trích dẫn | UC-05, UC-03 | 2.3 (Ashby) | Có |
+| FR-28 | Khi xem trước điểm, chỉ ra **CV khác của chính ứng viên** đã ghi kỹ năng còn thiếu; không trừ lượt, HR không thấy | UC-05 | 2.3 (Teal) | Có |
 
 ### e) Bỏ khỏi phạm vi (use case cũ có nhắc, code chưa có, khảo sát không đòi)
 
@@ -220,6 +224,7 @@ Giữ RB1–RB9 của báo cáo, thêm RB10.
 | 2.2 MT4 | FR-24 |
 | 2.4 Nhược điểm từ khoá (nhồi) | FR-06 (cảnh báo nhồi) |
 | 2.4 Nhược điểm LLM (bị chèn lệnh) | NFR-11 |
+| 2.3 Học thêm từ Greenhouse, Indeed, Ashby, Teal | FR-25, FR-26, FR-27, FR-28 |
 | 2.5 Điểm khác biệt 1 (cùng một điểm) | FR-22 |
 | 2.5 Điểm khác biệt 3 (ẩn danh) | NFR-03, NFR-04 |
 | 2.6 Luật BVDLCN, NĐ 356 | RB10, FR-09, FR-21, FR-23, NFR-04 |

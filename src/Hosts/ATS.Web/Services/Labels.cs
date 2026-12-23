@@ -22,6 +22,26 @@ public static class Labels
         _ => status ?? "—",
     };
 
+    /// <summary>Ly do tu choi, theo thu tu hien trong o chon cua HR.</summary>
+    public static readonly string[] RejectionReasons =
+        ["MissingSkills", "InsufficientExperience", "PositionFilled", "LocationOrSchedule", "Other"];
+
+    public static string RejectionReason(string? reason) => reason switch
+    {
+        "MissingSkills" => "Kỹ năng chưa khớp với yêu cầu",
+        "InsufficientExperience" => "Kinh nghiệm chưa đủ",
+        "PositionFilled" => "Vị trí đã tuyển đủ người",
+        "LocationOrSchedule" => "Địa điểm hoặc thời gian chưa phù hợp",
+        _ => "Không nêu lý do cụ thể",
+    };
+
+    public static string RequirementStatus(string? status) => status switch
+    {
+        "Met" => "Có trong CV",
+        "Unclear" => "Chưa rõ",
+        _ => "Chưa thấy trong CV",
+    };
+
     public static string JobStatus(string? status) => status switch
     {
         "Draft" => "Nháp",

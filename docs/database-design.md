@@ -223,6 +223,11 @@ entity của `Recruitment.Domain` (`ICandidateRepository` nằm ở đó, xem `c
 Cột thêm ngày 23/12/2026: `cvs.consented_at`; `applications.rejected_at`, `keep_consent_at`, `keep_consent_withdrawn_at`,
 `anonymized_at` (FR-21, FR-23); `ai_scores.input_hash` (điểm này thuộc nội dung CV + JD nào, FR-22).
 
+Cột phản hồi ứng viên (cùng ngày, FR-25…FR-27): `applications.rejection_reason` ∈
+`MissingSkills|InsufficientExperience|PositionFilled|LocationOrSchedule|Other`, `applications.first_viewed_at`,
+`applications.result_email_sent_at`; `ai_scores.requirement_checks` và `ai_score_cache.requirement_checks` là mảng JSON
+trong cột `text`. Mảng này **chỉ giữ vị trí** đoạn trích trong CV đã ẩn danh, không giữ nội dung: CV bị xoá thì trích dẫn mất theo.
+
 ### 2.1. Quy ước tên cột và kiểu (chốt tuần 3)
 
 SQL báo cáo (`ATS.Persistence/Reporting`, TV1) viết tay theo đúng các quy ước này vì
@@ -331,7 +336,7 @@ nhận phải giữ đồng bộ cột đó.
 
 ## 5. Migration
 
-**Hiện trạng:** bốn migration.
+**Hiện trạng:** năm migration.
 
 | Migration | Nội dung |
 |---|---|
@@ -339,6 +344,7 @@ nhận phải giữ đồng bộ cột đó.
 | `20261116055018_AddModuleTables` (pha tích hợp) | 14 bảng: `identity` 2, `recruitment` 7, `aiscreening` 5 + mọi index/FK trong module + phần viết tay bên dưới |
 | `20261116112621_AddUserSecurityStamp` | Cột dấu bảo mật của `identity.users` (token cũ hết hiệu lực khi đổi mật khẩu) |
 | `20261223114028_AddScoringLogAndRetention` | 2 bảng (`scoring_logs`, `screening_job_items`) và các cột đồng ý / lưu trữ. Viết tay một lệnh `UPDATE`: đơn Từ chối cũ lấy `rejected_at = updated_at`, nếu không UC-13 bỏ sót chúng |
+| `20261223122645_AddCandidateFeedback` | 5 cột phản hồi ứng viên (mục 2). Dòng cũ của `requirement_checks` nhận `[]` |
 
 **Quy trình đã chốt:** tuần 3 ba nhánh (Identity/Recruitment của TV2, AiScreening của TV4, hạ
 tầng của TV1) phát triển song song và **không nhánh nào tự tạo migration** — ba nhánh cùng sửa

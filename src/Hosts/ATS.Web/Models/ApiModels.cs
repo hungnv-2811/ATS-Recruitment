@@ -85,7 +85,9 @@ public sealed record ApplicationDto(
     string? AiSummary,
     string? AiAdapterUsed,
     string? ScreeningStatus,
-    bool KeepForFuture = false);
+    bool KeepForFuture = false,
+    DateTimeOffset? ViewedAt = null,
+    string? RejectionReason = null);
 
 public sealed record RankedApplicationDto(
     Guid Id,
@@ -118,9 +120,11 @@ public sealed record ApplicationDetailDto(
     string? ScreeningStatus,
     DateTimeOffset? CandidateLastActiveAt = null,
     bool? CandidateRecentlyActive = null,
-    bool IsAnonymized = false);
+    bool IsAnonymized = false,
+    string? RejectionReason = null,
+    DateTimeOffset? ResultEmailSentAt = null);
 
-public sealed record ChangeStatusRequest(string Status, string? Note);
+public sealed record ChangeStatusRequest(string Status, string? Note, string? RejectionReason, bool NotifyCandidate);
 
 // ---- Phong van ----
 public sealed record ScheduleInterviewRequest(
@@ -165,7 +169,14 @@ public sealed record ScorePreviewResponse(
     string AdapterUsed,
     bool CacheHit,
     int PreviewRemainingToday,
-    FitGuidanceDto? Guidance);
+    FitGuidanceDto? Guidance,
+    IReadOnlyList<RequirementCheckDto>? Requirements = null,
+    IReadOnlyList<OtherCvMatchDto>? OtherCvMatches = null);
+
+/// <param name="Status">"Met" | "Unclear" | "NotFound".</param>
+public sealed record RequirementCheckDto(string Requirement, bool IsRequired, string Status, string? Evidence);
+
+public sealed record OtherCvMatchDto(Guid CvId, string CvName, IReadOnlyList<string> Skills);
 
 /// <param name="Level">"Strong" | "Partial" | "Low".</param>
 public sealed record FitGuidanceDto(
@@ -205,7 +216,8 @@ public sealed record AiScoreDto(
     IReadOnlyList<string>? Gaps,
     string? AdapterUsed,
     string? ScreeningStatus,
-    DateTimeOffset? ScoredAt);
+    DateTimeOffset? ScoredAt,
+    IReadOnlyList<RequirementCheckDto>? Requirements = null);
 
 public sealed record InterviewQuestionDto(string Category, string Question, string Source);
 

@@ -71,8 +71,16 @@
                 {
                     <ScoreMeter Score="_score.Score.Value" AdapterUsed="@_score.AdapterUsed" ScreeningStatus="@_score.ScreeningStatus" />
                     <p>@_score.Summary</p>
-                    <SkillList Title="Điểm mạnh" Items="_score.Strengths" />
-                    <SkillList Title="Còn thiếu" Kind="gap" Items="_score.Gaps" />
+                    @if (_score.Requirements is { Count: > 0 })
+                    {
+                        <RequirementList Items="_score.Requirements" />
+                        <p class="muted small">Đoạn trích lấy từ CV đã ẩn danh. "Chưa thấy" nghĩa là CV không ghi, không phải ứng viên không biết.</p>
+                    }
+                    else
+                    {
+                        <SkillList Title="Điểm mạnh" Items="_score.Strengths" />
+                        <SkillList Title="Còn thiếu" Kind="gap" Items="_score.Gaps" />
+                    }
                     <p class="muted small">Chấm lúc @Labels.DateTime(_score.ScoredAt)</p>
                 }
                 else
@@ -87,7 +95,24 @@
             <h2>Chuyển trạng thái</h2>
             @if (Labels.NextStatuses(_app.Status).Count == 0)
             {
-                <p class="muted">Hồ sơ đã ở trạng thái kết thúc.</p>
+                <p class="muted">
+                    Hồ sơ đã ở trạng thái kết thúc.
+                    @if (_app.Status == "Rejected")
+                    {
+                        <span>Lý do: @Labels.RejectionReason(_app.RejectionReason).ToLowerInvariant().</span>
+                    }
+                </p>
+                @if (_app.ResultEmailSentAt is { } sentAt)
+                {
+                    <p class="muted small">Đã gửi email kết quả lúc @Labels.DateTime(sentAt).</p>
+                }
+                else if (!_app.IsAnonymized)
+                {
+                    <div class="actions">
+                        <span class="muted">Chưa gửi email kết quả cho ứng viên.</span>
+                        <button type="button" class="btn" disabled="@_saving" @onclick="SendResultAsync">Gửi email kết quả</button>
+                    </div>
+                }
             }
             else
             {
@@ -98,11 +123,41 @@
                 <div class="actions">
                     @foreach (var next in Labels.NextStatuses(_app.Status).Where(s => s != "Rejected"))
                     {
-                        <button type="button" class="btn" disabled="@_saving" @onclick="() => ChangeStatusAsync(next)">Chuyển sang @Labels.ApplicationStatus(next)</button>
+                        <button type="button" class="btn" disabled="@_saving" @onclick="() => StartChangeAsync(next)">Chuyển sang @Labels.ApplicationStatus(next)</button>
                     }
                     <a class="btn btn-primary" href="hr/applications/@_app.Id/interview">Hẹn phỏng vấn</a>
-                    <ConfirmButton Class="btn btn-danger-outline" Disabled="_saving" Question="Từ chối là trạng thái cuối, không quay lại được." ConfirmText="Từ chối" OnConfirm='() => ChangeStatusAsync("Rejected")'>Từ chối</ConfirmButton>
+                    <button type="button" class="btn btn-danger-outline" disabled="@_saving" @onclick='() => StartChangeAsync("Rejected")'>Từ chối</button>
                 </div>
+                @if (_finishing is not null)
+                {
+                    <div class="finish-form">
+                        @if (_finishing == "Rejected")
+                        {
+                            <label>
+                                Lý do từ chối
+                                <select @bind="_reason">
+                                    <option value="">Chọn lý do</option>
+                                    @foreach (var reason in Labels.RejectionReasons)
+                                    {
+                                        <option value="@reason">@Labels.RejectionReason(reason)</option>
+                                    }
+                                </select>
+                            </label>
+                            <p class="muted small">Ứng viên sẽ thấy lý do này. Ghi chú riêng ở trên thì không.</p>
+                        }
+                        <label class="checkbox">
+                            <input type="checkbox" @bind="_notify" />
+                            <span>Gửi email báo kết quả cho ứng viên</span>
+                        </label>
+                        <p class="muted">Đây là trạng thái cuối, không quay lại được.</p>
+                        <div class="actions">
+                            <button type="button" class="btn @(_finishing == "Rejected" ? "btn-danger-outline" : "btn-primary")" disabled="@(_saving || (_finishing == "Rejected" && string.IsNullOrEmpty(_reason)))" @onclick="() => ChangeStatusAsync(_finishing!)">
+                                Xác nhận: @Labels.ApplicationStatus(_finishing).ToLowerInvariant()
+                            </button>
+                            <button type="button" class="link-button" @onclick="() => _finishing = null">Thôi</button>
+                        </div>
+                    </div>
+                }
             }
         </section>
 
@@ -164,6 +219,9 @@
     private bool _saving;
     private bool _loadingCv;
     private string? _pdfUrl;
+    private string? _finishing;
+    private string? _reason;
+    private bool _notify = true;
 
     [Parameter]
     public Guid ApplicationId { get; set; }
@@ -187,14 +245,41 @@
         _interviews = (await interviewsTask).Value ?? [];
     }
 
+    /// <summary>Nhan / Tu choi la trang thai cuoi: hoi ly do va email truoc. Cac buoc khac chuyen ngay.</summary>
+    private Task StartChangeAsync(string status)
+    {
+        if (status is "Hired" or "Rejected")
+        {
+            _finishing = status;
+            return Task.CompletedTask;
+        }
+
+        return ChangeStatusAsync(status);
+    }
+
     private async Task ChangeStatusAsync(string status)
     {
+        var finishing = _finishing is not null;
         _saving = true;
         _info = null;
-        var result = await Applications.ChangeStatusAsync(ApplicationId, status, _note);
+        var result = await Applications.ChangeStatusAsync(
+            ApplicationId,
+            new ChangeStatusRequest(status, _note, status == "Rejected" ? _reason : null, finishing && _notify));
         _saving = false;
-        _error = result.Error;
+        _finishing = null;
         await LoadAsync();
+        _error = result.Error ?? (finishing && _notify && _app?.ResultEmailSentAt is null
+            ? "Đã lưu trạng thái nhưng chưa gửi được email. Bạn có thể gửi lại bên dưới."
+            : _error);
+    }
+
+    private async Task SendResultAsync()
+    {
+        _saving = true;
+        var result = await Applications.SendResultEmailAsync(ApplicationId);
+        _saving = false;
+        await LoadAsync();
+        _error = result.StatusCode == 502 ? "Vẫn chưa gửi được email. Kiểm tra máy chủ mail rồi thử lại." : result.Error ?? _error;
     }
 
     private async Task ResendAsync(InterviewDto interview)

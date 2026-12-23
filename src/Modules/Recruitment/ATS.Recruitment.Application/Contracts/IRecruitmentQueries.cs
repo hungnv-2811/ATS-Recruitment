@@ -18,6 +18,9 @@ public interface IRecruitmentQueries
 
     Task<CvSnapshot?> GetCvAsync(Guid cvId, CancellationToken ct = default);
 
+    /// <summary>Moi CV cua mot ung vien (theo id trong identity.users), moi nhat truoc.</summary>
+    Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default);
+
     /// <summary>Don ung tuyen ma buoi phong van thuoc ve — de AiScreening kiem quyen khi luu cau hoi.</summary>
     Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default);
 

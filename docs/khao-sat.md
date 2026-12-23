@@ -98,6 +98,16 @@ giải thích**, vừa **mở mã nguồn**.
   thừa nhận ATS giá rẻ thường nhiều tính năng hơn
   ([OpenCATS docs](https://opencats-documentation.readthedocs.io/en/latest/introduction.html)).
 
+**Bổ sung 23/12/2026 — bốn chức năng học từ sản phẩm khác** (tra cứu tài liệu trợ giúp chính thức; không tính vào
+8 sản phẩm so sánh điểm ở bảng trên):
+
+| Sản phẩm | Họ làm gì | SmartATS làm gì |
+|---|---|---|
+| [Greenhouse](https://support.greenhouse.io/hc/en-us/articles/360025225732-Reject-a-candidate-) | Từ chối kèm lý do và email cho ứng viên | FR-25; ứng viên thấy luôn lý do |
+| [Indeed](https://www.indeed.com/help/job-seekers/articles/4412589551757-my-jobs-managing-applied-jobs?hl=en&co=US) | Ứng viên theo dõi trạng thái đơn, biết nhà tuyển dụng đã xem | FR-26 |
+| [Ashby](https://docs.ashbyhq.com/ai-assisted-application-review) | AI đánh giá từng tiêu chí, có trích dẫn từ hồ sơ | FR-27; thêm bước kiểm trích dẫn có thật |
+| [Teal](https://intercom.help/tealhq-9a9274919b13/en/articles/9524864-using-job-matching) | So CV với tin, chỉ ra từ khoá đã có ở nơi khác trong hồ sơ của mình | FR-28 |
+
 **Cách kiểm chứng:** mở từng link, tìm đúng câu mô tả tính năng. Với Jobscan, tự chạy một lần miễn phí với
 CV và JD thật, chụp màn hình đưa vào phụ lục.
 

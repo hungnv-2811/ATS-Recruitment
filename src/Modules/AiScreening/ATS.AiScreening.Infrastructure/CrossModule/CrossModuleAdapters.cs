@@ -31,6 +31,9 @@ public sealed class RecruitmentReaderAdapter : IRecruitmentReader
         return cv is null ? null : Map(cv);
     }
 
+    public async Task<IReadOnlyList<CvInfo>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => [.. (await _queries.ListCvsOfCandidateAsync(candidateUserId, ct).ConfigureAwait(false)).Select(Map)];
+
     public async Task<ApplicationInfo?> GetApplicationAsync(Guid applicationId, CancellationToken ct = default)
     {
         var app = await _queries.GetApplicationAsync(applicationId, ct).ConfigureAwait(false);
@@ -67,6 +70,9 @@ public sealed class EmptyRecruitmentQueries : IRecruitmentQueries
 
     public Task<CvSnapshot?> GetCvAsync(Guid cvId, CancellationToken ct = default)
         => Task.FromResult<CvSnapshot?>(null);
+
+    public Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<CvSnapshot>>([]);
 
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
         => Task.FromResult<Guid?>(null);

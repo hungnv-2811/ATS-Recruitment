@@ -52,6 +52,7 @@ public static class RecruitmentEndpoints
         applications.MapGet("/{id:guid}/cv-file", GetApplicationCvFileAsync).RequireAuthorization();
         applications.MapDelete("/{id:guid}/keep-consent", WithdrawKeepConsentAsync).RequireAuthorization(AuthPolicies.CandidateOnly);
         applications.MapPatch("/{id:guid}/status", ChangeStatusAsync).RequireAuthorization(AuthPolicies.HrOnly);
+        applications.MapPost("/{id:guid}/send-result", SendResultEmailAsync).RequireAuthorization(AuthPolicies.HrOnly);
         applications.MapPost("/{id:guid}/interviews", ScheduleInterviewAsync)
             .WithTags("Interviews")
             .RequireAuthorization(AuthPolicies.HrOnly);
@@ -160,6 +161,9 @@ public static class RecruitmentEndpoints
 
     private static async Task<IResult> ChangeStatusAsync(Guid id, ChangeStatusRequest request, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
         => (await applications.ChangeStatusAsync(user.GetUserId(), id, request, ct)).ToNoContent();
+
+    private static async Task<IResult> SendResultEmailAsync(Guid id, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
+        => (await applications.SendResultEmailAsync(user.GetUserId(), id, ct)).ToNoContent();
 
     // ---- Interviews ---------------------------------------------------------------------
 

@@ -46,6 +46,10 @@ theo code** và sửa lại `phan-tich.md` trong cùng commit.
 | FR-22 | Một điểm chính thức; tầng thấp có nhãn "tạm thời" ở **cả hai phía**; lô lỗi không hạ điểm AI xuống Từ khoá; nâng tầng bị động (QĐ-D5); câu M1 | `ScoreTier`, `AiScore`, `CachedScoringService` | `OfficialScoreTests` | Có | | |
 | FR-23 | Ô đồng ý khi tải CV; ô giữ hồ sơ 12 tháng khi nộp, mặc định không tích | `CvService`, `ApplicationService`; `MyCvs`, `JobDetail`, `MyApplications` | `CvServiceTests`, `ApplicationServiceTests`, `ApplyAndScreeningFlowTests` | Có | | |
 | FR-24 | Chọn ngành bằng `AI_INDUSTRY`; ≥ 2 ngành chạy được | `IndustryPacks`, `Packs/*.json`, `docker-compose.yml` | `IndustryPackTests`, chạy hai lần | Có | | |
+| FR-25 | Lý do từ chối ứng viên thấy được; email kết quả gửi sau khi lưu, lỗi thì gửi lại được, không lộ ghi chú riêng | `ApplicationService`, `ResultEmail`, `RejectionReason` | `ApplicationServiceTests`, `live.py feedback` | Có | | |
+| FR-26 | Ghi một lần khi HR chủ tin mở hồ sơ; ứng viên tự mở thì không tính | `Application.MarkViewed` | `ApplicationServiceTests`, `live.py feedback` | Có | | |
+| FR-27 | Trích dẫn có thật trong CV đã ẩn danh; DB chỉ giữ vị trí; CV xoá hoặc tin sửa thì không trả trích dẫn | `RequirementMatcher`, `AiScreeningQueries` | `RequirementMatcherTests`, `live.py feedback` | Có | | |
+| FR-28 | Chỉ CV của chính ứng viên, không gọi AI, không trừ lượt, HR không thấy | `PreviewScoreHandler` | `RequirementMatcherTests`, `live.py feedback` | Có | | |
 
 ## 2. Yêu cầu phi chức năng
 

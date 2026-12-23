@@ -7,10 +7,14 @@
     python tools/experiments/e2e/live.py kill        # TN-Q2: kill -9 Worker giua lo (NFR-08)
     python tools/experiments/e2e/live.py batch100    # TN-NET1: lo 100 CV khi OpenAI treo (NFR-07, MT2)
     python tools/experiments/e2e/live.py rank5000    # TN-DB1: danh sach xep hang 5.000 don (NFR-09)
+    python tools/experiments/e2e/live.py feedback    # FR-25..28: da xem, tung yeu cau, CV khac, tu choi + email, xoa CV
     python tools/experiments/e2e/live.py down        # xoa stack rieng kem du lieu cua no
 """
+import base64
+import html
 import json
 import os
+import quopri
 import subprocess
 import sys
 import time
@@ -96,7 +100,8 @@ def idor():
         ("POST", f"/api/jobs/{job1}/close", None), ("POST", "/api/screening-jobs", {"jobId": job1}),
         ("GET", f"/api/screening-jobs/{screening}", None), ("GET", f"/api/applications/{app1}", None),
         ("GET", f"/api/applications/{app1}/cv-file", None), ("GET", f"/api/applications/{app1}/ai-score", None),
-        ("PATCH", f"/api/applications/{app1}/status", note), ("POST", f"/api/applications/{app1}/questions", None),
+        ("PATCH", f"/api/applications/{app1}/status", note), ("POST", f"/api/applications/{app1}/send-result", None),
+        ("POST", f"/api/applications/{app1}/questions", None),
         ("GET", f"/api/applications/{app1}/interviews", None), ("POST", f"/api/applications/{app1}/interviews", meeting),
         ("GET", f"/api/interviews/{interview1}/questions", None), ("PUT", f"/api/interviews/{interview1}/questions", questions),
         ("POST", f"/api/interviews/{interview1}/evaluations", verdict), ("POST", f"/api/interviews/{interview1}/resend-invite", None)]]
@@ -237,6 +242,90 @@ def rank5000():
         print(f"  {name:<30} {[line for line in plan.splitlines() if 'Execution Time' in line][0].strip()}")
 
 
+def mails(to):
+    with urllib.request.urlopen("http://localhost:18025/api/v2/search?limit=50&kind=to&query=" + to, timeout=10) as response:
+        found = json.loads(response.read())["items"]
+    parts = [m["MIME"]["Parts"] if m.get("MIME") else [m["Content"]] for m in found]
+    bodies = [[p["Body"] for p in ps] for ps in parts]
+    return ["\n".join(decode(b) for b in bs) for bs in bodies]
+
+
+def decode(body):
+    """MailHog tra noi dung con ma hoa (base64 hoac quoted-printable)."""
+    try:
+        return base64.b64decode(body, validate=False).decode("utf-8") if "=" not in body.rstrip("=\r\n") and " " not in body else quopri.decodestring(body).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return quopri.decodestring(body).decode("utf-8", "replace")
+
+
+def feedback():
+    wrong = 0
+
+    def check(name, ok, detail=""):
+        nonlocal wrong
+        wrong += not ok
+        print(f"  {'dat ' if ok else 'HONG'} {name} {detail}")
+
+    email = "ungvien1@ats.local"
+    job = sql(f"""INSERT INTO recruitment.jobs (id, hr_owner_id, title, description, requirements, location, employment_type, status, posted_at, created_at)
+                  SELECT gen_random_uuid(), id, 'TN phan hoi {int(time.time())}', 'Xay dung API', 'C#, PostgreSQL, Kubernetes', 'Ha Noi', 'FullTime', 'Open', now(), now()
+                  FROM identity.users WHERE email = 'hr1@ats.local' RETURNING id""").splitlines()[0]
+
+    def add_cv(name, text):
+        return sql(f"""INSERT INTO recruitment.cvs (id, candidate_id, name, file_path, file_type, file_size, extracted_text, is_default, uploaded_at)
+                       SELECT gen_random_uuid(), c.id, '{name}', 'tn/khong-co-file', 'pdf', 1000, '{text}', FALSE, now()
+                       FROM recruitment.candidates c JOIN identity.users u ON u.id = c.user_id WHERE u.email = '{email}' RETURNING id""").splitlines()[0]
+
+    used = add_cv("TN dung", "Lien he an.nguyen@gmail.com. Xay dung API bang C# cho he thong ban hang.")
+    other = add_cv("TN khac", "Trien khai Kubernetes va PostgreSQL.")
+    hr, candidate = login("hr1@ats.local"), login(email)
+
+    _, preview = call("POST", "/api/ai/score-preview", candidate, {"cvId": used, "jobId": job})
+    rows = {r["requirement"]: r for r in preview["requirements"]}
+    print("   ", [(r["requirement"], r["status"], r["evidence"]) for r in preview["requirements"]])
+    check("xem truoc: C# co, kem trich dan", rows["C#"]["status"] == "Met" and "C#" in (rows["C#"]["evidence"] or ""))
+    check("xem truoc: Kubernetes chua thay", rows["Kubernetes"]["status"] == "NotFound")
+    check("goi y CV khac", any(m["cvId"] == other and {"Kubernetes", "PostgreSQL"} <= set(m["skills"]) for m in preview["otherCvMatches"]))
+
+    status, app = call("POST", "/api/applications", candidate, {"jobId": job, "cvId": used})
+    mine = lambda: next(a for a in call("GET", "/api/me/applications", candidate)[1] if a["id"] == app["id"])
+    check("nop don, chua ai xem", status == 201 and mine()["viewedAt"] is None)
+    call("GET", f"/api/applications/{app['id']}", hr)
+    check("HR mo ho so thi ung vien thay", mine()["viewedAt"] is not None)
+
+    _, batch = call("POST", "/api/screening-jobs", hr, {"jobId": job})
+    follow(batch["id"], 60)
+    _, score = call("GET", f"/api/applications/{app['id']}/ai-score", hr)
+    check("HR thay cung bang doi chieu", score["requirements"] == preview["requirements"])
+    check("HR khong thay goi y CV khac", "otherCvMatches" not in score)
+    stored = sql(f"SELECT requirement_checks FROM aiscreening.ai_scores WHERE application_id = '{app['id']}'")
+    check("DB chi luu vi tri, khong luu noi dung", "ban hang" not in stored and "EvidenceStart" in stored)
+
+    before = len(mails(email))
+    sh([*BASE, "stop", "mailhog"])
+    status, _ = call("PATCH", f"/api/applications/{app['id']}/status", hr,
+                     {"status": "Rejected", "note": "ghi chu noi bo", "rejectionReason": "PositionFilled", "notifyCandidate": True})
+    check("mail chet: van tu choi duoc", status == 204 and mine()["status"] == "Rejected", f"HTTP {status}")
+    status, _ = call("POST", f"/api/applications/{app['id']}/send-result", hr)
+    check("mail chet: gui lai bao 502", status == 502, f"HTTP {status}")
+    sh([*BASE, "start", "mailhog"])
+    time.sleep(3)
+    status, _ = call("POST", f"/api/applications/{app['id']}/send-result", hr)
+    check("mail song lai: gui duoc", status == 204, f"HTTP {status}")
+    status, _ = call("POST", f"/api/applications/{app['id']}/send-result", hr)
+    check("khong gui hai lan", status == 409, f"HTTP {status}")
+    received = mails(email)
+    text = received[0] if received else ""
+    check("email co ly do, khong co ghi chu rieng", "đã tuyển đủ người" in html.unescape(text) and "noi bo" not in text, f"({before} -> {len(received)} thu)")
+    check("ung vien thay ly do", mine()["rejectionReason"] == "PositionFilled")
+
+    sql(f"UPDATE recruitment.cvs SET extracted_text = '' WHERE id = '{used}'")
+    _, erased = call("GET", f"/api/applications/{app['id']}/ai-score", hr)
+    check("xoa noi dung CV thi mat trich dan, con diem", erased["score"] == score["score"] and all(r["evidence"] is None for r in erased["requirements"]))
+    print(f"KET QUA: {wrong} buoc sai")
+    sys.exit(1 if wrong else 0)
+
+
 def up():
     sh([*BASE, "up", "-d", "--build"], quiet=False)
     wait_healthy()
@@ -249,4 +338,4 @@ def down():
 if __name__ == "__main__":
     for step in sys.argv[1:]:
         print(f"\n== {step} ==")
-        {f.__name__: f for f in (up, idor, hang, kill, batch100, rank5000, down)}[step]()
+        {f.__name__: f for f in (up, idor, hang, kill, batch100, rank5000, feedback, down)}[step]()

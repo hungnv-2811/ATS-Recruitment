@@ -95,6 +95,7 @@ internal sealed class ApplicationConfiguration : IEntityTypeConfiguration<JobApp
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(a => a.RejectionReason).HasConversion<string>().HasMaxLength(30);
         builder.Property(a => a.HrNote).HasMaxLength(JobApplication.HrNoteMaxLength);
         builder.Ignore(a => a.IsFinal);
         builder.Ignore(a => a.ConsentsToKeep);

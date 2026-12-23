@@ -177,6 +177,14 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
         }
     }
 
+    public Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<CvSnapshot>>(_cvs.Values.Where(c => c.CandidateUserId == candidateUserId).ToArray());
+        }
+    }
+
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
         => Task.FromResult<Guid?>(null);
 

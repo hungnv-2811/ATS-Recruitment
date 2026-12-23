@@ -31,7 +31,7 @@
   ├── Ứng tuyển: chọn 1 trong các CV → nộp
   │     └── AI chấm % phù hợp trước khi nộp (xem để cân nhắc) — UC-05
   ├── Xem lịch sử ứng tuyển
-  │     └── Xem trạng thái từng hồ sơ đã nộp
+  │     └── Xem trạng thái, ngày HR đã xem hồ sơ, lý do nếu bị từ chối (UC-14)
   ├── Xem điểm phù hợp & tóm tắt của mình
   └── Xoá tài khoản và dữ liệu cá nhân (UC-12, NĐ 356/2025)
 ```
@@ -51,6 +51,7 @@ HR
   │     ├── Xem tóm tắt AI + điểm phù hợp + lý do
   │     └── (ghi chú nhập kèm khi chuyển trạng thái)
   ├── Chuyển trạng thái ứng tuyển (theo state machine)
+  │     └── Nhận / Từ chối: chọn lý do, gửi email báo kết quả (UC-14)
   ├── Xếp lịch phỏng vấn
   │     └──  AI sinh bộ câu hỏi phỏng vấn từ JD + CV
   ├── Nhập đánh giá sau phỏng vấn
@@ -217,7 +218,7 @@ chặn thao tác vì thiếu điểm AI.
 
 ### UC-05: Ứng viên xem điểm phù hợp trước khi nộp
 
-- **Yêu cầu** (`phan-tich.md`): FR-06, FR-19, FR-22 · NFR-06, NFR-07, NFR-10
+- **Yêu cầu** (`phan-tich.md`): FR-06, FR-19, FR-22, FR-27, FR-28 · NFR-06, NFR-07, NFR-10
 
 - **Tác nhân**: Ứng viên
 - **Tiền điều kiện**: Đăng nhập, đã có CV
@@ -233,8 +234,10 @@ chặn thao tác vì thiếu điểm AI.
      `CacheKey(cvText, jdText, modelVersion, promptVersion)`
      - **Trúng cache** → trả ngay, **không trừ hạn mức** (không tốn tiền thì không tính)
      - **Trượt cache** → kiểm tra hạn mức trước, rồi mới chấm mới và ghi cache
-  5. Hiển thị: điểm 0–100, kỹ năng match, kỹ năng thiếu, **nhãn nguồn điểm**
-     (AI / Ngữ nghĩa / Từ khoá) và số lượt còn lại trong ngày
+  5. Hiển thị: điểm 0–100, bảng từng yêu cầu của tin (Có / Chưa rõ / Chưa thấy) kèm đoạn trích
+     trong CV (FR-27), **nhãn nguồn điểm** (AI / Ngữ nghĩa / Từ khoá) và số lượt còn lại trong ngày
+  6. Nếu CV khác của ứng viên đã ghi kỹ năng còn thiếu → nêu tên CV đó, cho chọn ngay (FR-28; so từ
+     khoá, không trừ lượt)
 - **Luồng phụ**:
   - Ứng viên chấm lại nhiều lần cùng CV+JD → tất cả trúng cache, không tốn tiền, không trừ lượt
   - **Hết hạn mức 20 lượt/ngày** → `429`, hiện thời điểm reset. Ứng viên vẫn nộp đơn được bình
@@ -317,6 +320,22 @@ xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, R
   - Chạy lại nhiều lần không làm gì thêm (idempotent)
   - Lỗi (ví dụ database chưa sẵn sàng lúc khởi động) → thử lại sau 1 phút
 - **Kết quả**: HR vẫn thấy hồ sơ trong thống kê nhưng không còn đọc được nội dung CV
+
+### UC-14: Báo kết quả cho ứng viên (mới, 23/12/2026)
+
+- **Yêu cầu** (`phan-tich.md`): FR-25, FR-26
+- **Tác nhân**: HR chủ tin; người nhận là ứng viên
+- **Luồng chính**:
+  1. HR mở hồ sơ lần đầu → hệ thống ghi thời điểm; ứng viên thấy "Nhà tuyển dụng đã xem hồ sơ ngày …"
+  2. HR bấm **Nhận** hoặc **Từ chối**; nếu từ chối thì chọn lý do. Màn hình nói rõ ứng viên sẽ thấy lý do này
+  3. Hệ thống lưu trạng thái **trước**, rồi mới gửi email, ngoài transaction
+  4. Ứng viên nhận email và thấy lý do ở "Hồ sơ đã nộp"
+- **Luồng phụ**:
+  - HR bỏ chọn "Gửi email" → chỉ đổi trạng thái; gửi sau được bằng nút "Gửi email kết quả"
+  - Máy chủ mail lỗi → trạng thái vẫn lưu, màn hình báo chưa gửi được; gửi lại trả `502` nếu vẫn lỗi
+  - Chọn "Không nêu lý do cụ thể" → email không có dòng lý do
+  - Hồ sơ đã ẩn danh (UC-13) hoặc ứng viên đã xoá tài khoản (UC-12) → không gửi
+- **Không làm**: hẹn giờ gửi email. Từ chối là trạng thái cuối nên hoãn gửi không giúp hoàn tác
 
 ## 7. Ràng buộc và phi chức năng
 
