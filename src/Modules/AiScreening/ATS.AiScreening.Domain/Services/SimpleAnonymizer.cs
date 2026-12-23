@@ -61,17 +61,22 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
         text = AgeRegex().Replace(text, "[AGE]");
         text = GenderLabelRegex().Replace(text, m => m.Groups["label"].Value + "[GENDER]");
         text = GenderNoColonRegex().Replace(text, m => m.Groups["label"].Value + "[GENDER]");
-        text = BareGenderRegex().Replace(text, "[GENDER]");
+        text = StandaloneGenderRegex().Replace(text, "[GENDER]");
+        text = YearByGenderRegex().Replace(text, "[DOB]");
         // CCCD/CMND truoc SDT: 12 chu so bat dau bang 0 khong duoc de regex SDT cat doi.
+        text = LabeledIdRegex().Replace(text, m => m.Groups["label"].Value + "[ID]");
         text = NationalIdRegex().Replace(text, "[ID]");
+        text = SocialHandleRegex().Replace(text, m => m.Groups["label"].Value + "[LINK]");
         text = PhoneRegex().Replace(text, "[PHONE]");
         text = AddressLabelRegex().Replace(text, m => m.Groups["label"].Value + "[ADDRESS]");
         text = LivingAtRegex().Replace(text, m => m.Groups["label"].Value + "[ADDRESS]");
+        text = PlaceLineRegex().Replace(text, "[ADDRESS]");
         text = StreetAddressRegex().Replace(text, "[ADDRESS]");
         text = AdminAreaRegex().Replace(text, "[ADDRESS]");
         text = SchoolSuffixRegex().Replace(text, "[SCHOOL]");
         text = SchoolRegex().Replace(text, "[SCHOOL]");
         text = RedactLeadingName(text);
+        text = StandaloneNameRegex().Replace(text, "[NAME]");
         return text;
     }
 
@@ -104,7 +109,8 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
             return text;
         }
 
-        var line = match.Groups["line"].Value.Trim();
+        // Bo biet danh trong ngoac: "Nguyễn Anh Tuấn (Ryan Nguyen)".
+        var line = match.Groups["line"].Value.Split('(')[0].Trim();
         var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var looksLikeName = words.Length is >= 2 and <= 5
                             && words.All(w => char.IsUpper(w[0]) && w.All(char.IsLetter))
@@ -127,17 +133,17 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
     [GeneratedRegex(@"(?<![\w+])(?:\(?\+?84\)?[\s.\-]?|\(?0)\d(?:[\s.\-)]{0,2}\d){7,9}(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex PhoneRegex();
 
-    [GeneratedRegex(@"(?im)(?<label>\b(?:họ\s*(?:và\s*)?tên|ho\s*(?:va\s*)?ten|full\s*name|name|tên|ten|ứng\s*viên|ung\s*vien|candidate)\s*[:\-]\s*)[^\r\n]+")]
+    [GeneratedRegex(@"(?im)(?<label>\b(?:họ\s*(?:và\s*)?tên|ho\s*(?:va\s*)?ten|full\s*name|name|tên|ten|ứng\s*viên|ung\s*vien|candidate|applicant)\s*[:\-]\s*)[^\r\n]+")]
     private static partial Regex NameLabelRegex();
 
     [GeneratedRegex(@"(?im)(?<label>\b(?:ngày\s*sinh|ngay\s*sinh|năm\s*sinh|nam\s*sinh|sinh\s*ngày|sinh\s*ngay|date\s*of\s*birth|dob|birthday|birth\s*date|sinh\s*nhật|sinh\s*nhat|born(?:\s+on)?)\s*[:\-]?\s*)[^\r\n]+")]
     private static partial Regex BirthDateLabelRegex();
 
     // Ngay du 3 phan (dd/mm/yyyy) hau nhu chi la ngay sinh; moc lam viec trong CV thuong la mm/yyyy.
-    [GeneratedRegex(@"\b\d{1,2}[/\-.]\d{1,2}[/\-.](?:19|20)\d{2}\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:\d{1,2}[/\-.]\d{1,2}[/\-.](?:19|20)\d{2}|(?:19|20)\d{2}[/\-.]\d{1,2}[/\-.]\d{1,2})\b", RegexOptions.CultureInvariant)]
     private static partial Regex FullDateRegex();
 
-    [GeneratedRegex(@"(?im)(?<label>(?:\b(?:địa\s*chỉ|dia\s*chi|address|nơi\s*ở|noi\s*o|chỗ\s*ở|cho\s*o|thường\s*trú|thuong\s*tru|tạm\s*trú|tam\s*tru|quê\s*quán|que\s*quan|hometown|nơi\s*cư\s*trú|noi\s*cu\s*tru|hộ\s*khẩu|ho\s*khau|location)(?:\s+\p{L}+){0,3}|(?<!\p{L})[đd]/c)\s*[:\-]\s*)[^\r\n]+")]
+    [GeneratedRegex(@"(?im)(?<label>(?:\b(?:địa\s*chỉ|dia\s*chi|address|nơi\s*ở|noi\s*o|chỗ\s*ở|cho\s*o|thường\s*trú|thuong\s*tru|tạm\s*trú|tam\s*tru|quê\s*quán|que\s*quan|hometown|nơi\s*cư\s*trú|noi\s*cu\s*tru|hộ\s*khẩu|ho\s*khau|location)(?:\s+\p{L}+){0,3}|(?<!\p{L})(?:[đd]/c|đc|add|residence))\s*[:\-]\s*)[^\r\n]+")]
     private static partial Regex AddressLabelRegex();
 
     // "Số 12 ngõ 34 đường Láng", "123 Nguyễn Trãi, Quận 1" ... — so nha + tu khoa duong/pho/ngo/hem.
@@ -191,9 +197,9 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
     [GeneratedRegex(@"(?i)(?<label>\b(?:giới\s*tính|gioi\s*tinh|gender|sex)\s+)(?:nam|nữ|nu|male|female|khác)\b", RegexOptions.CultureInvariant)]
     private static partial Regex GenderNoColonRegex();
 
-    // "Nam, độc thân" — gioi tinh khong nhan, di kem tinh trang hon nhan. "Việt Nam, ..." khong dinh.
-    [GeneratedRegex(@"(?im)(?<=^\s*)(?:nam|nữ|nu|male|female)(?=\s*[,|/\-–]\s*(?:độc\s*thân|doc\s*than|đã\s*kết\s*hôn|da\s*ket\s*hon|chưa\s*kết\s*hôn|chua\s*ket\s*hon|single|married)\b)", RegexOptions.CultureInvariant)]
-    private static partial Regex BareGenderRegex();
+    // Gioi tinh khong nhan: phai dung rieng giua dau phan cach ("Nam | 1993", "- Nu"). "Viet Nam", "Nam Dinh" khong dinh.
+    [GeneratedRegex(@"(?im)(?<=(?:^|[|,;•/]|[ \t][\-–])[ \t]*(?:[\-–*][ \t]*)?)(?:nam|nữ|nu|male|female)(?=[ \t]*(?:\r?$|[|,;/(•]|[\-–][ \t]))", RegexOptions.CultureInvariant)]
+    private static partial Regex StandaloneGenderRegex();
 
     // "an.nguyen @ gmail.com": co khoang trang quanh @.
     [GeneratedRegex(@"[\w.\-+]+[ \t]*@[ \t]*[\w\-]+(?:\.[\w\-]+)+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -210,6 +216,34 @@ public sealed partial class SimpleAnonymizer : IAnonymizer
     // "Phường Dịch Vọng, Cầu Giấy, Hà Nội", "quận Hoàn Kiếm": don vi hanh chinh + ten viet hoa, ca cac doan ", Ten" theo sau.
     [GeneratedRegex(@"(?i:\b(?:phường|phuong|xã|quận|quan|huyện|huyen|tỉnh|tinh|thành\s*phố|thanh\s*pho|tp\.?|district|ward))\s+\p{Lu}[^\r\n,;]{0,40}(?:,\s*\p{Lu}[^\r\n,;]{0,30}){0,3}", RegexOptions.CultureInvariant)]
     private static partial Regex AdminAreaRegex();
+
+    // Dia chi khong nhan: ca doan (dau dong hoac sau "|") ket thuc bang ten tinh/thanh.
+    // shortcut: danh sach ten co dinh, "Cong ty X, Ha Noi" dung rieng mot dong cung bi che; can NER khi can chinh xac hon.
+    private const string Places =
+        "Hà Nội|Ha Noi|Hanoi|Hồ Chí Minh|Ho Chi Minh City|Ho Chi Minh|HCMC|HCM|Thu Duc City|Thủ Đức|Đà Nẵng|Da Nang|Hải Phòng|Cần Thơ|" +
+        "An Giang|Bà Rịa - Vũng Tàu|Vũng Tàu|Bạc Liêu|Bắc Giang|Bắc Kạn|Bắc Ninh|Bến Tre|Bình Dương|Bình Định|Bình Phước|Bình Thuận|" +
+        "Cà Mau|Cao Bằng|Đắk Lắk|Đắk Nông|Điện Biên|Đồng Nai|Đồng Tháp|Gia Lai|Hà Giang|Hà Nam|Hà Tĩnh|Hải Dương|Hậu Giang|Hòa Bình|" +
+        "Hưng Yên|Khánh Hòa|Khánh Hoà|Nha Trang|Kiên Giang|Kon Tum|Lai Châu|Lạng Sơn|Lào Cai|Lâm Đồng|Đà Lạt|Long An|Nam Định|Nghệ An|" +
+        "Ninh Bình|Ninh Thuận|Phú Thọ|Phú Yên|Quảng Bình|Quảng Nam|Quảng Ngãi|Quảng Ninh|Quảng Trị|Sóc Trăng|Sơn La|Tây Ninh|" +
+        "Thái Bình|Thái Nguyên|Thanh Hóa|Thừa Thiên Huế|Huế|Tiền Giang|Trà Vinh|Tuyên Quang|Vĩnh Long|Vĩnh Phúc|Yên Bái|Quy Nhơn|Thủ Dầu Một";
+
+    [GeneratedRegex(@"(?m)(?<=(?:^|[|;•])[ \t]*(?:[\-–*][ \t]+)?)(?:[\p{Lu}\d][^,|;:\r\n]{0,45},[ \t]*){0,6}(?:(?:TP\.?|Thành phố|Tỉnh)[ \t]*)?(?:" + Places + @")(?=[ \t]*\.?[ \t]*(?:\r?$|[|;•]))", RegexOptions.CultureInvariant)]
+    private static partial Regex PlaceLineRegex();
+
+    [GeneratedRegex(@"(?im)(?<=\[GENDER\][ \t]*[|,;/•\-–][ \t]*)(?:19[4-9]\d|20[01]\d)(?=[ \t]*(?:\r?$|[|,;•]))|(?<![\w/.\-])(?:19[4-9]\d|20[01]\d)(?=[ \t]*[|,;/•\-–][ \t]*\[GENDER\])", RegexOptions.CultureInvariant)]
+    private static partial Regex YearByGenderRegex();
+
+    // "Passport No.: B9876543", "CMND cũ: 123456789".
+    [GeneratedRegex(@"(?i)(?<label>\b(?:passport|hộ\s*chiếu|ho\s*chieu|cccd|cmnd|id)(?:[ \t]+(?:no\.?|number|số|so|cũ|cu|mới|moi))?[ \t]*[:\-#][ \t]*)[A-Z]{0,2}\d{7,12}\b", RegexOptions.CultureInvariant)]
+    private static partial Regex LabeledIdRegex();
+
+    [GeneratedRegex(@"(?i)(?<label>\b(?:instagram|facebook|fb|twitter|tiktok|telegram|github|zalo)[ \t]*[:\-][ \t]*)@[\w.]{3,}", RegexOptions.CultureInvariant)]
+    private static partial Regex SocialHandleRegex();
+
+    // Ho ten dung rieng mot dong o giua CV: bat dau bang ho Viet, 2–5 tu viet hoa.
+    // shortcut: ten nuoc ngoai o giua CV khong bat duoc; can NER khi can.
+    [GeneratedRegex(@"(?m)(?<=^[ \t]*)(?i:nguyễn|trần|lê|phạm|hoàng|huỳnh|phan|vũ|võ|đặng|bùi|đỗ|hồ|ngô|dương|lý|đinh|đào|trịnh|trương|lâm|mai|tô|hà|cao|châu|lưu|vương|phùng|quách|tạ|tống|kiều)(?:[ \t]+\p{Lu}[\p{L}]*){1,4}(?=[ \t]*\r?$)", RegexOptions.CultureInvariant)]
+    private static partial Regex StandaloneNameRegex();
 
     [GeneratedRegex(@"\A\s*(?<line>[^\r\n:]+)")]
     private static partial Regex FirstLineRegex();
