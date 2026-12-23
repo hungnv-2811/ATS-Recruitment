@@ -331,7 +331,14 @@ public record ScorePreviewResponse(int Score, string Summary,
                                     string AdapterUsed,   // tầng nào tạo ra điểm này
                                     bool CacheHit,
                                     int PreviewRemainingToday,
-                                    FitGuidanceDto Guidance);  // hướng dẫn đọc điểm (FR-AI-01)
+                                    FitGuidanceDto Guidance,   // hướng dẫn đọc điểm (FR-AI-01)
+                                    IReadOnlyList<RequirementCheckDto> Requirements,   // FR-27, có cả ở AiScoreDto
+                                    IReadOnlyList<OtherCvMatchDto> OtherCvMatches);    // FR-28, HR không thấy
+
+public record RequirementCheckDto(string Requirement, bool IsRequired,
+                                  string Status,       // "Met" | "Unclear" | "NotFound"
+                                  string? Evidence);   // trích từ CV đã ẩn danh; null khi CV/tin đã đổi hoặc CV đã xoá
+public record OtherCvMatchDto(Guid CvId, string CvName, IReadOnlyList<string> Skills);
 
 public record FitGuidanceDto(string Level,              // "Strong" | "Partial" | "Low"
                              int RecommendThreshold,    // 75
@@ -502,16 +509,17 @@ không trích được chữ.
 | GET | `/api/jobs/{jobId}/applications?status=&page=1&pageSize=50` | HR chủ tin | → `PagedResult<RankedApplicationDto>` (tối đa 200/trang), nhóm theo **tầng điểm** trước (AI > Ngữ nghĩa > Từ khoá) rồi điểm giảm dần, **chưa chấm ở cuối** (RB9) |
 | GET | `/api/applications/{id}` | HR chủ tin / Candidate chủ đơn | → `ApplicationDetailDto` |
 | GET | `/api/applications/{id}/cv-file` | HR chủ tin / Candidate chủ đơn | → file gốc |
-| PATCH | `/api/applications/{id}/status` | HR chủ tin | `ChangeStatusRequest(Status, Note?)` → `204`; chuyển sai luật `400` |
+| PATCH | `/api/applications/{id}/status` | HR chủ tin | `ChangeStatusRequest(Status, Note?, RejectionReason?, NotifyCandidate = false)` → `204`; chuyển sai luật hoặc lý do sai `400`. Lý do chỉ dùng với `Rejected`; email chỉ gửi với `Hired`/`Rejected` |
+| POST | `/api/applications/{id}/send-result` | HR chủ tin | → `204`: gửi email kết quả chưa gửi được; đơn chưa kết thúc hoặc đã ẩn danh `400`, đã gửi `409`, SMTP lỗi `502` |
 | POST | `/api/applications/{id}/interviews` | HR chủ tin | `ScheduleInterviewRequest(ScheduledAt, Mode, LocationOrLink, InterviewerName)` → `201 InterviewDto` |
 | GET | `/api/applications/{id}/interviews` | HR chủ tin / Candidate chủ đơn | → `InterviewDto[]` |
 | GET | `/api/hr/interviews` | HR | → `InterviewListItemDto[]` (lịch sắp tới của HR) |
 | POST | `/api/interviews/{id}/resend-invite` | HR chủ tin | → `204`; SMTP vẫn lỗi `502` |
 | POST | `/api/interviews/{id}/evaluations` | HR chủ tin | `SubmitEvaluationRequest(Rating 1–5, Comment, Recommendation)` → `201 EvaluationDto` |
 
-- `ApplicationDto(Id, JobId, JobTitle, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, KeepForFuture)`
+- `ApplicationDto(Id, JobId, JobTitle, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, KeepForFuture, ViewedAt, RejectionReason)`
 - `RankedApplicationDto(Id, CandidateName, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, IsAnonymized)`
-- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, CandidateLastActiveAt, CandidateRecentlyActive, IsAnonymized)` — `IsAnonymized = true`: hồ sơ quá hạn lưu trữ (UC-13), không còn tên, email, CV
+- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, CandidateLastActiveAt, CandidateRecentlyActive, IsAnonymized, RejectionReason, ResultEmailSentAt)` — `ResultEmailSentAt` chỉ có với HR; `IsAnonymized = true`: hồ sơ quá hạn lưu trữ (UC-13), không còn tên, email, CV
 - `InterviewDto(Id, ApplicationId, ScheduledAt, Mode, LocationOrLink, InterviewerName, Status, EmailSent, Evaluation)` — `Mode` ∈ `online`/`onsite`, `Status` ∈ `Scheduled`/`Done`/`Cancelled`
 - `InterviewListItemDto(Id, ApplicationId, JobTitle, CandidateName, ScheduledAt, Mode, Status, EmailSent)`
 - `EvaluationDto(Id, Rating, Comment, Recommendation, CreatedAt)` — `Recommendation` ∈ `Hire`/`Reject`/`Consider`

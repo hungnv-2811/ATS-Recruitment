@@ -72,7 +72,7 @@ Input: rawCv (text từ PDF/DOCX) + JobRequirement (JD)
 Output: ScreeningResult(Score, Summary, Strengths, Gaps, AdapterUsed)
 ```
 
-## 2. Prompt (v2)
+## 2. Prompt (chấm điểm v3, câu hỏi v2)
 
 > Từ 19/12/2026 (NFR-11, `ra-soat` S3): phiên bản `scoring-v2` / `questions-v2`. Khác v1 đúng 3 điểm — xem mục 2.3.
 > Văn bản mẫu dưới đây vẫn là v1 để đối chiếu; nguồn sự thật là `Infrastructure/Scoring/Prompts.cs`.
@@ -153,6 +153,28 @@ và CV giả được mốc `--- JD ---` (mốc xuất hiện 2 lần). v2:
 
 Đổi prompt nên đổi phiên bản: cache `scoring-v1` tự hết hiệu lực (phiên bản nằm trong `CacheKey`). Lớp này
 **giảm** rủi ro chứ không loại bỏ: đo tác động thật trên OpenAI bằng TN-AI3b (NFR-11: điểm không tăng ≥ 15).
+
+### 2.4. Chấm điểm v2 → v3: đối chiếu từng yêu cầu, có trích dẫn (23/12/2026)
+
+JSON trả về thêm `requirements: [{name, status, evidence}]`, `status` ∈ `met | unclear | not_found`.
+Danh sách yêu cầu do code đưa vào prompt (`RequirementMatcher.ItemsOf`), mô hình không tự đặt thêm.
+
+**Không tin trích dẫn của mô hình.** `RequirementMatcher.FromClaims` tìm đoạn trích trong CV đã ẩn danh:
+
+| Mô hình nói | Trích dẫn | Kết quả |
+|---|---|---|
+| met | có thật trong CV | Có, kèm đoạn trích |
+| met | không có thật, nhưng từ khoá có trong CV | Có, trích đoạn thật chứa từ khoá |
+| met | không có thật, từ khoá cũng không có | hạ xuống **Chưa rõ**, không trích |
+| bỏ sót yêu cầu | — | so từ khoá |
+
+Bảng chỉ gồm kỹ năng có trong danh mục ngành và số năm kinh nghiệm (`JobRequirementParser` đọc được); yêu cầu viết tự do như
+"giao tiếp tốt" không có dòng riêng.
+
+Kiểm này chỉ bảo đảm đoạn trích **có thật**, không bảo đảm nó **đủ chứng minh** yêu cầu — người đọc tự xét. Các tầng
+không phải OpenAI dùng thẳng so từ khoá. Kỹ năng ngoài danh mục mà không thấy trong CV thì ghi "Chưa rõ", không
+kết luận là thiếu. Chưa chạy với OpenAI thật (chưa có khoá); `MaxOutputTokenCount` tăng 600 → 1500 nên chi phí mỗi
+lần chấm mới tăng theo.
 
 ## 3. Ẩn danh (Anonymizer)
 
