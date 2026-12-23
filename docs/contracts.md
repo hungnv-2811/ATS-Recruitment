@@ -357,7 +357,7 @@ POST   /api/auth/reset-password           (token + mật khẩu mới)
 
 # CV
 GET    /api/me/cvs
-POST   /api/me/cvs                        (multipart: file + Name)
+POST   /api/me/cvs                        (multipart: file + Name + consent=true)
 DELETE /api/me/cvs/{id}
 PATCH  /api/me/cvs/{id}/default
 
@@ -470,7 +470,7 @@ ghi đè bằng adapter thật. Nhờ vậy mỗi nhánh feature tự build/test
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
 | GET | `/api/me/cvs` | Candidate | → `CvDto[]` |
-| POST | `/api/me/cvs` | Candidate | multipart `file` + `name` (pdf/docx, ≤ 5 MB) → `201 CvDto`. CV đầu tiên tự thành mặc định |
+| POST | `/api/me/cvs` | Candidate | multipart `file` + `name` + `consent=true` (pdf/docx, ≤ 5 MB) → `201 CvDto`; thiếu `consent` → `400` (FR-23). CV đầu tiên tự thành mặc định |
 | DELETE | `/api/me/cvs/{id}` | Candidate | → `204`; CV đã dùng để nộp đơn → `409` |
 | PATCH | `/api/me/cvs/{id}/default` | Candidate | → `204` |
 
@@ -496,9 +496,10 @@ không trích được chữ.
 
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
-| POST | `/api/applications` | Candidate | `ApplyRequest(JobId, CvId)` → `201 ApplicationDto`; đã nộp tin này `409`; tin không Open `400` |
+| POST | `/api/applications` | Candidate | `ApplyRequest(JobId, CvId, KeepForFuture = false)` → `201 ApplicationDto`; đã nộp tin này `409`; tin không Open `400` |
 | GET | `/api/me/applications` | Candidate | → `ApplicationDto[]` |
-| GET | `/api/jobs/{jobId}/applications?status=` | HR chủ tin | → `RankedApplicationDto[]` xếp điểm giảm dần, **chưa chấm ở cuối** (RB9) |
+| DELETE | `/api/applications/{id}/keep-consent` | Candidate chủ đơn | → `204`: rút đồng ý giữ hồ sơ 12 tháng; đơn của người khác `404` |
+| GET | `/api/jobs/{jobId}/applications?status=&page=1&pageSize=50` | HR chủ tin | → `PagedResult<RankedApplicationDto>` (tối đa 200/trang), nhóm theo **tầng điểm** trước (AI > Ngữ nghĩa > Từ khoá) rồi điểm giảm dần, **chưa chấm ở cuối** (RB9) |
 | GET | `/api/applications/{id}` | HR chủ tin / Candidate chủ đơn | → `ApplicationDetailDto` |
 | GET | `/api/applications/{id}/cv-file` | HR chủ tin / Candidate chủ đơn | → file gốc |
 | PATCH | `/api/applications/{id}/status` | HR chủ tin | `ChangeStatusRequest(Status, Note?)` → `204`; chuyển sai luật `400` |
@@ -508,9 +509,9 @@ không trích được chữ.
 | POST | `/api/interviews/{id}/resend-invite` | HR chủ tin | → `204`; SMTP vẫn lỗi `502` |
 | POST | `/api/interviews/{id}/evaluations` | HR chủ tin | `SubmitEvaluationRequest(Rating 1–5, Comment, Recommendation)` → `201 EvaluationDto` |
 
-- `ApplicationDto(Id, JobId, JobTitle, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus)`
-- `RankedApplicationDto(Id, CandidateName, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus)`
-- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, CandidateLastActiveAt, CandidateRecentlyActive)`
+- `ApplicationDto(Id, JobId, JobTitle, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, KeepForFuture)`
+- `RankedApplicationDto(Id, CandidateName, CvId, CvName, Status, AppliedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, IsAnonymized)`
+- `ApplicationDetailDto(Id, JobId, JobTitle, CandidateName, CandidateEmail, CvId, CvName, Status, HrNote, AppliedAt, UpdatedAt, AiScore, AiSummary, AiAdapterUsed, ScreeningStatus, CandidateLastActiveAt, CandidateRecentlyActive, IsAnonymized)` — `IsAnonymized = true`: hồ sơ quá hạn lưu trữ (UC-13), không còn tên, email, CV
 - `InterviewDto(Id, ApplicationId, ScheduledAt, Mode, LocationOrLink, InterviewerName, Status, EmailSent, Evaluation)` — `Mode` ∈ `online`/`onsite`, `Status` ∈ `Scheduled`/`Done`/`Cancelled`
 - `InterviewListItemDto(Id, ApplicationId, JobTitle, CandidateName, ScheduledAt, Mode, Status, EmailSent)`
 - `EvaluationDto(Id, Rating, Comment, Recommendation, CreatedAt)` — `Recommendation` ∈ `Hire`/`Reject`/`Consider`
@@ -527,6 +528,7 @@ không trích được chữ.
 | POST | `/api/screening-jobs` | HR chủ tin | `StartScreeningRequest(JobId)` → `202 ScreeningJobDto` |
 | GET | `/api/screening-jobs/{id}` | HR | → `ScreeningJobDto` |
 | GET | `/api/jobs/{jobId}/screening-jobs/latest` | HR chủ tin | → `ScreeningJobDto` hoặc `404` (UI nối lại thanh tiến độ sau khi rời trang) |
+| GET | `/api/jobs/{jobId}/scoring-log?page=1&pageSize=50` | HR chủ tin / Admin | → `ScoringLogPage(Items, Total, Page, PageSize)`, mới nhất trước (FR-19) |
 | GET | `/api/applications/{id}/ai-score` | HR chủ tin / Candidate chủ đơn | → `AiScoreDto` |
 | POST | `/api/applications/{id}/questions` | HR chủ tin | → `InterviewQuestionDto[]` (sinh, **chưa lưu**) |
 | PUT | `/api/interviews/{id}/questions` | HR chủ tin | `SaveQuestionsRequest(Questions)` → `204` |
@@ -537,6 +539,7 @@ không trích được chữ.
 - `ScreeningJobDto(Id, JobId, TargetCount, DoneCount, FailedCount, Status, StartedAt, FinishedAt)` — `Status` ∈ `Queued`/`Running`/`Done`/`Cancelled`
 - `AiScoreDto(ApplicationId, Score, Summary, Strengths, Gaps, AdapterUsed, ScreeningStatus, ScoredAt)`
 - `InterviewQuestionDto(Category, Question, Source)`
+- `ScoringLogDto(Id, CreatedAt, Kind, ApplicationId, CvHash, CacheHit, AdapterUsed, ModelVersion, PromptVersion, Score, AppliedToApplication, PreviousScore, PreviousAdapterUsed)` — `Kind` ∈ `Preview`/`Batch`/`AutoOnApply`. Không trả `user_id`, `cv_id`: HR không được biết ứng viên **chưa nộp** nào đã xem trước.
 - `AdapterUsed` ∈ `OpenAI` | `Embedding` | `Keyword` | `Fake`.
 
 **Báo cáo — TV1**
@@ -544,6 +547,7 @@ không trích được chữ.
 | Method | Route | Quyền | Response |
 |---|---|---|---|
 | GET | `/api/reports/dashboard` | HR (tin của mình) / Admin (toàn hệ thống) | `DashboardDto` |
+| GET | `/api/reports/preview-outcomes` | như trên | `PreviewOutcomeDto(WindowHours, Applied, AppliedWithOtherCv, NotApplied, Pending, Excluded, ChangedDecisionRate)` (FR-20, QĐ-D4) |
 
 `DashboardDto(TotalJobs, OpenJobs, TotalApplications, ApplicationsByStatus, HiredRate, TopJobs, Ai)` —
 `ApplicationsByStatus`: map trạng thái → số đơn; `TopJobs`: `[{JobId, Title, ApplicationCount}]` (5 tin);

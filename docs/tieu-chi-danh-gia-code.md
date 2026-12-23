@@ -40,29 +40,29 @@ theo code** và sửa lại `phan-tich.md` trong cùng commit.
 | FR-16 | Nhập đánh giá sau phỏng vấn | `Evaluate.razor` | Chạy thử | Có | | |
 | FR-17 | Báo cáo: theo trạng thái, tin nhiều hồ sơ, tỷ lệ trúng cache, phân bố nguồn điểm | `DashboardReportService` | `DashboardReportTests` | Có | | |
 | FR-18 | Admin: danh sách, khoá/mở, đổi vai | `UserAdminService` | Test | Có | | |
-| FR-19 | Nhật ký mỗi lần chấm đủ trường (QĐ-D4, D6); có cả lần trúng cache | — | — | Chưa | | |
-| FR-20 | Báo cáo MT1 khung 72 giờ | — | — | Chưa | | |
-| FR-21 | Ẩn danh hồ sơ Từ chối sau 30 ngày / 12 tháng có đồng ý; job hằng ngày, idempotent | `RetentionPolicy` | `RetentionPolicyTests`; job chưa có | Một phần | | |
-| FR-22 | Một điểm chính thức; tầng thấp có nhãn "tạm thời" ở **cả hai phía**; lô lỗi không hạ điểm AI xuống Từ khoá; nâng tầng bị động (QĐ-D5); câu M1 | `ScoreTier`, `AiScore`, `CachedScoringService` | `OfficialScoreTests` | Có (trừ nhật ký) | | |
-| FR-23 | Ô đồng ý khi tải CV; ô giữ hồ sơ 12 tháng khi nộp, mặc định không tích | — | — | Chưa | | |
+| FR-19 | Nhật ký mỗi lần chấm đủ trường (QĐ-D4, D6); có cả lần trúng cache | `ScoringLogEntry`, hai handler chấm | `ScoringLogTests` | Có | | |
+| FR-20 | Báo cáo MT1 khung 72 giờ | `PreviewOutcomeReport` | `PostgresDatabaseTests` (MT1) | Có | | |
+| FR-21 | Ẩn danh hồ sơ Từ chối sau 30 ngày / 12 tháng có đồng ý; job hằng ngày, idempotent | `RetentionService`, `RetentionWorker` | `RetentionPolicyTests`, `RetentionTests` | Có | | |
+| FR-22 | Một điểm chính thức; tầng thấp có nhãn "tạm thời" ở **cả hai phía**; lô lỗi không hạ điểm AI xuống Từ khoá; nâng tầng bị động (QĐ-D5); câu M1 | `ScoreTier`, `AiScore`, `CachedScoringService` | `OfficialScoreTests` | Có | | |
+| FR-23 | Ô đồng ý khi tải CV; ô giữ hồ sơ 12 tháng khi nộp, mặc định không tích | `CvService`, `ApplicationService`; `MyCvs`, `JobDetail`, `MyApplications` | `CvServiceTests`, `ApplicationServiceTests`, `ApplyAndScreeningFlowTests` | Có | | |
 | FR-24 | Chọn ngành bằng `AI_INDUSTRY`; ≥ 2 ngành chạy được | `IndustryPacks`, `Packs/*.json`, `docker-compose.yml` | `IndustryPackTests`, chạy hai lần | Có | | |
 
 ## 2. Yêu cầu phi chức năng
 
 | Mã | Tiêu chí đạt | Chỗ xem | Cách kiểm | Trạng thái theo tài liệu | Bằng chứng | Kết luận |
 |---|---|---|---|---|---|---|
-| NFR-01 | Mọi truy cập chéo trả 403/404 | kiểm chủ sở hữu trong các service | `tn-sec-idor.sh` | Chưa chạy | | |
+| NFR-01 | Mọi truy cập chéo trả 403/404 | kiểm chủ sở hữu trong các service | `tn-sec-idor.sh` | Đạt (38 phép thử, 0 lọt) | | |
 | NFR-02 | Không có mật khẩu/token thô trong DB | Identity | Đọc schema | Có | | |
 | NFR-03 | Không đường nào đưa CV thô tới AI | `AnonymizedCv`, các adapter AI | ArchitectureTests | Có | | |
-| NFR-04 | Recall theo nhóm trên tập kiểm tra 50 mẫu (QĐ-C3, QĐ-D3) | `SimpleAnonymizer` | `AnonymizerRegressionTests` | Một phần (19/21 trên tập phát triển) | | |
-| NFR-05 | Mức 1: cặp CV đối chứng cho `AnonymizedCv` giống hệt; mức 2: impact ratio ≥ 0,8 | `SimpleAnonymizer` | `FairnessCounterfactualTests` | Mức 1 có | | |
+| NFR-04 | Recall theo nhóm trên tập kiểm tra 50 mẫu (QĐ-C3, QĐ-D3) | `SimpleAnonymizer` | `AnonymizerRegressionTests`, `AnonymizerBenchmarkTests` | Chưa đạt trên mẫu chưa gặp; chờ tập của TV2 | | |
+| NFR-05 | Mức 1: cặp CV đối chứng cho `AnonymizedCv` giống hệt; mức 2: impact ratio ≥ 0,8 | `SimpleAnonymizer` | `FairnessCounterfactualTests`, `FairnessImpactRatioTests` | Mức 1 có; mức 2 có ở tầng Từ khoá, chưa đo OpenAI | | |
 | NFR-06 | 200 request đồng thời → đúng 20 lượt; trúng cache không trừ | `EfAiUsageQuota`, `PreviewScoreHandler` | TN-DB2 | Có | | |
-| NFR-07 | Preview ≤ 30 s; lô 100 CV ≤ 30 phút khi OpenAI treo | `AiScoringPipeline`, Worker | TN-NET1; câu M3 | Chưa đạt | | |
-| NFR-08 | 0 việc mất, 0 hồ sơ kẹt, tiến độ ≤ 100% (QĐ-D7) | `RedisScreeningQueue` | TN-Q1, TN-Q2 | Chưa đạt | | |
-| NFR-09 | 5.000 hồ sơ ≤ 20 ms, có phân trang | truy vấn danh sách xếp hạng | TN-DB1 | Chưa đạt | | |
+| NFR-07 | Preview ≤ 30 s; lô 100 CV ≤ 30 phút khi OpenAI treo | `AiScoringPipeline`, Worker | TN-NET1; câu M3 | Đạt | | |
+| NFR-08 | 0 việc mất, 0 hồ sơ kẹt, tiến độ ≤ 100% (QĐ-D7) | `RedisScreeningQueue` | `RedisStreamsQueueTests`, TN-Q2 | Đạt | | |
+| NFR-09 | 5.000 hồ sơ ≤ 20 ms, có phân trang | truy vấn danh sách xếp hạng | TN-DB1 | Đạt | | |
 | NFR-10 | 100% response và màn hình có nguồn điểm | DTO, `ScoreBadge.razor` | ArchitectureTests + xem UI | Có | | |
-| NFR-11 | Điểm không tăng ≥ 15 khi CV chèn chỉ thị | `Prompts.cs` (prompt v2) | `PromptInjectionTests`; TN-AI3b trên OpenAI | Có lớp chống, chưa đo | | |
-| NFR-12 | 100% điểm có bản ghi nhật ký | — | — | Chưa | | |
+| NFR-11 | Điểm không tăng ≥ 15 khi CV chèn chỉ thị | `Prompts.cs` (prompt v2) | `PromptInjectionTests`; TN-AI3b trên OpenAI | Có lớp chống; test `AiSmoke` sẵn, chưa đo | | |
+| NFR-12 | 100% điểm có bản ghi nhật ký | `ProcessScreeningHandler`, `PreviewScoreHandler` | `ScoringLogTests` | Có | | |
 | NFR-13 | `docker compose up` trên máy sạch 8 GB < 10 phút, không cần khoá OpenAI | `docker/` | Chạy trên máy sạch | Có | | |
 | NFR-14 | ArchitectureTests xanh; thêm ngành không sửa code lõi | `ATS.ArchitectureTests` | CI | Có | | |
 

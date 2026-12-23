@@ -41,15 +41,15 @@ Mục tiêu đo được giữ nguyên 4 OKR của brief, nhưng **OKR 1 và OKR
 
 | # | Vấn đề | Bằng chứng | Mức | Hướng sửa |
 |---|---|---|---|---|
-| S1 | Worker chết giữa chừng làm **mất việc**, đơn kẹt `Processing`, lô kẹt `Running` | TN-Q1 (mất 1/30), đọc `RedisScreeningQueue` (`RPOP`) | **P1** | `LMOVE` + ACK + khôi phục khi khởi động; đếm tiến độ idempotent |
-| S2 | Bộ ẩn danh lọt CCCD, tuổi, giới tính, email `[at]`, tên trong câu | TN-AI1: chặn 1/12 dạng tự nhiên | **P1** | Thêm regex; 21 mẫu thành test hồi quy có ngưỡng |
+| S1 | Worker chết giữa chừng làm **mất việc**, đơn kẹt `Processing`, lô kẹt `Running` | TN-Q1 (mất 1/30), đọc `RedisScreeningQueue` (`RPOP`) | **P1** | `LMOVE` + ACK + khôi phục khi khởi động; đếm tiến độ idempotent. **Đã sửa** (Redis Streams, QĐ-D7) |
+| S2 | Bộ ẩn danh lọt CCCD, tuổi, giới tính, email `[at]`, tên trong câu | TN-AI1: chặn 1/12 dạng tự nhiên | **P1** | Thêm regex; 21 mẫu thành test hồi quy có ngưỡng. **Đã sửa một phần**, xem NFR-04 |
 | S3 | Prompt injection: CV giả được mốc `--- JD ---` | TN-AI3 | P2 | Bọc `<cv>`, lọc mốc, câu dặn trong prompt |
-| S4 | Danh sách xếp hạng kéo toàn văn CV để lấy tên | TN-DB1: 86 ms/39 MB vs 5 ms ở 5k hồ sơ | P2 | Projection `GetNamesByIdsAsync` |
-| S5 | OpenAI treo → lô 100 CV ≈ 50 phút (phá OKR 2 "< 30 phút") | TN-NET1 | P2 | Circuit breaker trong worker |
+| S4 | Danh sách xếp hạng kéo toàn văn CV để lấy tên | TN-DB1: 86 ms/39 MB vs 5 ms ở 5k hồ sơ | P2 | Projection `GetNamesByIdsAsync`. **Đã sửa** |
+| S5 | OpenAI treo → lô 100 CV ≈ 50 phút (phá OKR 2 "< 30 phút") | TN-NET1 | P2 | Circuit breaker trong worker. **Đã sửa** (`CircuitBreaker`) |
 | S6 | Nhồi 1 dòng kỹ năng: điểm 67 → 100, không cảnh báo | TN-AI2 | P3 | Tín hiệu "kỹ năng không có ngữ cảnh" |
-| S7 | **OKR 1 không đo được**: không có log nào nối "preview tin X" với "có nộp tin X không" | đọc schema: `ai_usage_quotas` chỉ đếm theo ngày | P2 | Bảng `preview_events(user, job, score, at)` hoặc đổi OKR (quyết định Q3) |
+| S7 | **OKR 1 không đo được**: không có log nào nối "preview tin X" với "có nộp tin X không" | đọc schema: `ai_usage_quotas` chỉ đếm theo ngày | P2 | Bảng `preview_events(user, job, score, at)` hoặc đổi OKR (quyết định Q3). **Đã sửa** (FR-19, FR-20) |
 | S8 | **OKR 4 chưa đạt được**: Industry Pack chọn theo cả hệ thống (`Ai:Industry`), không theo tin | `AiScreeningModule.cs:65` | P2 | Tuỳ quyết định Q2 |
-| S9 | CODEOWNERS dùng username giả → GitHub bỏ qua cả file | `.github/CODEOWNERS` | P3 | Điền username thật |
+| S9 | CODEOWNERS dùng username giả → GitHub bỏ qua cả file | `.github/CODEOWNERS` | P3 | Điền username thật. **Một phần**: còn thiếu TV2, TV4 |
 
 ## 4. Bốn quyết định nhóm phải chốt (chưa chốt thì chưa sửa S7, S8)
 

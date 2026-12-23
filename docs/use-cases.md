@@ -140,14 +140,14 @@ chặn thao tác vì thiếu điểm AI.
 - **Luồng chính**:
   1. Ứng viên chọn "Thêm CV mới"
   2. Chọn file PDF hoặc DOCX (≤ 5 MB)
-  3. Nhập tên CV (ví dụ "CV Backend Java 2026")
+  3. Nhập tên CV (ví dụ "CV Backend Java 2026") và tích ô đồng ý xử lý dữ liệu (bắt buộc, không tích sẵn; FR-23)
   4. Hệ thống lưu file, tạo bản ghi `Cv`
   5. Hệ thống trích xuất text **đồng bộ ngay lúc upload** (file ≤ 5 MB nên nhanh) và lưu
      `cvs.extracted_text` — chốt ở `contracts.md` 8.2 (lệch so với bản đầu "trích nền": đồng bộ
      thì CV vừa upload đã dùng được để preview/nộp, không cần thêm hàng đợi)
   6. CV đầu tiên của ứng viên tự thành CV mặc định
 - **Luồng phụ**:
-  - File > 5 MB hoặc không phải PDF/DOCX → báo lỗi `400`
+  - File > 5 MB hoặc không phải PDF/DOCX, hoặc thiếu đồng ý → báo lỗi `400`
   - File không đọc được text → cho phép nhưng `HasText = false` (cột `extracted_text` rỗng), AI sẽ không chấm được
   - Xoá CV đã dùng để nộp đơn → `409`; xoá CV mặc định → CV mới nhất còn lại thành mặc định
 - **Kết quả**: CV xuất hiện trong danh sách CV của ứng viên
@@ -162,9 +162,10 @@ chặn thao tác vì thiếu điểm AI.
   1. Ứng viên xem chi tiết tin
   2. Bấm "Ứng tuyển"
   3. Chọn 1 CV trong danh sách CV của mình (mặc định là CV default)
-  4. Xác nhận → hệ thống tạo bản ghi `Application(candidateId, jobId, cvId, status=Đã nộp)`
-  5. Hệ thống enqueue sàng lọc AI cho `Application` này
-  6. Trả về màn hình chờ; điểm phù hợp hiện lên khi AI xong (polling 3s)
+  4. Tuỳ chọn: tích "giữ hồ sơ 12 tháng" (không tích sẵn, rút lại được; FR-23)
+  5. Xác nhận → hệ thống tạo bản ghi `Application(candidateId, jobId, cvId, status=Đã nộp)`
+  6. Hệ thống enqueue sàng lọc AI cho `Application` này
+  7. Trả về màn hình chờ; điểm phù hợp hiện lên khi AI xong (polling 3s)
 - **Luồng phụ**:
   - Đã ứng tuyển tin này rồi → `409` (mỗi ứng viên một đơn/tin). *Lệch so với bản đầu "hỏi có
     muốn thay CV không": phase 1 chưa làm đổi CV của đơn đã nộp — đơn có thể đã được AI chấm
@@ -300,7 +301,7 @@ Bổ sung sau khảo sát v2 (NC-12): Luật Bảo vệ dữ liệu cá nhân v�
 ### UC-13: Xoá hồ sơ hết thời hạn lưu trữ (mới, 19/12/2026)
 
 Bổ sung sau khảo sát bản chốt (`khao-sat.md` 2.6): Luật Bảo vệ dữ liệu cá nhân 2025 yêu cầu nhà tuyển dụng
-xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, RB10. **Chưa cài đặt.**
+xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, RB10. Cài đặt: `RetentionService`, `RetentionWorker`.
 
 - **Tác nhân**: Bộ hẹn giờ (Worker), chạy hằng ngày
 - **Tiền điều kiện**: thời hạn cấu hình; mặc định 30 ngày sau "Từ chối", 12 tháng nếu ứng viên đã đồng ý giữ hồ sơ (QĐ-C1, `phan-tich.md` 3.9)
@@ -312,7 +313,9 @@ xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, R
   4. Ghi log số hồ sơ đã xử lý
 - **Luồng phụ**:
   - CV còn dùng cho hồ sơ khác chưa hết hạn → giữ CV, chỉ xoá phần riêng của hồ sơ này
+  - CV còn là CV mặc định của ứng viên → giữ cho ứng viên, HR không còn mở được
   - Chạy lại nhiều lần không làm gì thêm (idempotent)
+  - Lỗi (ví dụ database chưa sẵn sàng lúc khởi động) → thử lại sau 1 phút
 - **Kết quả**: HR vẫn thấy hồ sơ trong thống kê nhưng không còn đọc được nội dung CV
 
 ## 7. Ràng buộc và phi chức năng
