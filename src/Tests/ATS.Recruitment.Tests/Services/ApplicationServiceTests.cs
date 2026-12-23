@@ -110,12 +110,33 @@ public sealed class ApplicationServiceTests : IDisposable
         _app.Scores.Scores[ids[1]] = new ApplicationAiScore(40, "Thieu kinh nghiem", "Keyword", "Scored");
         _app.Scores.Scores[ids[2]] = new ApplicationAiScore(85, "Phu hop", "OpenAI", "Scored");
 
-        var ranked = (await _app.Service<IApplicationService>().ListForJobAsync(hr.UserId, job.Id, null)).Value;
+        var ranked = (await _app.Service<IApplicationService>().ListForJobAsync(hr.UserId, job.Id, null)).Value.Items;
 
         Assert.Equal(new[] { "Diem Cao", "Diem Thap", "Chua Cham" }, ranked.Select(r => r.CandidateName));
         Assert.Equal("OpenAI", ranked[0].AiAdapterUsed);
         Assert.Equal("Pending", ranked[2].ScreeningStatus);
         Assert.Null(ranked[2].AiScore);
+    }
+
+    [Fact]
+    public async Task Xep_hang_gom_theo_bac_tang_cham_truoc_roi_moi_toi_diem_va_co_phan_trang()
+    {
+        var hr = await _app.RegisterAsync("hr@example.com", "HR");
+        var job = await _app.CreateJobAsync(hr.UserId);
+        foreach (var (name, score, adapter) in new[] { ("Tu Khoa 90", 90, "Keyword"), ("AI 50", 50, "OpenAI"), ("Ngu Nghia 70", 70, "Embedding"), ("AI 60", 60, "OpenAI") })
+        {
+            var c = await _app.RegisterAsync($"{name.Replace(' ', '.')}@example.com", fullName: name);
+            var app = await _app.ApplyAsync(c.UserId, job.Id, (await _app.UploadCvAsync(c.UserId)).Id);
+            _app.Scores.Scores[app.Id] = new ApplicationAiScore(score, null, adapter, "Scored");
+        }
+
+        var service = _app.Service<IApplicationService>();
+        var first = (await service.ListForJobAsync(hr.UserId, job.Id, null, page: 1, pageSize: 3)).Value;
+        var second = (await service.ListForJobAsync(hr.UserId, job.Id, null, page: 2, pageSize: 3)).Value;
+
+        Assert.Equal(4, first.Total);
+        Assert.Equal(["AI 60", "AI 50", "Ngu Nghia 70"], first.Items.Select(r => r.CandidateName));
+        Assert.Equal(["Tu Khoa 90"], second.Items.Select(r => r.CandidateName));
     }
 
     [Fact]

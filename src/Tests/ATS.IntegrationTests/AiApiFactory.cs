@@ -153,6 +153,14 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
         }
     }
 
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_applications.Where(a => a.Value == (jobId, cvId)).Select(a => (Guid?)a.Key).FirstOrDefault());
+        }
+    }
+
     public Task<JobSnapshot?> GetJobAsync(Guid jobId, CancellationToken ct = default)
     {
         lock (_gate)

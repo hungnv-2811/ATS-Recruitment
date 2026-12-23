@@ -69,7 +69,7 @@ public sealed class ApplyAndScreeningFlowTests : IClassFixture<E2eApiFactory>
 
         // HR thay danh sach xep hang co diem + nguon diem.
         var ranked = await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/applications");
-        var row = Assert.Single(ranked.EnumerateArray());
+        var row = Assert.Single(ranked.GetProperty("items").EnumerateArray());
         Assert.Equal(applicationId, row.GetProperty("id").GetGuid());
         Assert.Equal("Scored", row.GetProperty("screeningStatus").GetString());
         Assert.Equal("Fake", row.GetProperty("aiAdapterUsed").GetString());
@@ -285,7 +285,7 @@ public sealed class ApplyAndScreeningFlowTests : IClassFixture<E2eApiFactory>
 
         Assert.Equal(2, await _factory.RunWorkerAsync());
 
-        var ranked = (await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/applications")).EnumerateArray().ToArray();
+        var ranked = (await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/applications")).GetProperty("items").EnumerateArray().ToArray();
         Assert.Equal(2, ranked.Length);
         Assert.Equal(goodApp, ranked[0].GetProperty("id").GetGuid());
         Assert.Equal(blankApp, ranked[1].GetProperty("id").GetGuid());
@@ -307,6 +307,44 @@ public sealed class ApplyAndScreeningFlowTests : IClassFixture<E2eApiFactory>
         var detail = await hr.GetFromJsonAsync<JsonElement>($"/api/applications/{blankApp}");
         Assert.Equal("Rejected", detail.GetProperty("status").GetString());
         Assert.Equal("Failed", detail.GetProperty("screeningStatus").GetString());
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // 4. Nhat ky cham (FR-19) va dong y (FR-23)
+    // ---------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Nhat_ky_cham_chi_HR_chu_tin_doc_duoc_va_khong_lo_id_ung_vien()
+    {
+        await _factory.RunWorkerAsync();
+        var (hr, candidate, applicationId, jobId) = await SeedApplicationAsync();
+        await _factory.RunWorkerAsync();
+
+        var log = await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/scoring-log");
+        var row = Assert.Single(log.GetProperty("items").EnumerateArray());
+        Assert.Equal("AutoOnApply", row.GetProperty("kind").GetString());
+        Assert.Equal(applicationId, row.GetProperty("applicationId").GetGuid());
+        Assert.True(row.GetProperty("appliedToApplication").GetBoolean());
+        Assert.False(row.TryGetProperty("userId", out _));
+        Assert.False(row.TryGetProperty("cvId", out _));
+
+        var (otherHr, _, _) = await _factory.RegisterAsync(Hr, "HR Khac");
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherHr.GetAsync($"/api/jobs/{jobId}/scoring-log")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await candidate.GetAsync($"/api/jobs/{jobId}/scoring-log")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Tai_CV_thieu_dong_y_thi_400_va_rut_dong_y_giu_ho_so_chi_chu_don()
+    {
+        var (_, candidate, applicationId, _) = await SeedApplicationAsync();
+        using var form = DocxBuilder.UploadForm(DocxBuilder.Build(CvParagraphs), "CV");
+        using var noConsent = new MultipartFormDataContent { form.First(), { new StringContent("CV"), "name" } };
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await candidate.PostAsync("/api/me/cvs", noConsent)).StatusCode);
+
+        var (stranger, _, _) = await _factory.RegisterAsync(Candidate, "Nguoi La");
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync($"/api/applications/{applicationId}/keep-consent")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await candidate.DeleteAsync($"/api/applications/{applicationId}/keep-consent")).StatusCode);
     }
 
     // ---------------------------------------------------------------------------------------

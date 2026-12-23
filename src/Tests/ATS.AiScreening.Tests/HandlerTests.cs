@@ -24,7 +24,10 @@ public sealed class PreviewScoreHandlerTests
             _recruitment,
             new SimpleAnonymizer(),
             new CachedScoringService(scoring, _cache, new AiScreeningOptions(), NullLogger<CachedScoringService>.Instance),
-            quota);
+            quota,
+            new InMemoryScoreRepository(),
+            new InMemoryScoringLog(),
+            TimeProvider.System);
 
     [Fact]
     public async Task Truot_cache_thi_tru_luot_cham_va_ghi_cache()
@@ -192,6 +195,7 @@ public sealed class ProcessScreeningHandlerTests
     private readonly InMemoryScoreRepository _scores = new();
     private readonly InMemoryJobRepository _jobs = new();
     private readonly InMemoryCacheRepository _cache = new();
+    private readonly InMemoryScoringLog _log = new();
 
     private ProcessScreeningHandler Handler(IAiScoringService? scoring = null)
         => new(
@@ -200,6 +204,7 @@ public sealed class ProcessScreeningHandlerTests
             new CachedScoringService(scoring ?? new FakeAiScoringAdapter(), _cache, new AiScreeningOptions(), NullLogger<CachedScoringService>.Instance),
             _scores,
             _jobs,
+            _log,
             TimeProvider.System,
             NullLogger<ProcessScreeningHandler>.Instance);
 
@@ -294,15 +299,43 @@ public sealed class ProcessScreeningHandlerTests
     [Fact]
     public async Task Cham_lai_cung_noi_dung_thi_trung_cache()
     {
-        var (applicationId, batch) = Seed("C#, PostgreSQL", target: 2);
+        var (applicationId, batch) = Seed("C#, PostgreSQL");
         var scoring = StubScoring.Returning(AdapterNames.OpenAi, 70);
+        var handler = Handler(scoring);
+
+        await handler.HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
+        await handler.HandleAsync(new ScreeningTask(applicationId, batch.Id));
+
+        Assert.Equal(1, scoring.Calls);
+        Assert.Equal(1, _cache.Hits);
+        Assert.Equal(ScreeningJobStatus.Done, batch.Status);
+    }
+
+    [Fact]
+    public async Task Viec_giao_lai_khong_dem_hai_lan_va_khong_cham_lai()
+    {
+        var (applicationId, batch) = Seed("C#, PostgreSQL", target: 2);
+        var scoring = StubScoring.Returning(AdapterNames.Keyword, 70); // Tu khoa khong vao cache → goi lai se thay ngay
         var handler = Handler(scoring);
 
         await handler.HandleAsync(new ScreeningTask(applicationId, batch.Id));
         await handler.HandleAsync(new ScreeningTask(applicationId, batch.Id));
 
         Assert.Equal(1, scoring.Calls);
-        Assert.Equal(1, _cache.Hits);
+        Assert.Equal(1, batch.ProcessedCount);
+        Assert.Equal(ScreeningJobStatus.Running, batch.Status);
+        Assert.Single(_log.Rows);
+    }
+
+    [Fact]
+    public async Task Bo_cuoc_sau_nhieu_lan_thi_Failed_va_lo_van_ket_thuc()
+    {
+        var (applicationId, batch) = Seed("C#");
+
+        await Handler().GiveUpAsync(new ScreeningTask(applicationId, batch.Id), "loi ha tang");
+
+        Assert.Equal(ScreeningStatus.Failed, _scores.Rows[applicationId].ScreeningStatus);
+        Assert.Equal(1, batch.FailedCount);
         Assert.Equal(ScreeningJobStatus.Done, batch.Status);
     }
 }
