@@ -1,8 +1,5 @@
 # Chương 2 — Khảo sát
 
-> Bản chốt 19/12/2026 · Nhóm 3 · Tài liệu gốc của dự án: mọi yêu cầu ở `phan-tich.md` phải truy ngược
-> được về một mục trong file này. Số liệu thị trường và đối thủ đều có link nguồn đã mở ra đọc (tra cứu
-> 19/12/2026); điều nhóm tự suy luận ghi rõ là *nhận định của nhóm*.
 
 ## 2.0. Vị trí của khảo sát trong quy trình
 
@@ -30,11 +27,10 @@ gần như không được thấy điểm, không được giải thích, và d�
 | AI sàng lọc có thể thiên lệch | Amazon bỏ công cụ chấm CV vì nó tự hạ điểm CV có từ "women's", do học từ 10 năm hồ sơ chủ yếu của nam ([MIT Technology Review](https://www.technologyreview.com/2018/10/10/139858/), [Euronews/Reuters](https://www.euronews.com/2018/10/10/amazon-scraps-secret-ai-recruiting-tool-that-showed-bias-against-women)) | Không học từ dữ liệu tuyển cũ; ẩn thông tin nhân khẩu học; người ra quyết định cuối |
 | Luật coi AI tuyển dụng là rủi ro cao | Xem 2.6 | Minh bạch và bảo vệ dữ liệu là bắt buộc, không phải điểm cộng |
 
-**Vấn đề cốt lõi** (nhận định của nhóm): đối chiếu CV với JD tạo hai lãng phí đối xứng — ứng viên gửi
+**nhận định của nhóm**: đối chiếu CV với JD tạo hai lãng phí đối xứng — ứng viên gửi
 nhiều CV mà không biết mình thiếu gì; HR nhận nhiều CV mà không có cách xếp hạng có giải thích. Công cụ
 có sẵn giải một phía, thu phí, hoặc không nói cách chấm.
 
-**Giới hạn:** chưa có số liệu sơ cấp về tỷ lệ sinh viên được phản hồi; phiếu ở 2.8 sẽ đo.
 
 ## 2.2. Ý tưởng chính và phạm vi
 
@@ -42,7 +38,6 @@ có sẵn giải một phía, thu phí, hoặc không nói cách chấm.
 giải thích** được cho cả ứng viên (trước khi nộp) và HR (khi xếp hạng) cùng thấy, và CV luôn được ẩn danh
 trước khi đến AI.
 
-Quyết định đã chốt ngày 19/12/2026:
 
 | # | Quyết định | Lựa chọn |
 |---|---|---|
@@ -98,8 +93,6 @@ giải thích**, vừa **mở mã nguồn**.
   thừa nhận ATS giá rẻ thường nhiều tính năng hơn
   ([OpenCATS docs](https://opencats-documentation.readthedocs.io/en/latest/introduction.html)).
 
-**Cách kiểm chứng:** mở từng link, tìm đúng câu mô tả tính năng. Với Jobscan, tự chạy một lần miễn phí với
-CV và JD thật, chụp màn hình đưa vào phụ lục.
 
 ## 2.4. Công nghệ các sản phẩm có sẵn dùng, và dùng thế nào
 
