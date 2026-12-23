@@ -1,0 +1,46 @@
+
+== idor ==
+  dat  403  HR khac        GET    /api/jobs/{tin HR1}/applications
+  dat  403  HR khac        GET    /api/jobs/{tin HR1}/scoring-log
+  dat  403  HR khac        GET    /api/jobs/{tin HR1}/screening-jobs/latest
+  dat  403  HR khac        PATCH  /api/jobs/{tin HR1}
+  dat  403  HR khac        POST   /api/jobs/{tin HR1}/close
+  dat  403  HR khac        POST   /api/screening-jobs
+  dat  404  HR khac        GET    /api/screening-jobs/{lo HR1}
+  dat  403  HR khac        GET    /api/applications/{don UV1}
+  dat  403  HR khac        GET    /api/applications/{don UV1}/cv-file
+  dat  403  HR khac        GET    /api/applications/{don UV1}/ai-score
+  dat  403  HR khac        PATCH  /api/applications/{don UV1}/status
+  dat  403  HR khac        POST   /api/applications/{don UV1}/questions
+  dat  403  HR khac        GET    /api/applications/{don UV1}/interviews
+  dat  403  HR khac        POST   /api/applications/{don UV1}/interviews
+  dat  403  HR khac        GET    /api/interviews/{phong van HR1}/questions
+  dat  403  HR khac        PUT    /api/interviews/{phong van HR1}/questions
+  dat  403  HR khac        POST   /api/interviews/{phong van HR1}/evaluations
+  dat  403  HR khac        POST   /api/interviews/{phong van HR1}/resend-invite
+  dat  403  Ung vien khac  GET    /api/applications/{don UV1}
+  dat  403  Ung vien khac  GET    /api/applications/{don UV1}/cv-file
+  dat  403  Ung vien khac  GET    /api/applications/{don UV1}/ai-score
+  dat  404  Ung vien khac  DELETE /api/applications/{don UV1}/keep-consent
+  dat  404  Ung vien khac  DELETE /api/me/cvs/{CV UV1}
+  dat  404  Ung vien khac  PATCH  /api/me/cvs/{CV UV1}/default
+  dat  404  Ung vien khac  POST   /api/ai/score-preview
+  dat  404  Ung vien khac  POST   /api/applications
+  dat  403  Ung vien khac  GET    /api/jobs/{tin HR1}/applications
+  dat  403  Ung vien khac  GET    /api/jobs/{tin HR1}/scoring-log
+  dat  403  Ung vien khac  GET    /api/reports/preview-outcomes
+  dat  403  Ung vien khac  GET    /api/reports/dashboard
+  dat  403  Ung vien khac  GET    /api/admin/users
+  dat  403  HR thuong      GET    /api/admin/users
+  dat  401  Khong token    GET    /api/jobs/{tin HR1}/applications
+  dat  401  Khong token    GET    /api/applications/{don UV1}
+  dat  401  Khong token    GET    /api/applications/{don UV1}/cv-file
+  dat  401  Khong token    GET    /api/jobs/{tin HR1}/scoring-log
+  dat  401  Khong token    GET    /api/reports/preview-outcomes
+  dat  401  Khong token    GET    /api/me/cvs
+  -- doi chung: chu so huu phai vao duoc
+  dat  200  HR1            GET    /api/jobs/{tin HR1}/applications
+  dat  200  HR1            GET    /api/jobs/{tin HR1}/scoring-log
+  dat  200  HR1            GET    /api/applications/{don UV1}/cv-file
+  dat  200  Ung vien 1     GET    /api/applications/{don UV1}
+KET QUA: 38 phep thu cheo, 0 sai ky vong

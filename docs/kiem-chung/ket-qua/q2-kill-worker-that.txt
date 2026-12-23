@@ -1,0 +1,17 @@
+
+== hang ==
+OpenAI dang 'treo' cho api va worker
+
+== kill ==
+Lo 20 CV: HTTP 202, 20 viec. Cho 10 giay roi kill -9 Worker.
+  ngay sau khi kill: stream=20 chua xac nhan=1 | Pending/-=19, Processing/-=1
+  t=    1s  Queued | 0 | 0 | 20
+  t=   33s  Running | 1 | 0 | 20
+  t=   66s  Running | 2 | 0 | 20
+  t=   93s  Running | 3 | 0 | 20
+  t=  126s  Running | 4 | 0 | 20
+  t=  153s  Running | 5 | 0 | 20
+  t=  187s  Running | 6 | 0 | 20
+  t=  214s  Done | 20 | 0 | 20
+  ket thuc sau 214s: stream=0 chua xac nhan=0 | Scored/Keyword=20
+KET QUA: 0 viec mat hoac ket o Processing (ky vong 0)
