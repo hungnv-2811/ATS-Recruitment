@@ -11,7 +11,7 @@
 | **HR** | Chủ thể nghiệp vụ | Người của tổ chức tuyển dụng: đăng tin, quản lý ứng viên, sàng lọc, phỏng vấn |
 | Quản trị viên | Vai kỹ thuật | Quản lý tài khoản, phân quyền — không tham gia nghiệp vụ tuyển dụng |
 | Dịch vụ AI, máy chủ email | Hệ thống ngoài | AI chỉ nhận `AnonymizedCv`; email gửi đặt lại mật khẩu, lời mời phỏng vấn |
-| Bộ hẹn giờ (Worker) | Hệ thống trong | Chạy UC-13 hằng ngày |
+| Bộ hẹn giờ (Worker) | Hệ thống trong | Chạy UC-13 hằng ngày khi được bật (mặc định tắt) |
 
 ## 2. Use case chính
 
@@ -75,7 +75,7 @@ Quản trị viên
 
 ```
 Bộ hẹn giờ (Worker)
-  ├── Xoá / ẩn danh hồ sơ bị Từ chối quá thời hạn lưu trữ (UC-13, mới)
+  ├── Xoá / ẩn danh hồ sơ bị Từ chối quá thời hạn lưu trữ (UC-13, mới; mặc định tắt)
   └── Ghi nhật ký mỗi lần chấm điểm (FR-19, mới — chạy trong UC-03, UC-05)
 ```
 
@@ -159,6 +159,8 @@ chặn thao tác vì thiếu điểm AI.
   6. CV đầu tiên của ứng viên tự thành CV mặc định
 - **Luồng phụ**:
   - File > 5 MB hoặc không phải PDF/DOCX, hoặc thiếu đồng ý → báo lỗi `400`
+  - Đồng ý chỉ bắt buộc **lúc tải/tạo CV**. CV có từ trước FR-23 (`consented_at` = `NULL`) **không bị chặn**: vẫn xem trước
+    điểm, nộp đơn và được chấm như CV khác
   - File không đọc được text → cho phép nhưng `HasText = false` (cột `extracted_text` rỗng), AI sẽ không chấm được
   - Xoá CV đã dùng để nộp đơn → `409`; xoá CV mặc định → CV mới nhất còn lại thành mặc định
 - **Kết quả**: CV xuất hiện trong danh sách CV của ứng viên
@@ -319,6 +321,9 @@ Bổ sung sau khảo sát v2 (NC-12): Luật Bảo vệ dữ liệu cá nhân v�
 Bổ sung sau khảo sát bản chốt (`khao-sat.md` 2.6): Luật Bảo vệ dữ liệu cá nhân 2025 yêu cầu nhà tuyển dụng
 xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, RB10. Cài đặt: `RetentionService`, `RetentionWorker`.
 
+- **Công tắc**: `Retention:Enabled` (Docker: `RETENTION_ENABLED`), **mặc định `false`**. Khi tắt, job không sửa hay xoá dữ liệu
+  nào, kể cả hồ sơ đã rút đồng ý giữ. Khi bật, lần chạy đầu (ngay lúc Worker khởi động) ẩn danh **toàn bộ** hồ sơ đã quá
+  hạn và không hoàn tác được, nên sao lưu trước. Công tắc chỉ chặn job tự chạy; UC-12 (người dùng tự xoá) luôn chạy
 - **Tác nhân**: Bộ hẹn giờ (Worker), chạy hằng ngày
 - **Tiền điều kiện**: thời hạn cấu hình; mặc định 30 ngày sau "Từ chối", 12 tháng nếu ứng viên đã đồng ý giữ hồ sơ (QĐ-C1, `phan-tich.md` 3.9)
 - **Luồng chính**:

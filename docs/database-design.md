@@ -479,4 +479,6 @@ giá + 3 câu hỏi. Demo chạy **không cần** `OPENAI_API_KEY` (`AiProvider=
   backup (đồ án học). `cvs.file_path` chỉ chứa **tên file do hệ thống sinh** (Guid v7 + đuôi), tương
   đối với thư mục gốc; `LocalFileStorage` từ chối mọi đường dẫn tuyệt đối hoặc thoát ra ngoài gốc.
 - Database: `pg_dump` thủ công trước mỗi lần deploy demo
+- Thời hạn lưu trữ hồ sơ Từ chối (UC-13): job của Worker **mặc định tắt** (`Retention:Enabled`); bật thì ẩn danh không hoàn
+  tác được, `pg_dump` và sao lưu volume `cv-files` trước
 - PII: không log query có `full_name`, `phone`, `email` (RB3)

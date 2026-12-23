@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Hosts/ATS.Api/ATS.Api.csproj" />
+    <ProjectReference Include="../../Hosts/ATS.Worker/ATS.Worker.csproj" Aliases="worker" />
   </ItemGroup>
 
   <ItemGroup>

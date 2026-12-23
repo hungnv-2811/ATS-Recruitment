@@ -479,4 +479,4 @@ adapter được dùng, latency p95.
 Cấu hình: `AiProvider`, `OpenAI:ApiKey`, `OpenAI:Model`, `OpenAI:EmbeddingModel`, `Ai:PreviewLimitPerDay` (20),
 `Ai:BatchLimitPerDay` (5), `Ai:PreviewTimeoutSeconds` (30), `Ai:QuestionTimeoutSeconds` (45),
 `Ai:MaxApplicationsPerBatch` (500), `Ai:BreakerFailures` (3), `Ai:BreakerOpenSeconds` (60),
-`Ai:QueueReclaimSeconds` (120), `Redis:ConnectionString`, `Retention:RejectedDays` (30), `Retention:ConsentMonths` (12).
+`Ai:QueueReclaimSeconds` (120), `Redis:ConnectionString`, `Retention:Enabled` (false), `Retention:RejectedDays` (30), `Retention:ConsentMonths` (12).
