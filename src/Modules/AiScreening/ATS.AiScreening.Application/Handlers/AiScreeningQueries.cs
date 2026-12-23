@@ -82,7 +82,7 @@ public sealed class AiScreeningQueries
             return null;
         }
 
-        var cv = await _anonymizer.AnonymizeAsync(application.Cv.ExtractedText, ct).ConfigureAwait(false);
+        var cv = await _anonymizer.AnonymizeAsync(application.Cv.ExtractedText, application.Cv.Owner, ct).ConfigureAwait(false);
         return CachedScoringService.InputHash(cv, JobRequirementParser.Parse(application.Job)) == score.InputHash ? cv.Text : null;
     }
 

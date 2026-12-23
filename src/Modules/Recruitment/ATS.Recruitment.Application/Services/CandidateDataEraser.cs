@@ -14,6 +14,7 @@ namespace ATS.Recruitment.Application.Services;
 /// <item><b>CV khong don nao dung</b> → xoa han dong + file.</item>
 /// <item><b>CV da nop vao don</b> → giu dong (FK Restrict tu <c>applications</c>), xoa ten, noi dung
 /// trich xuat, duong dan; file xoa sau khi luu DB.</item>
+/// <item><b>Tin da luu, HR dang theo doi</b> → xoa han: la so thich ca nhan, to chuc khong can giu.</item>
 /// <item><b>Ho so ung vien</b> → giu dong (don tro toi), xoa ho ten, so dien thoai, dia chi.</item>
 /// <item><b>Don ung tuyen</b> → giu trang thai va moc thoi gian (lich su tuyen dung cua to chuc),
 /// xoa ghi chu HR vi la van ban tu do co the chua thong tin ca nhan.</item>
@@ -29,6 +30,8 @@ public sealed class CandidateDataEraser
     private readonly ICvRepository _cvs;
     private readonly IApplicationRepository _applications;
     private readonly IFileStorage _storage;
+    private readonly ISavedJobRepository _saved;
+    private readonly IFollowedHrRepository _followed;
     private readonly ICandidateScoringLogEraser _scoringLog;
     private readonly ILogger<CandidateDataEraser> _logger;
 
@@ -37,6 +40,8 @@ public sealed class CandidateDataEraser
         ICvRepository cvs,
         IApplicationRepository applications,
         IFileStorage storage,
+        ISavedJobRepository saved,
+        IFollowedHrRepository followed,
         ICandidateScoringLogEraser scoringLog,
         ILogger<CandidateDataEraser> logger)
     {
@@ -44,6 +49,8 @@ public sealed class CandidateDataEraser
         _cvs = cvs;
         _applications = applications;
         _storage = storage;
+        _saved = saved;
+        _followed = followed;
         _scoringLog = scoringLog;
         _logger = logger;
     }
@@ -82,6 +89,16 @@ public sealed class CandidateDataEraser
         {
             var application = await _applications.GetByIdAsync(summary.Id, ct);
             application?.EraseHrNote();
+        }
+
+        foreach (var saved in await _saved.ListByCandidateAsync(candidate.Id, ct))
+        {
+            await _saved.DeleteAsync(saved, ct);
+        }
+
+        foreach (var followed in await _followed.ListByCandidateAsync(candidate.Id, ct))
+        {
+            await _followed.DeleteAsync(followed, ct);
         }
 
         await _scoringLog.AnonymizeAsync(userId, cvs.Select(c => c.Id).ToList(), ct);

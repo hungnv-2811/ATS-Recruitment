@@ -26,4 +26,7 @@ internal sealed class NoScoreReader : IApplicationScoreReader
 internal sealed class NoOpScoringLogEraser : ICandidateScoringLogEraser
 {
     public Task AnonymizeAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default) => Task.CompletedTask;
+
+    public Task AnonymizeExpiredAsync(
+        Guid candidateUserId, Guid applicationId, Guid jobId, Guid? erasedCvId, CancellationToken ct = default) => Task.CompletedTask;
 }

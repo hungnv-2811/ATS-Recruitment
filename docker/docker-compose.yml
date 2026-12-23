@@ -136,6 +136,8 @@ services:
       # Worker lo phần nặng: sàng lọc hàng loạt (ADR-2) và sinh câu hỏi phỏng vấn (ADR-3).
       # Cùng một literal với api, không thể lệch.
       <<: *app-common
+      # UC-13: job ẩn danh hồ sơ Từ chối quá hạn lưu trữ. Mặc định tắt vì KHÔNG hoàn tác được.
+      Retention__Enabled: "${RETENTION_ENABLED:-false}"
     volumes:
       - cv-files:/app/data/cvs
     restart: unless-stopped

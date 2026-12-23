@@ -5,6 +5,7 @@ using ATS.Identity.Infrastructure.Security;
 using ATS.Persistence;
 using ATS.Recruitment.Application.Contracts;
 using ATS.Recruitment.Application.Ports;
+using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 using ATS.Recruitment.Infrastructure;
 using ATS.SharedKernel;
@@ -74,6 +75,8 @@ internal sealed class TestApp : IDisposable
     }
 
     public FakeClock Clock { get; } = new();
+
+    public IServiceScopeFactory Scopes => _root.GetRequiredService<IServiceScopeFactory>();
 
     public FakeEmailSender Email { get; } = new();
 

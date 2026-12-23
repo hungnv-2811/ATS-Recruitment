@@ -56,9 +56,10 @@ Luồng cốt lõi (một chu trình):
 | Nhóm | Chức năng |
 |---|---|
 | Tài khoản | Đăng ký/đăng nhập (Ứng viên & HR), phân quyền, quên mật khẩu, **ứng viên tự xoá tài khoản và dữ liệu cá nhân** (UC-12, NĐ 356/2025) |
-| CV của Ứng viên | Upload nhiều CV (PDF/DOCX), đặt tên, chọn CV mặc định, xóa |
-| Tin tuyển dụng | HR tạo/sửa/đóng tin; ứng viên xem, tìm kiếm, lọc |
+| CV của Ứng viên | Upload nhiều CV (PDF/DOCX) hoặc tạo CV DOCX từ biểu mẫu, đặt tên, chọn mặc định, xem/tải lại, xóa |
+| Tin tuyển dụng | HR tạo/sửa/đóng tin, đặt hạn và quyền lợi, quản lý ảnh; ứng viên tìm/lọc tin, xem quyền lợi/hạn, lưu tin, theo dõi HR và xem tin liên quan |
 | Ứng tuyển | Ứng viên chọn 1 trong các CV → nộp vào tin; xem lịch sử |
+| Quyền xem | Tin đóng chỉ xem được bởi HR chủ tin và ứng viên đã nộp; đánh giá phỏng vấn chỉ HR chủ tin xem được |
 | **AI — chấm phù hợp** | Ẩn danh CV → LLM chấm điểm 0–100 + lý do; hiển thị cho cả HR và ứng viên, luôn kèm nhãn nguồn điểm |
 | Hướng dẫn đọc điểm | Ứng viên thấy mức Khuyến nghị nộp (≥ 75) / Khớp một phần / Khớp còn ít, cảnh báo khi CV lặp từ khoá; nhắc "điểm không phải xác suất được tuyển" |
 | Sàng lọc hàng loạt | HR chạy sàng lọc AI cho toàn bộ hồ sơ của một tin (nền, theo lô) |
@@ -130,7 +131,7 @@ ATS-Recruitment/
 | File | Nội dung |
 |---|---|
 | [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt 19/12/2026: lý do tồn tại, 8 sản phẩm, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
-| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-28, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
+| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-33, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 4 quyết định lớn (ADR-1…4), đánh đổi |
 | [`docs/use-cases.md`](docs/use-cases.md) | Tác nhân, use case, sơ đồ, trạng thái |
 | [`docs/wireframes.md`](docs/wireframes.md) | Bố cục & hành vi từng màn hình, bản đồ màn hình → tuần |

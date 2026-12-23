@@ -200,6 +200,22 @@ public sealed class EfScoringLogRepository : IScoringLogRepository
         }
     }
 
+    public async Task AnonymizeForExpiredApplicationAsync(
+        Guid candidateUserId, Guid applicationId, Guid jobId, Guid? erasedCvId, CancellationToken ct = default)
+    {
+        var now = _clock.GetUtcNow();
+        var rows = await _db.Set<ScoringLogEntry>()
+            .Where(x => x.ApplicationId == applicationId
+                || (x.JobId == jobId && x.UserId == candidateUserId) // xem truoc khong co application_id
+                || (erasedCvId != null && x.CvId == erasedCvId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        foreach (var row in rows)
+        {
+            row.AnonymizeExpired(candidateUserId, now);
+        }
+    }
+
     public async Task<(IReadOnlyList<ScoringLogEntry> Items, int Total)> ListByJobAsync(Guid jobId, int page, int pageSize, CancellationToken ct = default)
     {
         var query = _db.Set<ScoringLogEntry>().AsNoTracking().Where(x => x.JobId == jobId);

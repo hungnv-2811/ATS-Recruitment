@@ -132,7 +132,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
             return "CV khong trich duoc chu (file scan/anh) — HR doc CV truc tiep.";
         }
 
-        var anonymized = await _anonymizer.AnonymizeAsync(application.Cv.ExtractedText, ct).ConfigureAwait(false);
+        var anonymized = await _anonymizer.AnonymizeAsync(application.Cv.ExtractedText, application.Cv.Owner, ct).ConfigureAwait(false);
         var jd = JobRequirementParser.Parse(application.Job);
         var outcome = await _scoring.ScoreAsync(anonymized, jd, ct).ConfigureAwait(false);
 

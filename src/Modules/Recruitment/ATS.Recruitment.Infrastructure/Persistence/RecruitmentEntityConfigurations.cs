@@ -80,10 +80,33 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.Property(j => j.Location).HasMaxLength(Job.LocationMaxLength).IsRequired();
         builder.Property(j => j.EmploymentType).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(j => j.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(j => j.ImagePath).HasMaxLength(500);
         builder.Ignore(j => j.IsOpen);
 
         builder.HasIndex(j => j.HrOwnerId);
         builder.HasIndex(j => j.Status);
+    }
+}
+
+internal sealed class SavedJobConfiguration : IEntityTypeConfiguration<SavedJob>
+{
+    public void Configure(EntityTypeBuilder<SavedJob> builder)
+    {
+        builder.ToTable("saved_jobs", AtsDbContext.RecruitmentSchema);
+        builder.HasKey(s => new { s.CandidateId, s.JobId });
+        builder.HasOne<Candidate>().WithMany().HasForeignKey(s => s.CandidateId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Job>().WithMany().HasForeignKey(s => s.JobId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class FollowedHrConfiguration : IEntityTypeConfiguration<FollowedHr>
+{
+    public void Configure(EntityTypeBuilder<FollowedHr> builder)
+    {
+        builder.ToTable("followed_hrs", AtsDbContext.RecruitmentSchema);
+        builder.HasKey(f => new { f.CandidateId, f.HrProfileId });
+        builder.HasOne<Candidate>().WithMany().HasForeignKey(f => f.CandidateId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<HrProfile>().WithMany().HasForeignKey(f => f.HrProfileId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

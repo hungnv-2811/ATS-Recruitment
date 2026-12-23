@@ -38,7 +38,7 @@ builder.Services.Configure<ScreeningWorkerOptions>(
 builder.Services.AddHostedService<ScreeningWorker>();
 builder.Services.Configure<RetentionWorkerOptions>(
     builder.Configuration.GetSection(RetentionWorkerOptions.SectionName));
-builder.Services.AddHostedService<RetentionWorker>();              // UC-13: chay hang ngay
+builder.Services.AddHostedService<RetentionWorker>();              // UC-13: hang ngay, mac dinh TAT (Retention:Enabled)
 
 var host = builder.Build();
 

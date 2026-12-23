@@ -11,7 +11,7 @@
 | **HR** | Chủ thể nghiệp vụ | Người của tổ chức tuyển dụng: đăng tin, quản lý ứng viên, sàng lọc, phỏng vấn |
 | Quản trị viên | Vai kỹ thuật | Quản lý tài khoản, phân quyền — không tham gia nghiệp vụ tuyển dụng |
 | Dịch vụ AI, máy chủ email | Hệ thống ngoài | AI chỉ nhận `AnonymizedCv`; email gửi đặt lại mật khẩu, lời mời phỏng vấn |
-| Bộ hẹn giờ (Worker) | Hệ thống trong | Chạy UC-13 hằng ngày |
+| Bộ hẹn giờ (Worker) | Hệ thống trong | Chạy UC-13 hằng ngày khi được bật (mặc định tắt) |
 
 ## 2. Use case chính
 
@@ -23,11 +23,15 @@
   ├── Quên mật khẩu → nhận email đặt lại (token hết hạn 30 phút, dùng 1 lần)
   ├── Quản lý CV (nhiều CV cùng lúc)
   │     ├── Upload CV mới (PDF/DOCX), đặt tên lúc tải, đồng ý xử lý dữ liệu (FR-23, mới)
+  │     ├── Tạo CV ngay trên trang (UC-15, FR-33)
   │     ├── Chọn CV mặc định
+  │     ├── Xem / tải lại CV của mình
   │     └── Xóa CV
   ├── Xem danh sách tin tuyển dụng
-  │     └── Tìm kiếm, lọc theo vị trí / kỹ năng
-  ├── Xem chi tiết tin
+  │     └── Tìm theo từ khoá, lọc theo địa điểm / hình thức
+  ├── Xem chi tiết tin (kèm việc làm liên quan)
+  ├── Lưu / bỏ lưu tin, xem "Tin đã lưu"
+  ├── Theo dõi / bỏ theo dõi HR đăng tin, xem "HR đang theo dõi" và tin đang mở của họ
   ├── ⭐ Ứng tuyển: chọn 1 trong các CV → nộp
   │     └── AI chấm % phù hợp trước khi nộp (xem để cân nhắc) — UC-05
   ├── Xem lịch sử ứng tuyển
@@ -41,7 +45,8 @@
 ```
 HR
   ├── Đăng nhập / quên mật khẩu
-  ├── Đăng / sửa / đóng tin tuyển dụng
+  ├── Đăng / sửa / đóng tin tuyển dụng (kèm hạn ứng tuyển, quyền lợi — không bắt buộc)
+  ├── Tải lên / thay / xoá ảnh của tin mình (máy chủ xoá EXIF/GPS trước khi lưu)
   ├── Xem danh sách ứng viên đã nộp vào tin mình quản lý
   │     └── Xem điểm AI (nếu đã chấm) — xếp hạng theo điểm
   ├──  Khởi chạy sàng lọc AI cho tin (nền, hàng loạt)
@@ -70,7 +75,7 @@ Quản trị viên
 
 ```
 Bộ hẹn giờ (Worker)
-  ├── Xoá / ẩn danh hồ sơ bị Từ chối quá thời hạn lưu trữ (UC-13, mới)
+  ├── Xoá / ẩn danh hồ sơ bị Từ chối quá thời hạn lưu trữ (UC-13, mới; mặc định tắt)
   └── Ghi nhật ký mỗi lần chấm điểm (FR-19, mới — chạy trong UC-03, UC-05)
 ```
 
@@ -96,6 +101,11 @@ graph LR
 
     Candidate --> UC12[UC-12 Xoá tài khoản]
     Timer[Bộ hẹn giờ] --> UC13[UC-13 Xoá hồ sơ hết hạn]
+    Candidate --> UC15[UC-15 Tạo CV trên trang]
+    Candidate --> UC16[UC-16 Xem, lưu tin, tin liên quan]
+    Candidate --> UC17[UC-17 Theo dõi HR]
+    HR --> UC18[UC-18 Quản lý ảnh tin]
+    Candidate --> UC19[UC-19 Xem hồ sơ đã nộp, tin đã đóng]
 
     UC2 -.gọi.-> UC10[AI chấm phù hợp]
     UC5 -.gọi.-> UC10
@@ -149,6 +159,8 @@ chặn thao tác vì thiếu điểm AI.
   6. CV đầu tiên của ứng viên tự thành CV mặc định
 - **Luồng phụ**:
   - File > 5 MB hoặc không phải PDF/DOCX, hoặc thiếu đồng ý → báo lỗi `400`
+  - Đồng ý chỉ bắt buộc **lúc tải/tạo CV**. CV có từ trước FR-23 (`consented_at` = `NULL`) **không bị chặn**: vẫn xem trước
+    điểm, nộp đơn và được chấm như CV khác
   - File không đọc được text → cho phép nhưng `HasText = false` (cột `extracted_text` rỗng), AI sẽ không chấm được
   - Xoá CV đã dùng để nộp đơn → `409`; xoá CV mặc định → CV mới nhất còn lại thành mặc định
 - **Kết quả**: CV xuất hiện trong danh sách CV của ứng viên
@@ -158,7 +170,7 @@ chặn thao tác vì thiếu điểm AI.
 - **Yêu cầu** (`phan-tich.md`): FR-07
 
 - **Tác nhân**: Ứng viên
-- **Tiền điều kiện**: Đã đăng nhập, có ít nhất 1 CV, tin đang mở
+- **Tiền điều kiện**: Đã đăng nhập, có ít nhất 1 CV, tin đang mở và chưa quá hạn (hết ngày hạn, giờ Việt Nam)
 - **Luồng chính**:
   1. Ứng viên xem chi tiết tin
   2. Bấm "Ứng tuyển"
@@ -172,6 +184,7 @@ chặn thao tác vì thiếu điểm AI.
     muốn thay CV không": phase 1 chưa làm đổi CV của đơn đã nộp — đơn có thể đã được AI chấm
     theo CV cũ.*
   - Chưa có CV → chuyển sang màn upload CV trước
+  - Tin quá hạn → trang chi tiết báo hết hạn, không cho nộp; gọi thẳng API → `400`
   - Yêu cầu chấm AI lỗi (Redis/AiScreening sập) → đơn **vẫn được lưu**, hiện `ScreeningStatus = Pending` (RB9)
 - **Kết quả**: có bản ghi Application mới, ứng viên nhìn thấy điểm và tóm tắt AI
 
@@ -221,7 +234,7 @@ chặn thao tác vì thiếu điểm AI.
 - **Yêu cầu** (`phan-tich.md`): FR-06, FR-19, FR-22, FR-27, FR-28 · NFR-06, NFR-07, NFR-10
 
 - **Tác nhân**: Ứng viên
-- **Tiền điều kiện**: Đăng nhập, đã có CV
+- **Tiền điều kiện**: Đăng nhập, đã có CV, tin đang mở và chưa quá hạn (quá hạn → `404`)
 - **Kiểu gọi**: **ĐỒNG BỘ** — `POST /api/ai/score-preview` trả thẳng `200 OK`, timeout cứng
   30 giây. Đây là **ngoại lệ có chủ đích** của ADR-2 (sàng lọc lô thì bất đồng bộ), vì đây chỉ
   là một cặp CV↔JD và giá trị của nó nằm ở chỗ trả lời ngay trên màn hình. Lý do đầy đủ ở
@@ -285,6 +298,8 @@ Bổ sung sau khảo sát v2 (NC-12): Luật Bảo vệ dữ liệu cá nhân v�
      - `candidates`: xoá họ tên, điện thoại, địa chỉ
      - `cvs`: CV chưa nộp → xoá dòng; CV đã nộp → giữ dòng, xoá tên, nội dung trích xuất, đường dẫn
      - `applications`: giữ trạng thái + thời điểm, xoá ghi chú HR
+     - `saved_jobs`: xoá hết tin đã lưu
+     - `followed_hrs`: xoá hết HR đang theo dõi
      - vô hiệu mọi token đặt lại mật khẩu
   4. Sau khi lưu xong mới xoá file CV trên đĩa
   5. Trả số CV và số hồ sơ đã xử lý; giao diện đăng xuất ngay
@@ -306,12 +321,18 @@ Bổ sung sau khảo sát v2 (NC-12): Luật Bảo vệ dữ liệu cá nhân v�
 Bổ sung sau khảo sát bản chốt (`khao-sat.md` 2.6): Luật Bảo vệ dữ liệu cá nhân 2025 yêu cầu nhà tuyển dụng
 xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, RB10. Cài đặt: `RetentionService`, `RetentionWorker`.
 
+- **Công tắc**: `Retention:Enabled` (Docker: `RETENTION_ENABLED`), **mặc định `false`**. Khi tắt, job không sửa hay xoá dữ liệu
+  nào, kể cả hồ sơ đã rút đồng ý giữ. Khi bật, lần chạy đầu (ngay lúc Worker khởi động) ẩn danh **toàn bộ** hồ sơ đã quá
+  hạn và không hoàn tác được, nên sao lưu trước. Công tắc chỉ chặn job tự chạy; UC-12 (người dùng tự xoá) luôn chạy
 - **Tác nhân**: Bộ hẹn giờ (Worker), chạy hằng ngày
 - **Tiền điều kiện**: thời hạn cấu hình; mặc định 30 ngày sau "Từ chối", 12 tháng nếu ứng viên đã đồng ý giữ hồ sơ (QĐ-C1, `phan-tich.md` 3.9)
 - **Luồng chính**:
   1. Tìm các `Application` ở trạng thái **Từ chối** có thời điểm chuyển trạng thái cũ hơn thời hạn áp dụng cho hồ sơ đó (30 ngày, hoặc 12 tháng nếu có đồng ý chưa bị rút)
   2. Với mỗi hồ sơ: xoá ghi chú HR; với CV chỉ dùng cho hồ sơ này và ứng viên không còn dùng → xoá nội
      dung trích xuất và file như UC-12; giữ trạng thái, thời điểm, điểm AI (đã sinh từ `AnonymizedCv`)
+     Cùng lần đó, ở `scoring_logs` (giữ dòng, QĐ-D6) đặt `cv_id`, `application_id` = `NULL` và `user_id` = `NULL` nếu là
+     ứng viên (id HR chạy lô được giữ) cho: dòng của đơn, dòng ứng viên xem trước cho đúng tin đó, và mọi dòng của CV bị
+     xoá nội dung. Xem trước **tin khác** bằng CV còn giữ thì không đụng
   3. Lưu một lần; sau khi lưu mới xoá file trên đĩa
   4. Ghi log số hồ sơ đã xử lý
 - **Luồng phụ**:
@@ -336,6 +357,169 @@ xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, R
   - Chọn "Không nêu lý do cụ thể" → email không có dòng lý do
   - Hồ sơ đã ẩn danh (UC-13) hoặc ứng viên đã xoá tài khoản (UC-12) → không gửi
 - **Không làm**: hẹn giờ gửi email. Từ chối là trạng thái cuối nên hoãn gửi không giúp hoàn tác
+
+### UC-15: Ứng viên tạo CV trên trang (mới, 24/12/2026)
+
+- **Yêu cầu** (`phan-tich.md`): FR-33
+- **Tác nhân**: Ứng viên
+- **Tiền điều kiện**: Đã đăng nhập
+- **Luồng chính**:
+  1. Ứng viên mở "CV của tôi" → "Tạo CV trực tiếp"
+  2. Điền: tên gợi nhớ, họ tên, email, điện thoại (bắt buộc); ngày sinh, địa chỉ, mục tiêu; các mục học vấn và
+     kinh nghiệm; kỹ năng và chứng chỉ (mỗi dòng một mục)
+  3. Máy chủ kiểm dữ liệu, sinh DOCX tiếng Việt, rồi đi **đúng luồng lưu của UC-01** (lưu file, trích văn bản,
+     CV đầu tiên thành mặc định)
+  4. CV hiện trong danh sách: chấm thử, nộp đơn, đặt mặc định, tải về, xoá như CV tải lên
+- **Luồng phụ**:
+  - Thiếu trường bắt buộc, quá độ dài, quá số mục, ký tự không chứa được trong XML, email/điện thoại/ngày sinh
+    sai → `400` kèm tên trường; không tạo CV; form giữ nguyên nội dung đang điền
+  - Email chỉ gồm chữ, số, `. _ + -`; điện thoại là số Việt Nam (`0…` hoặc `+84…`) — đây là các dạng bộ ẩn danh
+    gỡ được trọn vẹn
+- **Giới hạn đã biết**:
+  - Không lưu nháp (rời trang là mất), không sửa CV đã tạo, một bố cục duy nhất, chỉ DOCX nên không xem trước
+    trong trình duyệt (tải về để xem)
+  - Ẩn danh gỡ họ tên, email, điện thoại, địa chỉ, ngày sinh ở phần liên hệ **và các lần viết lại** trong ô tự
+    do. Ẩn danh bằng luật không bảo đảm hết (ví dụ tên người khác trong mô tả, tên trường không có từ khoá) —
+    danh sách giới hạn ở `ai-integration.md` mục 3, chung với CV tải lên
+- **Kết quả**: một CV DOCX; dữ liệu form không được lưu riêng
+
+### UC-16: Ứng viên xem tin, lưu tin và mở tin liên quan
+
+- **Yêu cầu** (`phan-tich.md`): FR-05, FR-29, FR-30
+- **Tác nhân**: Khách chưa đăng nhập, Ứng viên; HR chủ tin xem tin nháp/đóng của mình
+- **Luồng chính**:
+  1. Người dùng tìm/lọc danh sách tin đang mở, chưa quá hạn; mở trang chi tiết để xem mô tả, yêu cầu, quyền lợi, hạn và ảnh nếu có.
+  2. Ứng viên lưu/bỏ lưu tin; trang “Tin đã lưu” giữ cả tin đóng/hết hạn nhưng chỉ cho xem nội dung khi còn quyền.
+  3. Hệ thống gợi ý tin liên quan còn mở, chưa quá hạn (trang chi tiết hiện 5, API cho tối đa 20), xếp theo hình thức, địa điểm và từ khoá; không gọi AI.
+  4. HR xem được bản nháp/đóng của chính mình; ứng viên chỉ xem tin đóng nếu đã nộp đơn vào tin đó.
+- **Luồng phụ**: tin quá hạn không xuất hiện ở danh sách công khai, không nhận đơn; tin đã lưu nhưng không đủ quyền xem trả trạng thái hạn chế, không lộ nội dung.
+
+### UC-17: Ứng viên theo dõi HR và xem tin của HR đó
+
+- **Yêu cầu** (`phan-tich.md`): FR-31
+- **Tác nhân**: Ứng viên
+- **Luồng chính**: từ chi tiết tin lấy HR đăng tin → theo dõi/bỏ theo dõi → mở danh sách HR đang theo dõi và xem trang tin mở, chưa quá hạn của họ.
+- **Kết quả**: quan hệ theo dõi được lưu; hệ thống không gửi email/thông báo khi HR đăng tin.
+
+### UC-18: HR quản lý ảnh tin tuyển dụng
+
+- **Yêu cầu** (`phan-tich.md`): FR-32
+- **Tác nhân**: HR chủ tin
+- **Luồng chính**: chọn PNG/JPEG/WebP tối đa 2 MB → máy chủ kiểm cấu trúc file thật và chỉ giữ các đoạn dữ liệu cho phép để bỏ EXIF/GPS, XMP, comment (không giải mã hay nén lại điểm ảnh) → gắn ảnh hoặc thay ảnh hiện tại ở trang sửa tin; HR có thể xoá ảnh.
+- **Luồng phụ**: sai định dạng/nội dung/kích thước → từ chối; tin đã đóng chỉ còn xoá được ảnh; ảnh tin đóng không công khai; chỉ HR chủ tin được tải/thay/xoá.
+
+### UC-19: Xem tin đã đóng đã nộp và xem lịch phỏng vấn không lộ đánh giá
+
+- **Yêu cầu** (`phan-tich.md`): FR-05, FR-08
+- **Tác nhân**: Ứng viên đã nộp vào tin, HR chủ tin
+- **Luồng chính**: ứng viên mở lịch sử ứng tuyển → xem chi tiết tin đã đóng mình từng nộp. Lịch buổi phỏng vấn lấy được qua `GET /api/applications/{id}/interviews`; web hiện lịch (giờ, hình thức, địa chỉ/link, người phỏng vấn) ngay trong "Hồ sơ đã nộp".
+- **Quyền riêng tư**: API trả `Evaluation = null` cho ứng viên; chỉ HR chủ tin đọc đánh giá. Ứng viên vẫn xem trạng thái hồ sơ của mình.
+
+UC-16, UC-17 — xem, lưu, theo dõi:
+
+```mermaid
+sequenceDiagram
+    actor C as Ứng viên
+    participant W as ATS.Web
+    participant A as ATS.Api
+    participant S as JobService
+    participant DB as PostgreSQL
+    C->>W: Mở chi tiết tin
+    W->>A: GET /api/jobs/{id}
+    A->>S: GetAsync
+    S->>DB: Đọc tin, kiểm quyền xem
+    A-->>W: 200 JobDto hoặc 404
+    W->>A: GET /api/jobs/{id}/related?take=5
+    A->>S: RelatedAsync
+    S->>DB: Đọc tin Open, chưa quá hạn
+    S->>S: Xếp theo hình thức, địa điểm, từ khoá
+    A-->>W: Tối đa 5 tin
+    W->>A: GET /api/jobs/{id}/hr
+    A-->>W: HR đăng tin
+    C->>W: Bấm lưu tin
+    W->>A: PUT /api/me/saved-jobs/{jobId}
+    A->>S: SaveAsync
+    S->>DB: Ghi saved_jobs (gọi lại không nhân đôi)
+    A-->>W: 204
+    C->>W: Bấm theo dõi HR
+    W->>A: PUT /api/me/followed-hrs/{hrId}
+    A->>S: FollowHrAsync
+    S->>DB: Ghi followed_hrs
+    A-->>W: 204
+```
+
+UC-19 — tin đã đóng và lịch phỏng vấn:
+
+```mermaid
+sequenceDiagram
+    actor C as Ứng viên
+    actor H as HR chủ tin
+    participant W as ATS.Web
+    participant A as ATS.Api
+    participant DB as PostgreSQL
+    C->>W: Từ "Hồ sơ đã nộp" mở tin đã đóng
+    W->>A: GET /api/jobs/{id}
+    A->>DB: Tin Closed, người gọi có đơn vào tin?
+    A-->>W: 200 (không có đơn thì 404)
+    C->>W: Mở "Hồ sơ đã nộp"
+    W->>A: GET /api/applications/{id}/interviews
+    A->>DB: Đơn của người gọi? Đọc interviews
+    A-->>W: Lịch hẹn, evaluation = null
+    H->>W: Nhập đánh giá
+    W->>A: POST /api/interviews/{id}/evaluations
+    A->>DB: Kiểm HR chủ tin, ghi evaluations
+    A-->>W: 201
+```
+
+UC-15 — tạo CV:
+
+```mermaid
+sequenceDiagram
+    actor C as Ứng viên
+    participant W as ATS.Web
+    participant A as ATS.Api
+    participant S as CvService
+    participant F as FileStorage
+    participant DB as PostgreSQL
+    C->>W: Điền biểu mẫu tạo CV
+    W->>A: POST /api/me/cvs/form
+    A->>S: CreateAsync
+    S->>S: CvForm.Normalize kiểm dữ liệu
+    alt dữ liệu sai
+        A-->>W: 400 kèm tên trường
+    else hợp lệ
+        S->>S: ICvDocumentWriter sinh DOCX
+        S->>F: Lưu file (đi luồng UC-01)
+        S->>S: Trích văn bản
+        S->>DB: Ghi cvs
+        A-->>W: 201 CvDto
+    end
+```
+
+UC-18 — ảnh tin:
+
+```mermaid
+sequenceDiagram
+    actor H as HR chủ tin
+    participant W as ATS.Web
+    participant A as ATS.Api
+    participant S as JobService
+    participant F as FileStorage
+    participant DB as PostgreSQL
+    H->>W: Chọn ảnh ở trang sửa tin
+    W->>A: PUT /api/jobs/{id}/image
+    A->>S: SetImageAsync
+    S->>DB: Tin có thuộc HR này?
+    S->>S: Giới hạn 2 MB, JobImage.Clean bỏ metadata (không nén lại điểm ảnh)
+    alt không hợp lệ hoặc tin đã đóng
+        A-->>W: Lỗi, ảnh cũ giữ nguyên
+    else hợp lệ
+        S->>F: Lưu ảnh đã lọc
+        S->>DB: Cập nhật jobs.image_path
+        S->>F: Xoá ảnh cũ (nếu có)
+        A-->>W: 204
+    end
+```
 
 ## 7. Ràng buộc và phi chức năng
 

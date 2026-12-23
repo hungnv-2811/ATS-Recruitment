@@ -75,7 +75,7 @@ public sealed class ApplicationService : IApplicationService
 
         // Rang buoc 1 (database-design muc 3): CV phai thuoc dung ung vien nop don.
         var cv = await _cvs.GetByIdAsync(request.CvId, ct);
-        if (cv is null || cv.CandidateId != candidate.Id)
+        if (cv is null || cv.CandidateId != candidate.Id || cv.IsErased)
         {
             return Result.Failure<ApplicationDto>(Error.NotFound("Khong tim thay CV."));
         }
@@ -86,7 +86,7 @@ public sealed class ApplicationService : IApplicationService
             return Result.Failure<ApplicationDto>(Error.NotFound("Khong tim thay tin tuyen dung."));
         }
 
-        if (!job.IsOpen)
+        if (!job.IsAcceptingApplications(_clock.GetUtcNow()))
         {
             return Result.Failure<ApplicationDto>(Error.Validation("Tin nay khong con nhan ho so."));
         }
@@ -292,25 +292,7 @@ public sealed class ApplicationService : IApplicationService
             return Result.Failure<CvFile>(Error.NotFound("Khong tim thay CV."));
         }
 
-        if (cv.IsErased)
-        {
-            return Result.Failure<CvFile>(Error.NotFound("Ung vien da xoa CV nay theo yeu cau xoa du lieu ca nhan."));
-        }
-
-        Stream content;
-        try
-        {
-            content = await _storage.ReadAsync(cv.FilePath, ct);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return Result.Failure<CvFile>(Error.NotFound("File CV khong con tren may chu."));
-        }
-
-        var contentType = cv.FileType == "pdf"
-            ? "application/pdf"
-            : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-        return new CvFile(content, contentType, $"{SafeFileName(cv.Name)}.{cv.FileType}");
+        return await CvFiles.OpenAsync(_storage, cv, ct);
     }
 
     public async Task<Result> ChangeStatusAsync(Guid hrUserId, Guid applicationId, ChangeStatusRequest request, CancellationToken ct = default)
@@ -417,13 +399,6 @@ public sealed class ApplicationService : IApplicationService
         => Enum.TryParse(value?.Trim(), ignoreCase: true, out parsed)
            && Enum.IsDefined(parsed)
            && !int.TryParse(value, out _);
-
-    private static string SafeFileName(string name)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var cleaned = new string(name.Select(ch => invalid.Contains(ch) || ch == '"' ? '_' : ch).ToArray()).Trim();
-        return cleaned.Length == 0 ? "cv" : cleaned;
-    }
 
     private static ApplicationDto ToDto(JobApplication a, Job? job, string? cvName, ApplicationAiScore? score) => new(
         a.Id,

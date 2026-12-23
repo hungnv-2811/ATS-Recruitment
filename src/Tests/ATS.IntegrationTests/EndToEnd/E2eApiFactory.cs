@@ -4,6 +4,7 @@ using System.Text.Json;
 using ATS.AiScreening.Application.Abstractions;
 using ATS.AiScreening.Domain.Ports;
 using ATS.Persistence;
+using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 using ATS.Recruitment.Infrastructure.Shared;
 using ATS.SharedKernel.Ports;

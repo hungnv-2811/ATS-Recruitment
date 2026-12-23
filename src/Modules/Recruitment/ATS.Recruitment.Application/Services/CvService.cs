@@ -14,9 +14,12 @@ public sealed class CvService : ICvService
     private readonly IApplicationRepository _applications;
     private readonly IFileStorage _storage;
     private readonly ICvTextExtractor _extractor;
+    private readonly ICvDocumentWriter _writer;
     private readonly IUnitOfWork _uow;
     private readonly TimeProvider _clock;
     private readonly ILogger<CvService> _logger;
+
+    private const string ConsentRequired = "Can dong y cho xu ly du lieu trong CV truoc khi tai len.";
 
     public CvService(
         ICandidateRepository candidates,
@@ -24,6 +27,7 @@ public sealed class CvService : ICvService
         IApplicationRepository applications,
         IFileStorage storage,
         ICvTextExtractor extractor,
+        ICvDocumentWriter writer,
         IUnitOfWork uow,
         TimeProvider clock,
         ILogger<CvService> logger)
@@ -33,6 +37,7 @@ public sealed class CvService : ICvService
         _applications = applications;
         _storage = storage;
         _extractor = extractor;
+        _writer = writer;
         _uow = uow;
         _clock = clock;
         _logger = logger;
@@ -47,7 +52,8 @@ public sealed class CvService : ICvService
         }
 
         var cvs = await _cvs.ListByCandidateAsync(candidate.Id, ct);
-        return Result.Success<IReadOnlyList<CvDto>>(cvs.Select(ToDto).ToList());
+        // CV da bi xoa noi dung (UC-13) chi con la dong cho don cu tro toi — khong con la CV dung duoc.
+        return Result.Success<IReadOnlyList<CvDto>>(cvs.Where(c => !c.IsErased).Select(ToDto).ToList());
     }
 
     public async Task<Result<CvDto>> UploadAsync(Guid candidateUserId, UploadCvCommand command, CancellationToken ct = default)
@@ -61,7 +67,7 @@ public sealed class CvService : ICvService
 
         if (!command.Consent)
         {
-            return Result.Failure<CvDto>(Error.Validation("Can dong y cho xu ly du lieu trong CV truoc khi tai len."));
+            return Result.Failure<CvDto>(Error.Validation(ConsentRequired));
         }
 
         var fileType = Cv.NormalizeFileType(command.FileName);
@@ -120,6 +126,28 @@ public sealed class CvService : ICvService
         }
 
         return ToDto(cv);
+    }
+
+    public async Task<Result<CvDto>> CreateAsync(Guid candidateUserId, CvForm form, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+
+        // Kiem truoc khi sinh file: khong dong y thi khong xu ly gi.
+        if (!form.Consent)
+        {
+            return Result.Failure<CvDto>(Error.Validation(ConsentRequired));
+        }
+
+        var valid = form.Normalize(DateOnly.FromDateTime(_clock.GetUtcNow().DateTime));
+        if (valid.IsFailure)
+        {
+            return Result.Failure<CvDto>(valid.Error);
+        }
+
+        // Di qua dung luong upload: luu file, trich text, mac dinh — khong co loai CV rieng.
+        var docx = _writer.WriteDocx(valid.Value);
+        using var content = new MemoryStream(docx, writable: false);
+        return await UploadAsync(candidateUserId, new UploadCvCommand(valid.Value.Name, "cv.docx", docx.Length, content, form.Consent), ct);
     }
 
     public async Task<Result> DeleteAsync(Guid candidateUserId, Guid cvId, CancellationToken ct = default)
@@ -182,6 +210,14 @@ public sealed class CvService : ICvService
         return Result.Success();
     }
 
+    public async Task<Result<CvFile>> GetFileAsync(Guid candidateUserId, Guid cvId, CancellationToken ct = default)
+    {
+        var owned = await GetOwnedAsync(candidateUserId, cvId, ct);
+        return owned.IsFailure
+            ? Result.Failure<CvFile>(owned.Error)
+            : await CvFiles.OpenAsync(_storage, owned.Value, ct);
+    }
+
     internal static CvDto ToDto(Cv cv) => new(
         cv.Id,
         cv.Name,
@@ -202,7 +238,7 @@ public sealed class CvService : ICvService
         var cv = await _cvs.GetByIdAsync(cvId, ct);
 
         // CV cua nguoi khac: tra NotFound, khong xac nhan la CV do ton tai.
-        return cv is null || cv.CandidateId != candidate.Id
+        return cv is null || cv.CandidateId != candidate.Id || cv.IsErased
             ? Result.Failure<Cv>(Error.NotFound("Khong tim thay CV."))
             : cv;
     }
@@ -231,6 +267,40 @@ public sealed class CvService : ICvService
         {
             _logger.LogWarning(ex, "Khong xoa duoc file CV {Path}.", path);
         }
+    }
+}
+
+/// <summary>Mo file CV goc — goi SAU khi da kiem quyen.</summary>
+internal static class CvFiles
+{
+    public static async Task<Result<CvFile>> OpenAsync(IFileStorage storage, Cv cv, CancellationToken ct)
+    {
+        if (cv.IsErased)
+        {
+            return Result.Failure<CvFile>(Error.NotFound("Ung vien da xoa CV nay theo yeu cau xoa du lieu ca nhan."));
+        }
+
+        Stream content;
+        try
+        {
+            content = await storage.ReadAsync(cv.FilePath, ct);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return Result.Failure<CvFile>(Error.NotFound("File CV khong con tren may chu."));
+        }
+
+        var contentType = cv.FileType == "pdf"
+            ? "application/pdf"
+            : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        return new CvFile(content, contentType, $"{SafeFileName(cv.Name)}.{cv.FileType}");
+    }
+
+    private static string SafeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(name.Select(ch => invalid.Contains(ch) || ch == '"' ? '_' : ch).ToArray()).Trim();
+        return cleaned.Length == 0 ? "cv" : cleaned;
     }
 }
 

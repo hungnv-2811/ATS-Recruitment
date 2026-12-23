@@ -18,24 +18,64 @@ public sealed record JobDto(
     string Status,
     DateTimeOffset? PostedAt,
     DateTimeOffset? ClosedAt,
-    int ApplicationCount);
+    int ApplicationCount,
+    string? Benefits,
+    DateOnly? Deadline,
+    bool IsExpired,
+    string? ImageVersion = null);
 
 /// <param name="Publish">true = dang ngay (Open), false = luu nhap (Draft).</param>
+/// <param name="Deadline">Ngay cuoi nhan ho so (gio Viet Nam); null = khong han.</param>
 public sealed record CreateJobRequest(
     string Title,
     string Description,
     string? Requirements,
     string? Location,
     string EmploymentType,
-    bool Publish);
+    bool Publish,
+    string? Benefits = null,
+    DateOnly? Deadline = null);
 
-/// <summary>Truong null = giu nguyen.</summary>
+/// <summary>Truong null = giu nguyen. <c>Benefits</c> rong = xoa; xoa han thi gui <c>ClearDeadline = true</c>.</summary>
 public sealed record UpdateJobRequest(
     string? Title,
     string? Description,
     string? Requirements,
     string? Location,
-    string? EmploymentType);
+    string? EmploymentType,
+    string? Benefits = null,
+    DateOnly? Deadline = null,
+    bool ClearDeadline = false);
+
+/// <summary>
+/// Mot tin trong danh sach da luu: chi thong tin the, KHONG co mo ta/yeu cau/quyen loi vi tin co the da dong.
+/// </summary>
+/// <param name="CanView">false = tin da dong va ung vien chua nop: khong mo duoc trang chi tiet.</param>
+public sealed record SavedJobDto(
+    Guid JobId,
+    string Title,
+    string Location,
+    string EmploymentType,
+    string Status,
+    DateOnly? Deadline,
+    bool IsExpired,
+    bool CanView,
+    DateTimeOffset SavedAt,
+    string? ImageVersion = null);
+
+/// <summary>HR dang tin, cho ung vien. <c>HrId</c> = HrProfile.Id — khong lo user id hay email.</summary>
+public sealed record JobHrDto(Guid HrId, string FullName, bool IsFollowed);
+
+public sealed record FollowedHrDto(Guid HrId, string FullName, DateTimeOffset FollowedAt);
+
+/// <summary>Mot tin dang nhan ho so cua HR dang theo doi.</summary>
+public sealed record FollowedHrJobDto(Guid HrId, JobDto Job);
+
+/// <summary>Anh tai len, da tach khoi IFormFile.</summary>
+public sealed record UploadJobImageCommand(long Length, Stream Content);
+
+/// <param name="Version">Doi moi lan thay anh — dung lam ETag.</param>
+public sealed record JobImageFile(Stream Content, string ContentType, string Version);
 
 public sealed record JobSearchQuery(
     string? Search,

@@ -38,15 +38,24 @@ public sealed record JobSnapshot(
     string Title,
     string Description,
     string Requirements,
-    string Status);
+    string Status,
+    bool IsExpired = false);
 
 /// <param name="CandidateUserId">Id trong identity.users cua ung vien so huu CV.</param>
 /// <param name="ExtractedText">Rong neu khong doc duoc file (van cho apply — weekly-plan muc rui ro).</param>
+/// <param name="OwnerFullName">Ho ten tren ho so; cung cac truong Owner* chi de ben nhan GO khoi CV truoc khi gui AI.</param>
+/// <param name="OwnerEmail">Email dang nhap.</param>
+/// <param name="OwnerPhone">Dien thoai tren ho so, neu co.</param>
+/// <param name="OwnerAddress">Dia chi tren ho so, neu co.</param>
 public sealed record CvSnapshot(
     Guid CvId,
     Guid CandidateUserId,
     string Name,
-    string ExtractedText);
+    string ExtractedText,
+    string? OwnerFullName = null,
+    string? OwnerEmail = null,
+    string? OwnerPhone = null,
+    string? OwnerAddress = null);
 
 public sealed record ApplicationSnapshot(
     Guid ApplicationId,

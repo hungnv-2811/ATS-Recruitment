@@ -47,6 +47,7 @@ public static class Labels
         "Draft" => "Nháp",
         "Open" => "Đang mở",
         "Closed" => "Đã đóng",
+        "Expired" => "Hết hạn", // chi de hien thi: API van tra Status = Open + IsExpired
         _ => status ?? "—",
     };
 
@@ -152,6 +153,11 @@ public static class Labels
         Roles.Admin => "Quản trị viên",
         _ => role ?? "—",
     };
+
+    /// <summary>Anh tin Open qua proxy cua Web (Program.cs); <paramref name="version"/> doi khi thay anh.</summary>
+    public static string JobImageUrl(Guid jobId, string version) => $"job-images/{jobId}?v={version}";
+
+    public static string Date(DateOnly value) => value.ToString("dd/MM/yyyy", Vi);
 
     public static string Date(DateTimeOffset? value)
         => value is null ? "—" : value.Value.ToLocalTime().ToString("dd/MM/yyyy", Vi);

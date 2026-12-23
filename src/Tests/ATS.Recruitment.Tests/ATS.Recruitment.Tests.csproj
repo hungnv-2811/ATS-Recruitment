@@ -5,6 +5,8 @@
     <ProjectReference Include="../../Modules/Recruitment/ATS.Recruitment.Infrastructure/ATS.Recruitment.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Identity/ATS.Identity.Application/ATS.Identity.Application.csproj" />
     <ProjectReference Include="../../Modules/Identity/ATS.Identity.Infrastructure/ATS.Identity.Infrastructure.csproj" />
+    <!-- RetentionWorker: cong tac tat / dry-run (UC-13). -->
+    <ProjectReference Include="../../Hosts/ATS.Worker/ATS.Worker.csproj" />
   </ItemGroup>
 
   <ItemGroup>

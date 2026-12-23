@@ -24,3 +24,9 @@ while (!stopping) {
 ```
 
 `Worker:IdleDelay` (mặc định `00:00:05`) là khoảng chờ khi hàng đợi rỗng hoặc vừa gặp lỗi hạ tầng.
+
+## Job lưu trữ (`RetentionWorker`, UC-13)
+
+**Mặc định tắt** (`Retention:Enabled = false`, Docker: `RETENTION_ENABLED`). Khi tắt, job ghi một dòng log rồi dừng, không
+đụng dữ liệu. Khi bật: chạy ngay lúc khởi động rồi mỗi `Retention:Interval` (24 giờ), ẩn danh hồ sơ Từ chối quá
+`Retention:RejectedDays` (30) ngày, hoặc `Retention:ConsentMonths` (12) tháng nếu ứng viên cho giữ. **Không hoàn tác được.**

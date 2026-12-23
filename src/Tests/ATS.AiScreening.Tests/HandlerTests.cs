@@ -1,4 +1,4 @@
-using ATS.AiScreening.Application;
+﻿using ATS.AiScreening.Application;
 using ATS.AiScreening.Application.Contracts;
 using ATS.AiScreening.Application.Handlers;
 using ATS.AiScreening.Application.Scoring;
@@ -167,6 +167,19 @@ public sealed class PreviewScoreHandlerTests
     {
         var cv = _recruitment.AddCv(_candidate);
         var job = _recruitment.AddJob(Guid.NewGuid(), status: "Closed");
+        var handler = Handler(new FakeAiScoringAdapter(), new CountingQuota());
+
+        var result = await handler.HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
+
+        Assert.Equal("not_found", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Tin_qua_han_tra_not_found_du_van_Open()
+    {
+        var cv = _recruitment.AddCv(_candidate);
+        var job = _recruitment.AddJob(Guid.NewGuid());
+        _recruitment.Jobs[job.JobId] = job with { IsExpired = true };
         var handler = Handler(new FakeAiScoringAdapter(), new CountingQuota());
 
         var result = await handler.HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
@@ -495,5 +508,55 @@ public sealed class InterviewQuestionHandlerTests
         var result = await handler.SaveAsync(hr, interviewId, new SaveQuestionsRequest([new InterviewQuestionDto("trivia", "?", "AI")]));
 
         Assert.Equal("validation", result.Error.Code);
+    }
+}
+
+/// <summary>Ho so ung vien phai toi anonymizer tren CA BA duong dua CV sang AI.</summary>
+public sealed class OwnerProfileRedactionTests
+{
+    [Fact]
+    public async Task Ten_trong_ho_so_bi_go_khi_preview_sang_loc_va_sinh_cau_hoi()
+    {
+        var recruitment = new FakeRecruitmentReader();
+        var (candidate, hr) = (Guid.NewGuid(), Guid.NewGuid());
+        var cv = recruitment.AddCv(candidate, "Du an ca nhan cua do thi thu, dung C#.");
+        cv = recruitment.Cvs[cv.CvId] = cv with { Owner = new CandidatePii("Đỗ Thị Thử") };
+        var job = recruitment.AddJob(hr);
+        var application = recruitment.AddApplication(job, cv);
+        var ai = new CapturingAi();
+        var anonymizer = new SimpleAnonymizer();
+
+        var preview = new PreviewScoreHandler(
+            recruitment,
+            anonymizer,
+            new CachedScoringService(ai, new InMemoryCacheRepository(), new AiScreeningOptions(), NullLogger<CachedScoringService>.Instance),
+            new CountingQuota(),
+            new InMemoryScoreRepository(),
+            new InMemoryScoringLog(),
+            TimeProvider.System);
+        await preview.HandleAsync(candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
+        await new GenerateQuestionsHandler(recruitment, anonymizer, ai).HandleAsync(hr, application);
+
+        Assert.Equal(2, ai.Seen.Count);
+        Assert.All(ai.Seen, text => Assert.Equal("Du an ca nhan cua [NAME], dung C#.", text));
+    }
+
+    private sealed class CapturingAi : IAiScoringService, IInterviewQuestionGenerator
+    {
+        private readonly TemplateInterviewQuestionAdapter _questions = new();
+
+        public List<string> Seen { get; } = [];
+
+        public Task<ScreeningResult> ScoreAsync(AnonymizedCv cv, JobRequirement jd, CancellationToken ct = default)
+        {
+            Seen.Add(cv.Text);
+            return new FakeAiScoringAdapter().ScoreAsync(cv, jd, ct);
+        }
+
+        public Task<IReadOnlyList<InterviewQuestion>> GenerateAsync(AnonymizedCv cv, JobRequirement jd, CancellationToken ct = default)
+        {
+            Seen.Add(cv.Text);
+            return _questions.GenerateAsync(cv, jd, ct);
+        }
     }
 }

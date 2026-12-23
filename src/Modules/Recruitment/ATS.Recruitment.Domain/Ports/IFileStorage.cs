@@ -1,6 +1,6 @@
 ﻿namespace ATS.Recruitment.Domain.Ports;
 
-/// <summary>Luu file CV. Adapter phase 1: LocalFileStorage ghi vao volume ./data/cvs/.</summary>
+/// <summary>Luu file CV va anh tin. Adapter phase 1: LocalFileStorage ghi vao volume ./data/cvs/.</summary>
 public interface IFileStorage
 {
     Task<string> SaveAsync(Stream content, string fileName, CancellationToken ct = default);

@@ -93,7 +93,8 @@ public interface IInterviewQuestionGenerator
 // AnonymizedCv (ctor internal) mà không cần InternalsVisibleTo.
 public interface IAnonymizer
 {
-    Task<AnonymizedCv> AnonymizeAsync(string rawCvText, CancellationToken ct);
+    // known: CandidatePii(FullName, Email, Phone, Address) lấy từ hồ sơ chủ CV — chỉ để gỡ (ai-integration.md mục 3).
+    Task<AnonymizedCv> AnonymizeAsync(string rawCvText, CandidatePii? known = null, CancellationToken ct = default);
 }
 
 // Port cấp thấp cho phase 2: adapter Infrastructure chỉ được cầm string,
@@ -365,6 +366,7 @@ POST   /api/auth/reset-password           (token + mật khẩu mới)
 # CV
 GET    /api/me/cvs
 POST   /api/me/cvs                        (multipart: file + Name + consent=true)
+POST   /api/me/cvs/form                   (JSON CvForm → sinh DOCX)
 DELETE /api/me/cvs/{id}
 PATCH  /api/me/cvs/{id}/default
 
@@ -448,7 +450,7 @@ POST   /api/interviews/{id}/evaluations   (HR: nhập đánh giá)
 |---|---|---|---|
 | `IApplicationScreeningTrigger` | `Recruitment.Application/Ports` | `AiScreening.Infrastructure` | Gọi sau khi nộp đơn thành công |
 | `IApplicationScoreReader` | `Recruitment.Application/Ports` | `AiScreening.Infrastructure` | Recruitment ghép điểm vào danh sách xếp hạng |
-| `IRecruitmentQueries` | `Recruitment.Application/Contracts` | `Recruitment.Infrastructure` | AiScreening đọc CV/JD qua đây, **không** đọc bảng `recruitment.*` trực tiếp |
+| `IRecruitmentQueries` | `Recruitment.Application/Contracts` | `Recruitment.Infrastructure` | AiScreening đọc CV/JD qua đây, **không** đọc bảng `recruitment.*` trực tiếp. `JobSnapshot.IsExpired` chỉ để chặn preview, không vào prompt hay khoá cache |
 | `IProcessScreeningHandler` | `AiScreening.Application/Abstractions` | `AiScreening.Application` | Worker gọi cho mỗi `ScreeningTask` |
 | `ICvTextExtractor` | `Recruitment.Domain/Ports` | `Recruitment.Infrastructure/Shared` | Trích text **đồng bộ lúc upload**, lưu `cvs.extracted_text` |
 
@@ -478,32 +480,64 @@ ghi đè bằng adapter thật. Nhờ vậy mỗi nhánh feature tự build/test
 |---|---|---|---|
 | GET | `/api/me/cvs` | Candidate | → `CvDto[]` |
 | POST | `/api/me/cvs` | Candidate | multipart `file` + `name` + `consent=true` (pdf/docx, ≤ 5 MB) → `201 CvDto`; thiếu `consent` → `400` (FR-23). CV đầu tiên tự thành mặc định |
+| POST | `/api/me/cvs/form` | Candidate | JSON `CvForm` (gồm `consent`) → `201 CvDto` (file DOCX do máy chủ sinh, lưu như CV tải lên). Dữ liệu sai → `400`; HR/Admin → `403` |
 | DELETE | `/api/me/cvs/{id}` | Candidate | → `204`; CV đã dùng để nộp đơn → `409` |
 | PATCH | `/api/me/cvs/{id}/default` | Candidate | → `204` |
+| GET | `/api/me/cvs/{id}/file` | Candidate (CV của mình) | → file gốc; CV của người khác `404` |
 
 `CvDto(Id, Name, FileType, FileSizeKb, IsDefault, UploadedAt, HasText)` — `HasText=false` khi
 không trích được chữ.
+
+`CvForm(Name, FullName, Email, Phone, Address?, DateOfBirth?, Objective?, Education[], Experience[], Skills?, Certificates?, Consent)`
+— `Education(School, Major?, Period?, Description?)`, `Experience(Company, Position, Period?, Description?)`.
+
+| Trường | Bắt buộc | Giới hạn |
+|---|---|---|
+| `Name` (tên CV), `FullName` | Có | 200 / 100 ký tự |
+| `Email` | Có | ≤ 254; chữ, số, `. _ + -` và `@` |
+| `Phone` | Có | số Việt Nam `0…` / `+84…`, ≤ 20 ký tự |
+| `Address`, `DateOfBirth` (`yyyy-MM-dd`) | Không | 200 ký tự; 1900-01-01 → hôm nay |
+| `Objective` | Không | 1000 ký tự, nhiều dòng |
+| `Education`, `Experience` | Không | ≤ 10 / ≤ 15 mục; `School`, `Company`, `Position` bắt buộc trong mục, ≤ 200; `Major` ≤ 200; `Period` ≤ 50; `Description` ≤ 1000 / ≤ 2000, nhiều dòng |
+| `Skills`, `Certificates` | Không | chuỗi mỗi dòng một mục: ≤ 50 dòng × 100 ký tự / ≤ 20 dòng × 200 ký tự |
+
+Trường một dòng không nhận xuống dòng; mọi trường không nhận ký tự điều khiển hay ký tự XML không chứa được.
+Port sinh file: `Recruitment.Domain.Ports.ICvDocumentWriter` (adapter OpenXml). Form không được lưu và không ghi log.
 
 **Job — TV2**
 
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
-| GET | `/api/jobs?search=&location=&employmentType=&page=1&pageSize=20` | ẩn danh | → `PagedResult<JobDto>` — chỉ tin `Open` |
-| GET | `/api/jobs/{id}` | ẩn danh (tin Open) / HR chủ tin | → `JobDto` |
-| GET | `/api/hr/jobs` | HR | → `JobDto[]` của chính HR, mọi trạng thái |
-| POST | `/api/jobs` | HR | `CreateJobRequest(Title, Description, Requirements, Location, EmploymentType, Publish)` → `201 JobDto` |
-| PATCH | `/api/jobs/{id}` | HR chủ tin | `UpdateJobRequest(Title?, Description?, Requirements?, Location?, EmploymentType?)` → `200 JobDto` |
+| GET | `/api/jobs?search=&location=&employmentType=&page=1&pageSize=20` | ẩn danh | → `PagedResult<JobDto>` — chỉ tin `Open` chưa quá hạn |
+| GET | `/api/jobs/{id}` | ẩn danh (tin Open) / HR chủ tin / Candidate đã nộp (tin Closed) | → `JobDto` |
+| GET | `/api/jobs/{id}/related?take=5` | ai xem được tin `{id}` | → `JobDto[]` (`take` 1–20); xem mục 8.4 |
+| GET | `/api/me/saved-jobs` | Candidate | → `SavedJobDto[]`, lưu gần nhất trước |
+| PUT | `/api/me/saved-jobs/{jobId}` | Candidate | → `204` (lưu lại vẫn `204`); tin không xem được `404` |
+| DELETE | `/api/me/saved-jobs/{jobId}` | Candidate | → `204` (chưa lưu vẫn `204`) |
+| GET | `/api/jobs/{id}/hr` | Candidate xem được tin | → `JobHrDto`; tin không xem được `404` |
+| GET | `/api/me/followed-hrs` | Candidate | → `FollowedHrDto[]`, theo dõi gần nhất trước |
+| GET | `/api/me/followed-hrs/jobs?page=1&pageSize=20` | Candidate | → `PagedResult<FollowedHrJobDto>` — tin `Open` chưa quá hạn của các HR đang theo dõi, mới đăng trước |
+| PUT | `/api/me/followed-hrs/{hrId}` | Candidate | → `204` (theo dõi lại vẫn `204`); `hrId` không tồn tại `404` |
+| DELETE | `/api/me/followed-hrs/{hrId}` | Candidate | → `204` (chưa theo dõi vẫn `204`) |
+| GET | `/api/jobs/{id}/image` | cùng quyền với `GET /api/jobs/{id}` | → file ảnh + `ETag`; không xem được hoặc không có ảnh `404` |
+| PUT | `/api/jobs/{id}/image` | HR chủ tin | `multipart/form-data`: `file` → `204` (tải lên hoặc thay) |
+| DELETE | `/api/jobs/{id}/image` | HR chủ tin | → `204` (không có ảnh vẫn `204`) |
+| GET | `/api/hr/jobs` | HR | → `JobDto[]` của chính HR, mọi trạng thái; tin `Open` có `IsExpired = true` được UI ghi "Hết hạn" |
+| POST | `/api/jobs` | HR | `CreateJobRequest(Title, Description, Requirements, Location, EmploymentType, Publish, Benefits?, Deadline?)` → `201 JobDto` |
+| PATCH | `/api/jobs/{id}` | HR chủ tin | `UpdateJobRequest(Title?, Description?, Requirements?, Location?, EmploymentType?, Benefits?, Deadline?, ClearDeadline)` → `200 JobDto` |
 | POST | `/api/jobs/{id}/publish` | HR chủ tin | → `204` (Draft → Open) |
 | POST | `/api/jobs/{id}/close` | HR chủ tin | → `204` |
 
-`JobDto(Id, Title, Description, Requirements, Location, EmploymentType, Status, PostedAt, ClosedAt, ApplicationCount)` ·
+`JobDto(Id, Title, Description, Requirements, Location, EmploymentType, Status, PostedAt, ClosedAt, ApplicationCount, Benefits, Deadline, IsExpired, ImageVersion?)` ·
+`SavedJobDto(JobId, Title, Location, EmploymentType, Status, Deadline, IsExpired, CanView, SavedAt, ImageVersion?)` ·
+`JobHrDto(HrId, FullName, IsFollowed)` · `FollowedHrDto(HrId, FullName, FollowedAt)` · `FollowedHrJobDto(HrId, Job: JobDto)` ·
 `PagedResult<T>(Items, Total, Page, PageSize)` · `EmploymentType` ∈ `FullTime`/`PartTime`/`Internship`/`Contract`.
 
 **Ứng tuyển + phỏng vấn — TV2**
 
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
-| POST | `/api/applications` | Candidate | `ApplyRequest(JobId, CvId, KeepForFuture = false)` → `201 ApplicationDto`; đã nộp tin này `409`; tin không Open `400` |
+| POST | `/api/applications` | Candidate | `ApplyRequest(JobId, CvId, KeepForFuture = false)` → `201 ApplicationDto`; đã nộp tin này `409`; tin không Open hoặc quá hạn `400` |
 | GET | `/api/me/applications` | Candidate | → `ApplicationDto[]` |
 | DELETE | `/api/applications/{id}/keep-consent` | Candidate chủ đơn | → `204`: rút đồng ý giữ hồ sơ 12 tháng; đơn của người khác `404` |
 | GET | `/api/jobs/{jobId}/applications?status=&page=1&pageSize=50` | HR chủ tin | → `PagedResult<RankedApplicationDto>` (tối đa 200/trang), nhóm theo **tầng điểm** trước (AI > Ngữ nghĩa > Từ khoá) rồi điểm giảm dần, **chưa chấm ở cuối** (RB9) |
@@ -512,7 +546,7 @@ không trích được chữ.
 | PATCH | `/api/applications/{id}/status` | HR chủ tin | `ChangeStatusRequest(Status, Note?, RejectionReason?, NotifyCandidate = false)` → `204`; chuyển sai luật hoặc lý do sai `400`. Lý do chỉ dùng với `Rejected`; email chỉ gửi với `Hired`/`Rejected` |
 | POST | `/api/applications/{id}/send-result` | HR chủ tin | → `204`: gửi email kết quả chưa gửi được; đơn chưa kết thúc hoặc đã ẩn danh `400`, đã gửi `409`, SMTP lỗi `502` |
 | POST | `/api/applications/{id}/interviews` | HR chủ tin | `ScheduleInterviewRequest(ScheduledAt, Mode, LocationOrLink, InterviewerName)` → `201 InterviewDto` |
-| GET | `/api/applications/{id}/interviews` | HR chủ tin / Candidate chủ đơn | → `InterviewDto[]` |
+| GET | `/api/applications/{id}/interviews` | HR chủ tin / Candidate chủ đơn | → `InterviewDto[]`; `Evaluation` chỉ trả cho HR chủ tin, Candidate luôn nhận `null` |
 | GET | `/api/hr/interviews` | HR | → `InterviewListItemDto[]` (lịch sắp tới của HR) |
 | POST | `/api/interviews/{id}/resend-invite` | HR chủ tin | → `204`; SMTP vẫn lỗi `502` |
 | POST | `/api/interviews/{id}/evaluations` | HR chủ tin | `SubmitEvaluationRequest(Rating 1–5, Comment, Recommendation)` → `201 EvaluationDto` |
@@ -531,7 +565,7 @@ không trích được chữ.
 
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
-| POST | `/api/ai/score-preview` | Candidate (CV của mình, tin Open) | `ScorePreviewRequest(CvId, JobId)` → `200 ScorePreviewResponse`; hết lượt `429` (body có `previewRemainingToday`, `resetsAt`) |
+| POST | `/api/ai/score-preview` | Candidate (CV của mình, tin Open chưa quá hạn) | `ScorePreviewRequest(CvId, JobId)` → `200 ScorePreviewResponse`; hết lượt `429` (body có `previewRemainingToday`, `resetsAt`) |
 | GET | `/api/me/ai-quota` | đăng nhập | → `QuotaDto(PreviewUsedToday, PreviewLimitPerDay, PreviewRemainingToday, BatchUsedToday, BatchLimitPerDay, ResetsAt)` |
 | POST | `/api/screening-jobs` | HR chủ tin | `StartScreeningRequest(JobId)` → `202 ScreeningJobDto` |
 | GET | `/api/screening-jobs/{id}` | HR | → `ScreeningJobDto` |
@@ -558,6 +592,7 @@ không trích được chữ.
 | GET | `/api/reports/preview-outcomes` | như trên | `PreviewOutcomeDto(WindowHours, Applied, AppliedWithOtherCv, NotApplied, Pending, Excluded, ChangedDecisionRate)` (FR-20, QĐ-D4) |
 
 `DashboardDto(TotalJobs, OpenJobs, TotalApplications, ApplicationsByStatus, HiredRate, TopJobs, Ai)` —
+`OpenJobs` là tin `Open` chưa quá hạn (ngày theo giờ Việt Nam); `TotalJobs` vẫn gồm tin quá hạn ·
 `ApplicationsByStatus`: map trạng thái → số đơn; `TopJobs`: `[{JobId, Title, ApplicationCount}]` (5 tin);
 `Ai`: `{ScoredCount, FailedCount, CacheEntries, CacheHits, CacheHitRate, ByAdapter}`.
 
@@ -590,9 +625,37 @@ user) tách riêng; `IJobService`, `ICvService`, `IApplicationService`, `IInterv
 **Hành vi chưa ghi ở 8.3**
 
 - `JobDto.PostedAt` có thể `null` (tin `Draft`). `CreateJobRequest.Requirements`/`Location` không bắt buộc.
-- `GET /api/jobs/{id}`: tin `Draft`/`Closed` mà người gọi không phải chủ tin → `404` (không lộ tin nháp).
+- `GET /api/jobs/{id}`: tin `Draft`/`Closed` mà người gọi không phải chủ tin → `404` (không lộ tin nháp). Ngoại lệ:
+  Candidate đã nộp đơn vào tin `Closed` vẫn nhận `200` để mở lại từ "Hồ sơ đã nộp"; nộp đơn vào tin đó vẫn `400`.
 - Không phải chủ tin → `403`; CV/đơn của người khác khi ứng viên thao tác → `404` (không xác nhận tồn tại).
-- Nộp đơn: CV không thuộc ứng viên → `404`; tin không tồn tại `404`; tin `Draft`/`Closed` → `400`.
+- Nộp đơn: CV không thuộc ứng viên → `404`; tin không tồn tại `404`; tin `Draft`/`Closed`/quá hạn → `400`.
+- **Hạn ứng tuyển và quyền lợi** (đều không bắt buộc; `null` = không có). `Deadline` là ngày `yyyy-MM-dd`, tính đến
+  **hết ngày theo giờ Việt Nam (UTC+7)**. Quá hạn: `IsExpired = true`, `Status` **vẫn là `Open`**; tin không còn trong
+  `GET /api/jobs`, nộp đơn `400`, `score-preview` `404`. `GET /api/jobs/{id}` vẫn trả tin (ai có link đều xem được);
+  HR vẫn sàng lọc đơn đã nhận.
+- `PATCH`: `Benefits`/`Deadline` = `null` là giữ nguyên; `Benefits = ""` là xoá; `ClearDeadline = true` là xoá hạn.
+  Đặt hạn **mới** ở quá khứ → `400` (giữ nguyên hạn đã qua thì vẫn sửa được nội dung khác). `publish` tin nháp đã quá hạn → `400`.
+- **Tin đã lưu**: chỉ lưu được tin mình đang xem được. Tin đã lưu rồi đóng hoặc quá hạn **vẫn nằm trong danh sách**
+  (UI ghi "Đã đóng" / "Hết hạn"). `SavedJobDto` không có mô tả/yêu cầu/quyền lợi; `CanView = false` là tin đã đóng
+  mà ứng viên chưa nộp (`GET /api/jobs/{id}` vẫn `404`).
+- **Việc làm liên quan** (không dùng AI): chỉ tin `Open` chưa quá hạn, không gồm tin đang xem. Thứ tự: cùng hình
+  thức → cùng địa điểm (không phân biệt hoa thường) → nhiều từ chung ở tiêu đề + yêu cầu → mới đăng hơn. Tin không
+  khớp gì vẫn có thể xuất hiện ở cuối. DB chỉ trả tối đa 100 tin (cùng hình thức → cùng địa điểm → mới hơn) để
+  xếp theo từ khoá, nên tin cũ trùng từ khoá nằm ngoài 100 tin này không được gợi ý.
+- **Theo dõi HR** (theo người đăng tin; hệ thống chưa có công ty): `HrId` = `hr_profiles.id` — không lộ user id hay email
+  của HR. Không gửi email hay thông báo.
+- **Ảnh tin** (mỗi tin một ảnh): PNG, JPEG, WebP, tối đa 2 MB; loại file suy từ **nội dung** (chữ ký đầu file), bỏ qua tên
+  và `Content-Type` client gửi; tên lưu do server đặt. Sai loại / quá cỡ → `400`. Tin `Closed`: không tải/thay (`400`),
+  vẫn xoá được. `ImageVersion` đổi mỗi lần thay ảnh, `null` = không có ảnh; `SavedJobDto` chỉ có khi tin còn `Open`.
+  Trả ảnh kèm `Cache-Control: private, no-cache` + `nosniff`, nên tin vừa đóng thì người hết quyền nhận `404`.
+- **Metadata ảnh**: máy chủ xoá trước khi lưu — EXIF (gồm GPS), XMP, IPTC, comment, thumbnail nhúng, dữ liệu nối sau
+  ảnh (ảnh phụ, video của ảnh chuyển động). Chỉ giữ phần cần để vẽ ảnh, hồ sơ màu ICC, và một khối EXIF **chỉ có thẻ
+  Orientation** khi ảnh gốc có xoay, nên ảnh hiển thị như trước. File hỏng cấu trúc (cụt, sai độ dài, PNG sai CRC,
+  thiếu dữ liệu ảnh) → `400`. Không giải mã điểm ảnh: dữ liệu nén hỏng vẫn được nhận; chữ, biển hiệu nhìn thấy trong
+  ảnh không đổi. Ảnh tải lên **trước** khi có bước này vẫn còn metadata cho tới khi HR tải lại.
+- **Web proxy ảnh**: `GET /job-images/{jobId}?v={ImageVersion}` trên `ATS.Web` chuyển tiếp ẩn danh tới API (trình duyệt
+  có thể không tới được API), nên chỉ ra ảnh của tin `Open`. Ảnh tin `Draft`/`Closed` cho người được xem thì Web tải
+  bằng token của phiên rồi nhúng `data:`.
 - Đăng nhập tài khoản bị khoá → `401` (thông báo riêng "Tài khoản đã bị khoá" — chỉ hiện sau khi mật khẩu đúng).
 - `POST /api/me/delete` (Candidate, UC-12): `DeleteAccountRequest(Password)` → `200 DeleteAccountResponse(CvCount, ApplicationCount)`;
   sai mật khẩu `400`; vai khác `403`. Thành công thì token đang dùng bị thu hồi (đổi `security_stamp`).

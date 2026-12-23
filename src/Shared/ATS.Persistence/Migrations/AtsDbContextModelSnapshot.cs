@@ -773,6 +773,29 @@ namespace ATS.Persistence.Migrations
                     b.ToTable("evaluations", "recruitment");
                 });
 
+            modelBuilder.Entity("ATS.Recruitment.Domain.FollowedHr", b =>
+                {
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<Guid>("HrProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hr_profile_id");
+
+                    b.Property<DateTimeOffset>("FollowedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("followed_at");
+
+                    b.HasKey("CandidateId", "HrProfileId")
+                        .HasName("pk_followed_hrs");
+
+                    b.HasIndex("HrProfileId")
+                        .HasDatabaseName("ix_followed_hrs_hr_profile_id");
+
+                    b.ToTable("followed_hrs", "recruitment");
+                });
+
             modelBuilder.Entity("ATS.Recruitment.Domain.HrProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -868,6 +891,10 @@ namespace ATS.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Benefits")
+                        .HasColumnType("text")
+                        .HasColumnName("benefits");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -875,6 +902,10 @@ namespace ATS.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("Deadline")
+                        .HasColumnType("date")
+                        .HasColumnName("deadline");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -890,6 +921,11 @@ namespace ATS.Persistence.Migrations
                     b.Property<Guid>("HrOwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("hr_owner_id");
+
+                    b.Property<string>("ImagePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_path");
 
                     b.Property<string>("Location")
                         .IsRequired()
@@ -928,6 +964,29 @@ namespace ATS.Persistence.Migrations
                         .HasDatabaseName("ix_jobs_status");
 
                     b.ToTable("jobs", "recruitment");
+                });
+
+            modelBuilder.Entity("ATS.Recruitment.Domain.SavedJob", b =>
+                {
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("CandidateId", "JobId")
+                        .HasName("pk_saved_jobs");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_saved_jobs_job_id");
+
+                    b.ToTable("saved_jobs", "recruitment");
                 });
 
             modelBuilder.Entity("ATS.AiScreening.Domain.Entities.AiScore", b =>
@@ -1003,6 +1062,23 @@ namespace ATS.Persistence.Migrations
                         .HasConstraintName("fk_evaluations_interview_interview_id");
                 });
 
+            modelBuilder.Entity("ATS.Recruitment.Domain.FollowedHr", b =>
+                {
+                    b.HasOne("ATS.Recruitment.Domain.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_followed_hrs_candidates_candidate_id");
+
+                    b.HasOne("ATS.Recruitment.Domain.HrProfile", null)
+                        .WithMany()
+                        .HasForeignKey("HrProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_followed_hrs_hr_profile_hr_profile_id");
+                });
+
             modelBuilder.Entity("ATS.Recruitment.Domain.Interview", b =>
                 {
                     b.HasOne("ATS.Recruitment.Domain.Application", null)
@@ -1011,6 +1087,23 @@ namespace ATS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_interviews_applications_application_id");
+                });
+
+            modelBuilder.Entity("ATS.Recruitment.Domain.SavedJob", b =>
+                {
+                    b.HasOne("ATS.Recruitment.Domain.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_jobs_candidates_candidate_id");
+
+                    b.HasOne("ATS.Recruitment.Domain.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_jobs_jobs_job_id");
                 });
 #pragma warning restore 612, 618
         }

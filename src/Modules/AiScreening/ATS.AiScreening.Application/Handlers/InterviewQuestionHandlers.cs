@@ -53,7 +53,7 @@ public sealed class GenerateQuestionsHandler
             ? EmptyCvPlaceholder
             : application.Cv.ExtractedText;
 
-        var anonymized = await _anonymizer.AnonymizeAsync(rawCv, ct).ConfigureAwait(false);
+        var anonymized = await _anonymizer.AnonymizeAsync(rawCv, application.Cv.Owner, ct).ConfigureAwait(false);
         var jd = JobRequirementParser.Parse(application.Job);
         var questions = await _generator.GenerateAsync(anonymized, jd, ct).ConfigureAwait(false);
 

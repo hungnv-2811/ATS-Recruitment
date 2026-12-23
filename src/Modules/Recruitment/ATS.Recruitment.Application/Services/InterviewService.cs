@@ -105,7 +105,8 @@ public sealed class InterviewService : IInterviewService
         }
 
         var interviews = await _interviews.ListByApplicationAsync(applicationId, ct);
-        var evaluations = interviews.Count == 0
+        // Danh gia la noi bo cua HR chu tin; ung vien chu don chi thay lich hen.
+        var evaluations = interviews.Count == 0 || !access.Value.IsHrOwner
             ? new Dictionary<Guid, Evaluation>()
             : (await _evaluations.ListByInterviewsAsync(interviews.Select(i => i.Id).ToList(), ct)).ToDictionary(e => e.InterviewId);
 
@@ -139,7 +140,9 @@ public sealed class InterviewService : IInterviewService
                     i.Id,
                     i.ApplicationId,
                     application is null ? string.Empty : jobs.GetValueOrDefault(application.JobId)?.Title ?? string.Empty,
-                    application is null ? string.Empty : candidates.GetValueOrDefault(application.CandidateId)?.FullName ?? string.Empty,
+                    application is null ? string.Empty
+                        : application.IsAnonymized ? ApplicationService.AnonymizedCandidateName
+                        : candidates.GetValueOrDefault(application.CandidateId)?.FullName ?? string.Empty,
                     i.ScheduledAt,
                     i.Mode,
                     i.Status.ToString(),
@@ -161,6 +164,11 @@ public sealed class InterviewService : IInterviewService
         if (interview.Status != InterviewStatus.Scheduled)
         {
             return Result.Failure(Error.Validation("Chi gui lai loi moi cho buoi phong van chua dien ra."));
+        }
+
+        if (context.Application.IsAnonymized)
+        {
+            return Result.Failure(Error.Validation("Ho so da het thoi han luu tru, khong gui duoc loi moi."));
         }
 
         if (!await TrySendInviteAsync(interview, context.Job, context.Candidate, ct))

@@ -71,6 +71,64 @@ public sealed class JobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Qua_han_thi_chan_nop_an_khoi_tim_kiem_nhung_van_xem_duoc_va_xoa_han_thi_nop_lai_duoc()
+    {
+        var hr = await _app.RegisterAsync("hr@example.com", "HR");
+        var candidate = await _app.RegisterAsync("c@example.com");
+        var cv = await _app.UploadCvAsync(candidate.UserId);
+        var today = new DateOnly(2026, 11, 16);
+        var job = (await _app.Service<IJobService>().CreateAsync(
+            hr.UserId, new CreateJobRequest("T", "D", null, null, "FullTime", true, "Bao hiem", today))).Value;
+        Assert.Equal(today, job.Deadline);
+
+        _app.Clock.Now = new DateTimeOffset(2026, 11, 16, 17, 0, 0, TimeSpan.Zero); // vua sang ngay 17 o VN
+
+        var apply = await _app.Service<IApplicationService>().ApplyAsync(candidate.UserId, new ApplyRequest(job.Id, cv.Id));
+        Assert.Equal("validation", apply.Error.Code);
+        Assert.Empty((await _app.Service<IJobService>().SearchAsync(new JobSearchQuery(null, null, null))).Value.Items);
+        var seen = (await _app.Service<IJobService>().GetAsync(job.Id, null)).Value;
+        Assert.True(seen.IsExpired);
+        Assert.Equal("Open", seen.Status);
+        Assert.True((await _app.Service<IRecruitmentQueries>().GetJobAsync(job.Id))!.IsExpired);
+
+        var cleared = await _app.Service<IJobService>().UpdateAsync(
+            hr.UserId, job.Id, new UpdateJobRequest(null, null, null, null, null, ClearDeadline: true));
+
+        Assert.Null(cleared.Value.Deadline);
+        Assert.False(cleared.Value.IsExpired);
+        Assert.Equal("Bao hiem", cleared.Value.Benefits);
+        await _app.ApplyAsync(candidate.UserId, job.Id, cv.Id);
+    }
+
+    [Fact]
+    public async Task Sua_tin_null_la_giu_nguyen_chuoi_rong_la_xoa_quyen_loi_va_han_qua_khu_bi_tu_choi()
+    {
+        var hr = await _app.RegisterAsync("hr@example.com", "HR");
+        var today = new DateOnly(2026, 11, 16);
+        var service = _app.Service<IJobService>();
+        Assert.Equal("validation", (await service.CreateAsync(
+            hr.UserId, new CreateJobRequest("T", "D", null, null, "FullTime", true, null, today.AddDays(-1)))).Error.Code);
+        var job = await _app.CreateJobAsync(hr.UserId);
+        var set = await _app.Service<IJobService>().UpdateAsync(
+            hr.UserId, job.Id, new UpdateJobRequest(null, null, null, null, null, "Thuong Tet", today.AddDays(7)));
+        Assert.Equal(today.AddDays(7), set.Value.Deadline);
+
+        var kept = await _app.Service<IJobService>().UpdateAsync(
+            hr.UserId, job.Id, new UpdateJobRequest("Moi", null, null, null, null));
+        Assert.Equal("Thuong Tet", kept.Value.Benefits);
+        Assert.Equal(today.AddDays(7), kept.Value.Deadline);
+
+        var past = await _app.Service<IJobService>().UpdateAsync(
+            hr.UserId, job.Id, new UpdateJobRequest(null, null, null, null, null, Deadline: today.AddDays(-1)));
+        Assert.Equal("validation", past.Error.Code);
+
+        var emptied = await _app.Service<IJobService>().UpdateAsync(
+            hr.UserId, job.Id, new UpdateJobRequest(null, null, null, null, null, Benefits: ""));
+        Assert.Null(emptied.Value.Benefits);
+        Assert.Equal(today.AddDays(7), emptied.Value.Deadline);
+    }
+
+    [Fact]
     public async Task EmploymentType_la_bi_tu_choi()
     {
         var hr = await _app.RegisterAsync("hr@example.com", "HR");

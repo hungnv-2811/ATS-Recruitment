@@ -52,6 +52,57 @@ public sealed class ResetPasswordForm
     public string ConfirmPassword { get; set; } = string.Empty;
 }
 
+/// <summary>Form tao CV — gui nguyen ven len API (POST api/me/cvs/form), khong luu ban nhap.</summary>
+public sealed class CvBuilderForm
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string FullName { get; set; } = string.Empty;
+
+    public string Email { get; set; } = string.Empty;
+
+    public string Phone { get; set; } = string.Empty;
+
+    public string Address { get; set; } = string.Empty;
+
+    public DateOnly? DateOfBirth { get; set; }
+
+    public string Objective { get; set; } = string.Empty;
+
+    public List<CvEducationForm> Education { get; } = [new()];
+
+    public List<CvExperienceForm> Experience { get; } = [new()];
+
+    public string Skills { get; set; } = string.Empty;
+
+    public string Certificates { get; set; } = string.Empty;
+
+    /// <summary>Chi co gia tri khi ung vien tich o dong y (FR-23).</summary>
+    public bool Consent { get; set; }
+}
+
+public sealed class CvEducationForm
+{
+    public string School { get; set; } = string.Empty;
+
+    public string Major { get; set; } = string.Empty;
+
+    public string Period { get; set; } = string.Empty;
+
+    public string Description { get; set; } = string.Empty;
+}
+
+public sealed class CvExperienceForm
+{
+    public string Company { get; set; } = string.Empty;
+
+    public string Position { get; set; } = string.Empty;
+
+    public string Period { get; set; } = string.Empty;
+
+    public string Description { get; set; } = string.Empty;
+}
+
 public sealed class JobForm
 {
     [Required(ErrorMessage = "Nhập tiêu đề.")]
@@ -69,6 +120,10 @@ public sealed class JobForm
 
     public string EmploymentType { get; set; } = "FullTime";
 
+    public string Benefits { get; set; } = string.Empty;
+
+    public DateOnly? Deadline { get; set; }
+
     public bool Publish { get; set; } = true;
 
     public static JobForm From(JobDto job)
@@ -81,6 +136,8 @@ public sealed class JobForm
             Requirements = job.Requirements,
             Location = job.Location,
             EmploymentType = job.EmploymentType,
+            Benefits = job.Benefits ?? string.Empty,
+            Deadline = job.Deadline,
             Publish = job.Status == "Open",
         };
     }

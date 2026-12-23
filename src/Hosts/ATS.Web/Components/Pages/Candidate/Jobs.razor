@@ -35,9 +35,13 @@ else
         @foreach (var job in _page.Items)
         {
             <li class="card">
+                @if (job.ImageVersion is { } image)
+                {
+                    <img class="job-thumb" src="@Labels.JobImageUrl(job.Id, image)" alt="" loading="lazy" />
+                }
                 <div class="card-row">
                     <a class="card-title stretched" href="jobs/@job.Id">@job.Title</a>
-                    <span class="muted small">Đăng @Labels.Date(job.PostedAt)</span>
+                    <span class="muted small">Đăng @Labels.Date(job.PostedAt)@(job.Deadline is { } deadline ? $" · hạn {Labels.Date(deadline)}" : "")</span>
                 </div>
                 <div class="muted">@job.Location · @Labels.EmploymentType(job.EmploymentType)</div>
                 @if (Labels.SkillChips(job.Requirements, 6) is { Count: > 0 } skills)

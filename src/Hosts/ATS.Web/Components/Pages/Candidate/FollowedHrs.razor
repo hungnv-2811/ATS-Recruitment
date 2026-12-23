@@ -1,0 +1,119 @@
+@page "/me/followed-hrs"
+@inherits SecurePage
+@inject JobApi JobsApi
+
+<PageTitle>HR đang theo dõi · ATS</PageTitle>
+
+<PageGuard State="Guard">
+    <div class="page-head">
+        <h1>HR đang theo dõi</h1>
+    </div>
+
+    <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
+
+    @if (_hrs is null || _jobs is null)
+    {
+        @if (_loadError is null)
+        {
+            <Spinner Text="Đang tải…" />
+        }
+        else
+        {
+            <ErrorAlert Message="@_loadError" />
+            <button type="button" class="btn" @onclick="LoadAsync">Thử lại</button>
+        }
+    }
+    else if (_hrs.Count == 0)
+    {
+        <EmptyState Title="Bạn chưa theo dõi HR nào">Mở một <a href="jobs">tin tuyển dụng</a> rồi bấm "Theo dõi" ở dòng người đăng.</EmptyState>
+    }
+    else
+    {
+        <ul class="card-list">
+            @foreach (var hr in _hrs)
+            {
+                <li class="card">
+                    <div class="card-row">
+                        <span class="card-title">@hr.FullName</span>
+                        <button type="button" class="link-button text-danger" @onclick="() => UnfollowAsync(hr)">Bỏ theo dõi</button>
+                    </div>
+                </li>
+            }
+        </ul>
+
+        <h2>Tin đang mở</h2>
+        @if (_jobs.Total == 0)
+        {
+            <EmptyState Title="Chưa có tin đang mở">Các HR bạn theo dõi hiện không có tin nào đang nhận hồ sơ.</EmptyState>
+        }
+        else
+        {
+            <ul class="card-list">
+                @foreach (var item in _jobs.Items)
+                {
+                    <li class="card">
+                        @if (item.Job.ImageVersion is { } image)
+                        {
+                            <img class="job-thumb" src="@Labels.JobImageUrl(item.Job.Id, image)" alt="" loading="lazy" />
+                        }
+                        <div class="card-row">
+                            <a class="card-title" href="jobs/@item.Job.Id">@item.Job.Title</a>
+                            <span class="muted">@item.Job.Location · @Labels.EmploymentType(item.Job.EmploymentType)</span>
+                        </div>
+                        <div class="card-row">
+                            <span class="muted">@_hrs.FirstOrDefault(h => h.HrId == item.HrId)?.FullName</span>
+                            @if (item.Job.Deadline is { } deadline)
+                            {
+                                <span class="muted">Hạn ứng tuyển: @Labels.Date(deadline)</span>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+
+            <div class="pager">
+                <button type="button" class="btn" disabled="@(_page <= 1)" @onclick="() => GoToAsync(_page - 1)">‹ Trước</button>
+                <span>Trang @_page / @TotalPages · @_jobs.Total tin</span>
+                <button type="button" class="btn" disabled="@(_page >= TotalPages)" @onclick="() => GoToAsync(_page + 1)">Sau ›</button>
+            </div>
+        }
+    }
+</PageGuard>
+
+@code {
+    private const int PageSize = 10;
+
+    private List<FollowedHrDto>? _hrs;
+    private PagedResult<FollowedHrJobDto>? _jobs;
+    private int _page = 1;
+    private string? _loadError;
+    private string? _error;
+
+    private int TotalPages => _jobs is null ? 1 : Math.Max(1, (int)Math.Ceiling(_jobs.Total / (double)PageSize));
+
+    protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
+
+    protected override Task OnAuthorizedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var hrs = await JobsApi.ListFollowedHrsAsync();
+        var jobs = await JobsApi.ListFollowedHrJobsAsync(_page, PageSize);
+        _loadError = hrs.Error ?? jobs.Error;
+        _hrs = hrs.Value ?? _hrs;
+        _jobs = jobs.Value ?? _jobs;
+    }
+
+    private Task GoToAsync(int page)
+    {
+        _page = page;
+        return LoadAsync();
+    }
+
+    private async Task UnfollowAsync(FollowedHrDto hr)
+    {
+        _error = (await JobsApi.UnfollowHrAsync(hr.HrId)).Error;
+        _page = 1;
+        await LoadAsync();
+    }
+}

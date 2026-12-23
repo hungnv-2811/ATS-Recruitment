@@ -277,6 +277,10 @@ internal sealed class InMemoryScoringLog : IScoringLogRepository
     public Task AnonymizeForCandidateAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default)
         => throw new NotSupportedException();
 
+    public Task AnonymizeForExpiredApplicationAsync(
+        Guid candidateUserId, Guid applicationId, Guid jobId, Guid? erasedCvId, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
     public Task<(IReadOnlyList<ScoringLogEntry> Items, int Total)> ListByJobAsync(Guid jobId, int page, int pageSize, CancellationToken ct = default)
         => throw new NotSupportedException();
 }

@@ -66,9 +66,9 @@ public sealed class PreviewScoreHandler
         }
 
         var job = await _recruitment.GetJobAsync(request.JobId, ct).ConfigureAwait(false);
-        if (job is null || !job.IsOpen)
+        if (job is null || !job.IsAcceptingApplications)
         {
-            return Result.Failure<ScorePreviewResponse>(Error.NotFound("Tin tuyen dung khong ton tai hoac da dong."));
+            return Result.Failure<ScorePreviewResponse>(Error.NotFound("Tin tuyen dung khong ton tai, da dong hoac da het han."));
         }
 
         if (string.IsNullOrWhiteSpace(cv.ExtractedText))
@@ -77,7 +77,7 @@ public sealed class PreviewScoreHandler
                 "CV nay khong trich duoc chu (file scan/anh?). Hay tai len ban PDF/DOCX co chu de xem diem."));
         }
 
-        var anonymized = await _anonymizer.AnonymizeAsync(cv.ExtractedText, ct).ConfigureAwait(false);
+        var anonymized = await _anonymizer.AnonymizeAsync(cv.ExtractedText, cv.Owner, ct).ConfigureAwait(false);
         var jd = JobRequirementParser.Parse(job);
         var key = _scoring.KeyFor(anonymized, jd);
 
@@ -134,7 +134,7 @@ public sealed class PreviewScoreHandler
         var others = await _recruitment.ListCvsOfCandidateAsync(current.CandidateUserId, ct).ConfigureAwait(false);
         foreach (var other in others.Where(c => c.CvId != current.CvId && !string.IsNullOrWhiteSpace(c.ExtractedText)).Take(MaxOtherCvs))
         {
-            var text = await _anonymizer.AnonymizeAsync(other.ExtractedText, ct).ConfigureAwait(false);
+            var text = await _anonymizer.AnonymizeAsync(other.ExtractedText, other.Owner, ct).ConfigureAwait(false);
             var found = RequirementMatcher.Match(text, jd)
                 .Where(c => c.Status == RequirementStatus.Met && missing.Contains(c.Requirement))
                 .Select(c => c.Requirement)

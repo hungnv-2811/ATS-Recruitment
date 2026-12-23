@@ -51,9 +51,31 @@ public sealed record JobDto(
     string Status,
     DateTimeOffset? PostedAt,
     DateTimeOffset? ClosedAt,
-    int ApplicationCount);
+    int ApplicationCount,
+    string? Benefits,
+    DateOnly? Deadline,
+    bool IsExpired,
+    string? ImageVersion = null);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
+
+public sealed record SavedJobDto(
+    Guid JobId,
+    string Title,
+    string Location,
+    string EmploymentType,
+    string Status,
+    DateOnly? Deadline,
+    bool IsExpired,
+    bool CanView,
+    DateTimeOffset SavedAt,
+    string? ImageVersion = null);
+
+public sealed record JobHrDto(Guid HrId, string FullName, bool IsFollowed);
+
+public sealed record FollowedHrDto(Guid HrId, string FullName, DateTimeOffset FollowedAt);
+
+public sealed record FollowedHrJobDto(Guid HrId, JobDto Job);
 
 public sealed record CreateJobRequest(
     string Title,
@@ -61,14 +83,19 @@ public sealed record CreateJobRequest(
     string Requirements,
     string Location,
     string EmploymentType,
-    bool Publish);
+    bool Publish,
+    string? Benefits,
+    DateOnly? Deadline);
 
 public sealed record UpdateJobRequest(
     string? Title,
     string? Description,
     string? Requirements,
     string? Location,
-    string? EmploymentType);
+    string? EmploymentType,
+    string? Benefits,
+    DateOnly? Deadline,
+    bool ClearDeadline);
 
 // ---- Ung tuyen ----
 public sealed record ApplyRequest(Guid JobId, Guid CvId, bool KeepForFuture);

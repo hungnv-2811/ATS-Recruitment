@@ -17,12 +17,12 @@
 
 | Tác nhân | Loại | Mô tả |
 |---|---|---|
-| Ứng viên | Nghiệp vụ | Đăng ký, quản lý nhiều CV, xem trước điểm, tự ứng tuyển, xoá dữ liệu của mình |
+| Ứng viên | Nghiệp vụ | Đăng ký, quản lý/tạo nhiều CV, xem tin mở và tin đã ứng tuyển kể cả khi đóng, lưu tin, theo dõi HR, xem trước điểm, ứng tuyển, xem trạng thái hồ sơ (lịch phỏng vấn: API trả, không kèm đánh giá HR; web hiện lịch ở "Hồ sơ đã nộp"), xoá dữ liệu của mình |
 | HR | Nghiệp vụ | Đăng tin, sàng lọc, xếp hạng, phỏng vấn, đánh giá, chuyển trạng thái |
 | Quản trị viên | Kỹ thuật | Quản lý tài khoản (khoá/mở, đổi vai); không tham gia nghiệp vụ tuyển dụng |
 | Dịch vụ AI (OpenAI) | Hệ thống ngoài | Chấm điểm và sinh câu hỏi; chỉ nhận `AnonymizedCv` |
 | Máy chủ email | Hệ thống ngoài | Gửi email đặt lại mật khẩu, lời mời phỏng vấn |
-| Bộ hẹn giờ (Worker) | Hệ thống trong | **Mới:** chạy định kỳ việc xoá hồ sơ hết thời hạn lưu trữ (UC-13) |
+| Bộ hẹn giờ (Worker) | Hệ thống trong | **Mới:** chạy định kỳ việc xoá hồ sơ hết thời hạn lưu trữ (UC-13), mặc định tắt |
 
 ## 3.2. Yêu cầu chức năng
 
@@ -36,19 +36,24 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 | FR-01 | Đăng ký, đăng nhập (JWT) | — | 2.2 | Có |
 | FR-02 | Quên mật khẩu: email đặt lại, token hết hạn 30 phút, dùng một lần, lưu hash | UC-06 | 2.2 | Có |
 | FR-03 | Tải CV PDF/DOCX ≤ 5 MB, đặt tên khi tải, trích văn bản đồng bộ | UC-01 | G2 | Có |
-| FR-04 | Chọn CV mặc định; xoá CV (không xoá được CV đã dùng để nộp) | UC-01 | G2 | Có |
-| FR-05 | Xem, tìm kiếm, lọc tin; xem chi tiết tin | — | 2.2 | Có |
+| FR-04 | Chọn CV mặc định; xem (PDF) và tải lại CV của chính mình; xoá CV (không xoá được CV đã dùng để nộp) | UC-01 | G2 | Có |
+| FR-05 | Xem, tìm kiếm, lọc tin (không liệt kê tin quá hạn); xem chi tiết tin, gồm quyền lợi, hạn ứng tuyển và thông báo khi hết hạn | UC-16, UC-19 | 2.2 | Có |
 | FR-06 | Xem trước điểm của một CV với một tin: 0–100, điểm mạnh, kỹ năng thiếu, nguồn điểm, mức gợi ý và cảnh báo nhồi từ khoá. Mức gợi ý: ≥ 75 "nên nộp" (mốc công khai của Jobscan), 50–74 "khớp một phần", < 50 "khớp ít". Cảnh báo nhồi bật khi một kỹ năng của JD lặp ≥ 6 lần, hoặc kỹ năng của JD chiếm ≥ 15% số từ của CV (chỉ xét CV ≥ 80 từ). Cảnh báo chỉ nhắc ứng viên, **không trừ điểm, HR không thấy** | UC-05 | 2.1, 2.4, G1 | Có *(Phần 1)* |
-| FR-07 | Nộp đơn bằng một CV; chặn nộp trùng (409) | UC-02 | 2.2 | Có |
+| FR-07 | Nộp đơn bằng một CV; chặn nộp trùng (409) và nộp vào tin quá hạn | UC-02 | 2.2 | Có |
 | FR-08 | Xem lịch sử ứng tuyển, trạng thái và điểm của từng hồ sơ | — | U8 | Có |
 | FR-09 | Xoá tài khoản và dữ liệu cá nhân | UC-12 | 2.6 (Luật BVDLCN) | Có *(Phần 3)* |
-| FR-23 | **Mới:** đồng ý xử lý dữ liệu khi tải CV, kèm thông báo CV được ẩn danh và chấm bằng AI, điểm chỉ là gợi ý; khi nộp đơn có ô **tuỳ chọn, mặc định không tích** "giữ hồ sơ 12 tháng để được xét tin khác" (QĐ-C1) | UC-01, UC-02 | 2.6 (NĐ 356, EU AI Act) | Có: thiếu đồng ý thì API trả 400; ứng viên rút được đồng ý giữ hồ sơ ở màn Hồ sơ đã nộp |
+| FR-23 | **Mới:** đồng ý xử lý dữ liệu khi tải CV, kèm thông báo CV được ẩn danh và chấm bằng AI, điểm chỉ là gợi ý; khi nộp đơn có ô **tuỳ chọn, mặc định không tích** "giữ hồ sơ 12 tháng để được xét tin khác" (QĐ-C1) | UC-01, UC-02 | 2.6 (NĐ 356, EU AI Act) | Có: thiếu đồng ý thì API trả 400; ứng viên rút được đồng ý giữ hồ sơ ở màn Hồ sơ đã nộp; đồng ý chỉ kiểm lúc tải/tạo CV, **CV có từ trước không bị chặn** chấm và nộp |
+| FR-29 | Lưu / bỏ lưu tin và xem danh sách đã lưu; tin đóng hoặc hết hạn vẫn hiện kèm nhãn, ứng viên chưa nộp không xem được nội dung tin đã đóng | UC-16 | — | Có |
+| FR-30 | Gợi ý việc làm liên quan ở trang chi tiết (tin đang nhận hồ sơ; theo hình thức, địa điểm, từ khoá; không dùng AI) | UC-16 | — | Có |
+| FR-31 | Theo dõi / bỏ theo dõi HR đăng tin, xem tin đang mở của các HR đang theo dõi (không gửi email) | UC-17 | — | Có |
+| FR-33 | **Mới (24/12/2026):** tạo CV trên trang — form liên hệ, mục tiêu, học vấn, kinh nghiệm, kỹ năng, chứng chỉ; máy chủ kiểm dữ liệu, sinh DOCX tiếng Việt và lưu như CV tải lên; không lưu nháp, không sửa CV đã tạo | UC-15 | — (yêu cầu chủ dự án) | Có |
 
 ### b) HR
 
 | Mã | Yêu cầu | Use case | Nguồn khảo sát | Trạng thái |
 |---|---|---|---|---|
-| FR-10 | Đăng, sửa, nháp/công khai, đóng tin | — | 2.2 | Có |
+| FR-10 | Đăng, sửa, nháp/công khai, đóng tin; đặt, sửa, xoá hạn ứng tuyển và quyền lợi (không bắt buộc) | — | 2.2 | Có |
+| FR-32 | HR chủ tin tải lên / thay / xoá ảnh tin (PNG, JPEG, WebP, ≤ 2 MB, kiểm nội dung; máy chủ xoá EXIF/GPS, XMP, comment); hiện ở trang chi tiết và thẻ việc làm; ảnh tin đã đóng không công khai | UC-18 | — | Có |
 | FR-11 | Danh sách ứng viên của tin xếp theo điểm; hồ sơ chưa chấm vẫn hiện, xếp cuối (RB9) | UC-03 | G4, H7 | Một phần (chậm khi nhiều hồ sơ — `ra-soat` S4) |
 | FR-12 | Chạy sàng lọc AI cả lô, theo dõi tiến độ | UC-03 | G5 | Một phần (mất việc khi worker chết — S1) |
 | FR-13 | Xem chi tiết hồ sơ: CV gốc, tóm tắt và lý do chấm, nguồn điểm, lần hoạt động gần nhất của ứng viên | — | G4 | Có *(Phần 2)* |
@@ -67,9 +72,9 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 
 | Mã | Yêu cầu | Use case | Nguồn khảo sát | Trạng thái |
 |---|---|---|---|---|
-| FR-19 | Ghi **nhật ký mỗi lần chấm**: người yêu cầu, tin, CV (`cv_id` và mã băm), xem trước hay lô, trúng cache hay chấm mới, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm. Khi UC-12 chạy thì ẩn danh `user_id`, `cv_id`, không xoá dòng (QĐ-D6) | UC-05, UC-03, UC-12 | 2.6 (EU AI Act: lưu vết) | Có: bảng `scoring_logs`, màn Nhật ký chấm cho HR chủ tin |
+| FR-19 | Ghi **nhật ký mỗi lần chấm**: người yêu cầu, tin, CV (`cv_id` và mã băm), xem trước hay lô, trúng cache hay chấm mới, nguồn điểm, mô hình, phiên bản prompt, điểm, thời điểm. Khi UC-12 chạy thì ẩn danh `user_id`, `cv_id`, không xoá dòng (QĐ-D6); UC-13 cũng cắt vậy và cắt thêm `application_id` của hồ sơ hết hạn | UC-05, UC-03, UC-12, UC-13 | 2.6 (EU AI Act: lưu vết) | Có: bảng `scoring_logs`, màn Nhật ký chấm cho HR chủ tin |
 | FR-20 | Từ FR-19, tính MT1: lượt xem trước dẫn tới "nộp" / "nộp CV khác" / "không nộp" trong **72 giờ** (QĐ-D4) | — | 2.2 (Q3, MT1) | Có: `PreviewOutcomeReport`, hiện ở màn Báo cáo |
-| FR-21 | Ẩn danh hồ sơ bị **Từ chối** sau **30 ngày**; nếu ứng viên đã đồng ý giữ hồ sơ thì sau **12 tháng**; ứng viên rút đồng ý thì xử lý ngay (QĐ-C1). Thời hạn là cấu hình, mặc định như trên | UC-13 | 2.6 (Luật BVDLCN Điều 25) | Có: `RetentionWorker` chạy khi khởi động rồi mỗi 24 giờ |
+| FR-21 | Ẩn danh hồ sơ bị **Từ chối** sau **30 ngày**; nếu ứng viên đã đồng ý giữ hồ sơ thì sau **12 tháng**; ứng viên rút đồng ý thì xử lý ngay (QĐ-C1). Thời hạn là cấu hình, mặc định như trên | UC-13 | 2.6 (Luật BVDLCN Điều 25) | Có: `RetentionWorker` chạy khi khởi động rồi mỗi 24 giờ; **mặc định tắt**, bật bằng `Retention:Enabled` |
 | FR-22 | Mỗi cặp CV–tin có **một điểm chính thức** theo quy tắc QĐ-C2: điểm của tầng cao nhất đã chấm thành công cho đúng nội dung CV và JD hiện tại; điểm Từ khoá/Ngữ nghĩa là **tạm thời** và được thay khi **một lần chấm sau** (xem trước hoặc lô) ra tầng cao hơn — không có tiến trình tự chấm lại (QĐ-D5); ứng viên và HR đọc cùng một bản ghi; mọi lần đổi điểm có trong nhật ký FR-19. Ứng viên **đã nộp** bằng CV đó mà xem lại điểm thì điểm chính thức đổi **ngay**, không đợi HR chạy lô | UC-05, UC-03 | 2.5 (điểm khác biệt 1) | Có: `ScoreTier`, chấm lại lỗi không xoá điểm, nhãn "tạm thời" ở cả hai phía, nhật ký ghi điểm cũ và điểm mới |
 | FR-24 | Chọn ngành cho cả hệ thống bằng cấu hình; có ít nhất 2 ngành chạy được; MT4 chứng minh bằng hai lần chạy đổi `AI_INDUSTRY`, cần giảng viên xác nhận (QĐ-D8) | — | 2.2 (Q2, MT4) | Có *(Phần 4: IT đầy đủ, Marketing bản demo)* |
 | FR-25 | HR chọn **lý do** khi từ chối; ứng viên thấy lý do đó. Khi Nhận / Từ chối, HR gửi được **email báo kết quả**; gửi lỗi thì trạng thái vẫn lưu và gửi lại được. Ghi chú riêng của HR không bao giờ vào email | UC-14 | 2.3 (Greenhouse) | Có |
@@ -90,13 +95,18 @@ Trạng thái: **Có** = đã có code và test · **Một phần** = có nhưng
 | Mã | Use case | Tác nhân | Yêu cầu | Điểm chính |
 |---|---|---|---|---|
 | UC-01 | Tải CV | Ứng viên | FR-03, FR-04, FR-23 | Trích văn bản đồng bộ; CV không đọc được vẫn giữ, chỉ cảnh báo AI không chấm được; **mới:** bước đồng ý |
-| UC-02 | Ứng tuyển | Ứng viên | FR-07 | CV phải của ứng viên, tin đang mở, không nộp trùng; lỗi chấm AI không được làm hỏng việc nộp đơn |
+| UC-02 | Ứng tuyển | Ứng viên | FR-07, FR-23 | CV phải của ứng viên, tin đang mở và chưa quá hạn, không nộp trùng; lỗi chấm AI không được làm hỏng việc nộp đơn |
 | UC-03 | Sàng lọc hàng loạt | HR | FR-11, FR-12, FR-19, FR-22 | Trả 202 ngay, Worker xử lý; HR theo dõi tiến độ; **mới:** không mất việc khi Worker chết |
 | UC-04 | Hẹn phỏng vấn + gợi ý câu hỏi | HR | FR-15 | Lưu buổi phỏng vấn trước, gửi email sau và ngoài transaction; SMTP lỗi vẫn lưu, có nút gửi lại |
 | UC-05 | Xem trước điểm | Ứng viên | FR-06, FR-19, FR-22 | Đồng bộ, timeout 30 s; tra cache trước, trúng cache không trừ lượt; 20 lượt/ngày; **mới:** ghi nhật ký |
 | UC-06 | Quên mật khẩu | Ứng viên, HR | FR-02 | Luôn trả cùng một thông báo dù email có tồn tại hay không; lưu hash của token |
 | UC-12 | Xoá tài khoản và dữ liệu cá nhân | Ứng viên | FR-09 | Nhập lại mật khẩu; xoá dữ liệu cá nhân, giữ lịch sử tuyển dụng đã ẩn danh |
-| UC-13 | **Mới:** Xoá hồ sơ hết thời hạn lưu trữ | Bộ hẹn giờ | FR-21 | Chạy hằng ngày; chỉ hồ sơ Từ chối quá hạn; ghi số hồ sơ đã xử lý |
+| UC-13 | **Mới:** Xoá hồ sơ hết thời hạn lưu trữ | Bộ hẹn giờ | FR-21 | Mặc định tắt (`Retention:Enabled`); khi bật chạy hằng ngày; chỉ hồ sơ Từ chối quá hạn; ghi số hồ sơ đã xử lý |
+| UC-15 | **Mới:** Tạo CV trên trang | Ứng viên | FR-33 | Kiểm ở server; CV sinh ra đi đúng luồng UC-01; nhãn trong file để IAnonymizer gỡ được PII |
+| UC-16 | Xem tin, lưu tin, tin liên quan | Khách, Ứng viên, HR chủ tin | FR-05, FR-29, FR-30 | Tin mở công khai; tin đóng chỉ HR chủ tin và ứng viên đã nộp xem được; lưu/bỏ lưu gọi lại không đổi kết quả; tin liên quan không gọi AI |
+| UC-17 | Theo dõi HR và xem tin của HR theo dõi | Ứng viên | FR-31 | Theo dõi/bỏ theo dõi, phân trang tin đang mở, chưa quá hạn; không gửi email |
+| UC-18 | Quản lý ảnh tin | HR chủ tin | FR-32 | Kiểm loại/kích thước/cấu trúc, bỏ metadata; ảnh tin đóng không công khai |
+| UC-19 | Xem tin đã đóng đã nộp; lịch phỏng vấn không kèm đánh giá | Ứng viên, HR chủ tin | FR-05, FR-08 | Chỉ đơn của mình; lịch phỏng vấn hiện ở "Hồ sơ đã nộp", không có đánh giá |
 
 ```mermaid
 flowchart LR
@@ -116,6 +126,11 @@ flowchart LR
         UC03[UC-03 Sàng lọc hàng loạt]
         UC04[UC-04 Hẹn phỏng vấn + câu hỏi AI]
         UC13[UC-13 Xoá hồ sơ hết hạn]
+        UC15[UC-15 Tạo CV trên trang]
+        UC16[UC-16 Xem, lưu tin, tin liên quan]
+        UC17[UC-17 Theo dõi HR]
+        UC18[UC-18 Quản lý ảnh tin]
+        UC19[UC-19 Xem hồ sơ và tin đã đóng]
         ACC[Quản lý tài khoản]
     end
 
@@ -128,6 +143,8 @@ flowchart LR
     UC04 -.-> AI
     UC04 -.-> EM
     UC06 -.-> EM
+    UV --- UC15 & UC16 & UC17 & UC19
+    HR --- UC18
 ```
 
 ## 3.4. Hai chuỗi trạng thái độc lập

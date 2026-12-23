@@ -1,0 +1,171 @@
+@page "/me/cvs/new"
+@inherits SecurePage
+@inject CvApi Cvs
+@inject NavigationManager Navigation
+
+<PageTitle>Tạo CV · ATS</PageTitle>
+
+<PageGuard State="Guard">
+    <div class="page-head">
+        <h1>Tạo CV</h1>
+        <a href="/me/cvs">← CV của tôi</a>
+    </div>
+    <p class="muted">Hệ thống sinh file DOCX và lưu vào danh sách CV của bạn. Form không lưu nháp; CV đã tạo không sửa được — muốn đổi thì tạo CV mới.</p>
+
+    @* maxlength trung gioi han o server; no con giu moi goi SignalR duoi 32 KB. *@
+    <form @onsubmit="SaveAsync">
+        <section class="panel">
+            <h2>Thông tin liên hệ</h2>
+            <div class="form-grid">
+                <label class="span-2">
+                    Tên gợi nhớ (chỉ bạn thấy trong danh sách CV)
+                    <input type="text" @bind="_form.Name" required maxlength="100" placeholder="VD: CV Backend .NET 2026" />
+                </label>
+                <label>
+                    Họ và tên
+                    <input type="text" @bind="_form.FullName" required maxlength="100" autocomplete="name" />
+                </label>
+                <label>
+                    Email
+                    <input type="email" @bind="_form.Email" required maxlength="254" autocomplete="email" />
+                </label>
+                <label>
+                    Điện thoại (số Việt Nam)
+                    <input type="text" @bind="_form.Phone" required maxlength="20" autocomplete="tel" placeholder="0912 345 678" />
+                </label>
+                <label>
+                    Ngày sinh (không bắt buộc)
+                    <input type="date" @bind="_form.DateOfBirth" />
+                </label>
+                <label class="span-2">
+                    Địa chỉ (không bắt buộc)
+                    <input type="text" @bind="_form.Address" maxlength="200" autocomplete="street-address" />
+                </label>
+                <label class="span-2">
+                    Mục tiêu nghề nghiệp
+                    <textarea rows="3" @bind="_form.Objective" maxlength="1000"></textarea>
+                </label>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Học vấn</h2>
+            @foreach (var (education, index) in _form.Education.Select((e, i) => (e, i)))
+            {
+                <fieldset @key="education">
+                    <legend>Học vấn @(index + 1)</legend>
+                    <div class="form-grid">
+                        <label>
+                            Trường / nơi đào tạo
+                            <input type="text" @bind="education.School" required maxlength="200" />
+                        </label>
+                        <label>
+                            Chuyên ngành
+                            <input type="text" @bind="education.Major" maxlength="200" />
+                        </label>
+                        <label>
+                            Thời gian
+                            <input type="text" @bind="education.Period" maxlength="50" placeholder="2021 - 2025" />
+                        </label>
+                        <label class="span-2">
+                            Mô tả
+                            <textarea rows="2" @bind="education.Description" maxlength="1000"></textarea>
+                        </label>
+                    </div>
+                    <button type="button" class="link-button text-danger" @onclick="() => _form.Education.Remove(education)">Bỏ mục này</button>
+                </fieldset>
+            }
+            <button type="button" class="btn" disabled="@(_form.Education.Count >= 10)" @onclick="() => _form.Education.Add(new())">+ Thêm học vấn</button>
+        </section>
+
+        <section class="panel">
+            <h2>Kinh nghiệm làm việc</h2>
+            @foreach (var (experience, index) in _form.Experience.Select((e, i) => (e, i)))
+            {
+                <fieldset @key="experience">
+                    <legend>Kinh nghiệm @(index + 1)</legend>
+                    <div class="form-grid">
+                        <label>
+                            Công ty / dự án
+                            <input type="text" @bind="experience.Company" required maxlength="200" />
+                        </label>
+                        <label>
+                            Vị trí
+                            <input type="text" @bind="experience.Position" required maxlength="200" />
+                        </label>
+                        <label>
+                            Thời gian
+                            <input type="text" @bind="experience.Period" maxlength="50" placeholder="06/2024 - nay" />
+                        </label>
+                        <label class="span-2">
+                            Công việc đã làm
+                            <textarea rows="4" @bind="experience.Description" maxlength="2000"></textarea>
+                        </label>
+                    </div>
+                    <button type="button" class="link-button text-danger" @onclick="() => _form.Experience.Remove(experience)">Bỏ mục này</button>
+                </fieldset>
+            }
+            <button type="button" class="btn" disabled="@(_form.Experience.Count >= 15)" @onclick="() => _form.Experience.Add(new())">+ Thêm kinh nghiệm</button>
+        </section>
+
+        <section class="panel">
+            <h2>Kỹ năng và chứng chỉ</h2>
+            <div class="form-grid">
+                <label>
+                    Kỹ năng (mỗi dòng một kỹ năng)
+                    <textarea rows="6" @bind="_form.Skills" maxlength="5000"></textarea>
+                </label>
+                <label>
+                    Chứng chỉ (mỗi dòng một chứng chỉ)
+                    <textarea rows="6" @bind="_form.Certificates" maxlength="4000"></textarea>
+                </label>
+            </div>
+        </section>
+
+        <label class="consent">
+            <input type="checkbox" @bind="_consent" required />
+            <span>Tôi đồng ý cho hệ thống lưu CV này và dùng bản đã ẩn danh để chấm độ phù hợp.</span>
+        </label>
+
+        <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
+
+        <button type="submit" class="btn btn-primary" disabled="@_saving">
+            @if (_saving)
+            {
+                <Spinner />
+            }
+            Tạo CV
+        </button>
+    </form>
+</PageGuard>
+
+@code {
+    private readonly CvBuilderForm _form = new();
+    private bool _saving;
+    private bool _consent; // mac dinh KHONG tich
+    private string? _error;
+
+    protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        _form.Consent = _consent;
+        var result = await Cvs.CreateAsync(_form);
+        _saving = false;
+
+        if (!result.IsSuccess)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        Navigation.NavigateTo("/me/cvs");
+    }
+}

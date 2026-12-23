@@ -27,7 +27,9 @@ public sealed class DashboardReportService : IDashboardReportService
     public const string SqlText = """
         -- 1. Tin tuyen dung
         SELECT COUNT(*)::int                                    AS total_jobs,
-               COUNT(*) FILTER (WHERE j.status = 'Open')::int    AS open_jobs
+               -- Cung dieu kien voi Job.IsExpired: qua han thi khong con dang mo.
+               COUNT(*) FILTER (WHERE j.status = 'Open'
+                                  AND (j.deadline IS NULL OR j.deadline >= @today))::int AS open_jobs
         FROM   recruitment.jobs j
         WHERE  (@all OR j.hr_owner_id = @user_id);
 
@@ -64,7 +66,7 @@ public sealed class DashboardReportService : IDashboardReportService
 
     public DashboardReportService(AtsDbContext db) => _db = db;
 
-    public async Task<DashboardDto> GetDashboardAsync(Guid? hrOwnerUserId, CancellationToken ct = default)
+    public async Task<DashboardDto> GetDashboardAsync(Guid? hrOwnerUserId, DateOnly today, CancellationToken ct = default)
     {
         var connection = _db.Database.GetDbConnection();
         await _db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
@@ -76,6 +78,7 @@ public sealed class DashboardReportService : IDashboardReportService
                 command.CommandText = SqlText;
                 AddParameter(command, "all", DbType.Boolean, hrOwnerUserId is null);
                 AddParameter(command, "user_id", DbType.Guid, hrOwnerUserId ?? Guid.Empty);
+                AddParameter(command, "today", DbType.Date, today);
 
                 var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))

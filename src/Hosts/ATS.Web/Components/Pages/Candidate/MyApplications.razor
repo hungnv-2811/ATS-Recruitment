@@ -1,6 +1,7 @@
 @page "/me/applications"
 @inherits SecurePage
 @inject ApplicationApi Applications
+@inject InterviewApi Interviews
 
 <PageTitle>Hồ sơ đã nộp · ATS</PageTitle>
 
@@ -44,6 +45,40 @@
                     {
                         <p class="muted small">@app.AiSummary</p>
                     }
+                    @if (_interviews.TryGetValue(app.Id, out var loaded))
+                    {
+                        <ErrorAlert Message="@loaded.Error" />
+                        @if (loaded.Value is { Count: > 0 } meetings)
+                        {
+                            <h3>Lịch phỏng vấn</h3>
+                            <ul>
+                                @foreach (var meeting in meetings)
+                                {
+                                    <li>
+                                        <strong>@Labels.DateTime(meeting.ScheduledAt)</strong>
+                                        · @Labels.InterviewMode(meeting.Mode) · @Labels.InterviewStatus(meeting.Status)
+                                        <div>
+                                            @(meeting.Mode == "online" ? "Link: " : "Địa điểm: ")
+                                            @* Chuoi do HR nhap: chi thanh lien ket khi la http/https (chan javascript:). *@
+                                            @if (IsWebLink(meeting.LocationOrLink))
+                                            {
+                                                <a href="@meeting.LocationOrLink" target="_blank" rel="noopener noreferrer">@meeting.LocationOrLink</a>
+                                            }
+                                            else
+                                            {
+                                                @meeting.LocationOrLink
+                                            }
+                                        </div>
+                                        <div class="muted small">Người phỏng vấn: @meeting.InterviewerName</div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else if (loaded.IsSuccess && app.Status == "Interview")
+                        {
+                            <p class="muted small">Chưa có lịch phỏng vấn.</p>
+                        }
+                    }
                     @if (app.KeepForFuture)
                     {
                         <div class="card-foot">
@@ -60,6 +95,7 @@
 @code {
     private List<ApplicationDto>? _items;
     private string? _error;
+    private readonly Dictionary<Guid, ApiResult<List<InterviewDto>>> _interviews = [];
 
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
 
@@ -91,5 +127,15 @@
         var result = await Applications.ListMineAsync();
         _items = result.Value ?? [];
         _error = result.Error;
+
+        // Don chi co lich tu khi sang "Phong van"; sau do co the thanh Nhan hoac Tu choi.
+        StateHasChanged();
+        foreach (var app in _items.Where(a => a.Status is "Interview" or "Hired" or "Rejected"))
+        {
+            _interviews[app.Id] = await Interviews.ListForApplicationAsync(app.Id);
+        }
     }
+
+    private static bool IsWebLink(string value)
+        => Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }
