@@ -131,7 +131,7 @@ ATS-Recruitment/
 | File | Nội dung |
 |---|---|
 | [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt 19/12/2026: lý do tồn tại, 8 sản phẩm, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
-| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-28, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
+| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-33, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 4 quyết định lớn (ADR-1…4), đánh đổi |
 | [`docs/use-cases.md`](docs/use-cases.md) | Tác nhân, use case, sơ đồ, trạng thái |
 | [`docs/wireframes.md`](docs/wireframes.md) | Bố cục & hành vi từng màn hình, bản đồ màn hình → tuần |

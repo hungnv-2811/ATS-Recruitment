@@ -238,7 +238,7 @@ entity của `Recruitment.Domain` (`ICandidateRepository` nằm ở đó, xem `c
 | `aiscreening.screening_jobs` | Lô sàng lọc HR chạy (tracking tiến độ) |
 | `aiscreening.interview_questions` | Câu hỏi phỏng vấn (nguồn: AI/Manual/Template) |
 | `aiscreening.ai_usage_quotas` | Bộ đếm hạn mức AI theo (user, ngày) — hiện thực RB2 |
-| `aiscreening.scoring_logs` | Nhật ký **mỗi lần chấm** (FR-19), cả trúng cache; UC-12 đặt `user_id`, `cv_id` = NULL, không xoá dòng (QĐ-D6) |
+| `aiscreening.scoring_logs` | Nhật ký **mỗi lần chấm** (FR-19), cả trúng cache; UC-12 đặt `user_id`, `cv_id` = NULL; UC-13 đặt thêm `application_id` = NULL; không xoá dòng (QĐ-D6) |
 | `aiscreening.screening_job_items` | Mỗi hồ sơ của một lô đếm **một lần** dù việc được giao lại (NFR-08) |
 
 Cột thêm ngày 23/12/2026: `cvs.consented_at`; `applications.rejected_at`, `keep_consent_at`, `keep_consent_withdrawn_at`,
@@ -431,6 +431,12 @@ Không cần migration: mọi cột đã có.
 **Sinh lại migration** (máy Windows bật Smart App Control chặn `dotnet ef` nạp DLL → chạy trong WSL):
 `dotnet tool restore` rồi
 `dotnet dotnet-ef migrations add <Tên> --project src/Shared/ATS.Persistence --startup-project src/Hosts/ATS.Api`.
+
+**Database dev từng chạy commit `808c3db` (nhánh trước khi ghép `main`) phải tạo lại.** Database đó đã áp migration
+`20261223190801_AddConsentRetentionAndScoringLog` (nay không còn), nên `…114028` của `main` sẽ lỗi
+`42701: column "consented_at" of relation "cvs" already exists`. Tạo lại **mất toàn bộ dữ liệu trong đó**, sao lưu trước
+nếu cần: chạy Docker thì `docker compose -f docker/docker-compose.yml down -v` (xoá cả volume file CV); chạy trực tiếp
+thì xoá rồi tạo lại database `ats`. Database chỉ từng chạy code của `main` thì nâng cấp bình thường.
 
 ## 6. Seed data cho dev
 

@@ -21,4 +21,11 @@ public interface IScoringLogRepository
     /// (xoa tai khoan) luu mot lan cho ca ba module.
     /// </summary>
     Task AnonymizeForCandidateAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// UC-13: cat lien ket o cac dong cua MOT ho so het han: dong cua don, dong ung vien xem truoc cho dung
+    /// tin do, va moi dong cua CV bi xoa noi dung (<paramref name="erasedCvId"/>). Khong tu luu.
+    /// </summary>
+    Task AnonymizeForExpiredApplicationAsync(
+        Guid candidateUserId, Guid applicationId, Guid jobId, Guid? erasedCvId, CancellationToken ct = default);
 }

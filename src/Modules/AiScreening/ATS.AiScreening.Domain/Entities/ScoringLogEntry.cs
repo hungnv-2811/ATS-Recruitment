@@ -30,7 +30,7 @@ public sealed record ScoringContext(
 
 /// <summary>
 /// FR-19 / NFR-12: nhat ky MOI lan cham cho ra diem (bang <c>aiscreening.scoring_logs</c>) — ke ca lan
-/// trung cache. Chi them dong, khong sua; ngoai le duy nhat la <see cref="Anonymize"/> (QĐ-D6).
+/// trung cache. Chi them dong, khong sua; ngoai le duy nhat la <see cref="Anonymize"/> va <see cref="AnonymizeExpired"/> (QĐ-D6).
 /// </summary>
 /// <remarks>
 /// KHONG luu noi dung CV hay JD, chi luu ma bam. <see cref="PreviousScore"/>/<see cref="PreviousAdapterUsed"/>
@@ -137,5 +137,12 @@ public sealed class ScoringLogEntry : Entity<Guid>
         }
 
         AnonymizedAt ??= now;
+    }
+
+    /// <summary>UC-13: ho so het han luu tru nhung tai khoan con — cat ca <c>application_id</c>.</summary>
+    public void AnonymizeExpired(Guid candidateUserId, DateTimeOffset now)
+    {
+        Anonymize(candidateUserId, now);
+        ApplicationId = null;
     }
 }

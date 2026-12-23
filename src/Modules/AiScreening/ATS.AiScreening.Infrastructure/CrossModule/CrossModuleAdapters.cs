@@ -164,7 +164,7 @@ public sealed class ApplicationScoreReader : IApplicationScoreReader
     }
 }
 
-/// <summary>UC-12: Recruitment bao "ung vien nay xoa du lieu" → an danh nhat ky cham cua ho (QĐ-D6).</summary>
+/// <summary>UC-12, UC-13: Recruitment bao du lieu ung vien bi xoa → an danh nhat ky cham (QĐ-D6).</summary>
 public sealed class CandidateScoringLogEraser : ICandidateScoringLogEraser
 {
     private readonly IScoringLogRepository _log;
@@ -173,4 +173,8 @@ public sealed class CandidateScoringLogEraser : ICandidateScoringLogEraser
 
     public Task AnonymizeAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default)
         => _log.AnonymizeForCandidateAsync(candidateUserId, cvIds, ct);
+
+    public Task AnonymizeExpiredAsync(
+        Guid candidateUserId, Guid applicationId, Guid jobId, Guid? erasedCvId, CancellationToken ct = default)
+        => _log.AnonymizeForExpiredApplicationAsync(candidateUserId, applicationId, jobId, erasedCvId, ct);
 }

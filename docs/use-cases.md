@@ -325,6 +325,9 @@ xoá dữ liệu của ứng viên không trúng tuyển. Thực hiện FR-21, R
   1. Tìm các `Application` ở trạng thái **Từ chối** có thời điểm chuyển trạng thái cũ hơn thời hạn áp dụng cho hồ sơ đó (30 ngày, hoặc 12 tháng nếu có đồng ý chưa bị rút)
   2. Với mỗi hồ sơ: xoá ghi chú HR; với CV chỉ dùng cho hồ sơ này và ứng viên không còn dùng → xoá nội
      dung trích xuất và file như UC-12; giữ trạng thái, thời điểm, điểm AI (đã sinh từ `AnonymizedCv`)
+     Cùng lần đó, ở `scoring_logs` (giữ dòng, QĐ-D6) đặt `cv_id`, `application_id` = `NULL` và `user_id` = `NULL` nếu là
+     ứng viên (id HR chạy lô được giữ) cho: dòng của đơn, dòng ứng viên xem trước cho đúng tin đó, và mọi dòng của CV bị
+     xoá nội dung. Xem trước **tin khác** bằng CV còn giữ thì không đụng
   3. Lưu một lần; sau khi lưu mới xoá file trên đĩa
   4. Ghi log số hồ sơ đã xử lý
 - **Luồng phụ**:
