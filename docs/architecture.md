@@ -511,4 +511,4 @@ sau này scale được. Worker bắt buộc riêng để không ngốn CPU/RAM 
 - Contracts và DTO chi tiết: [`contracts.md`](contracts.md)
 - ERD: [`database-design.md`](database-design.md)
 - Prompt và fallback AI: [`ai-integration.md`](ai-integration.md)
-- Kế hoạch triển khai: [`weekly-plan.md`](weekly-plan.md)
+- Phân công và việc còn nợ: [`phan-cong.md`](phan-cong.md), [`phan-tich.md`](phan-tich.md) §3.11
