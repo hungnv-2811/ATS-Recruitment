@@ -1,11 +1,35 @@
-# Phân công công việc — Nhóm 3 (3 thành viên)
+# Phân công công việc: Nhóm 3 (3 thành viên)
 
-Dự án 4 tháng: 22/08/2026 → 31/01/2027. Đóng băng code khoảng 22/01/2027.
+> Bảng lập ngày 23/12/2026. Các tuần trước ngày này là phân bổ người phụ trách theo kế hoạch, không phải nhật ký làm việc. Ngày làm và người viết code xem lịch sử commit trên GitHub.
 
-| Thành viên | Tháng 1 (22/08 – 21/09) | Tháng 2 (22/09 – 15/11) | Tháng 3 (16/11 – 23/12) | Tháng 4 (24/12 – 31/01) |
-|---|---|---|---|---|
-| **Hoạt** (nhóm trưởng) | Lập nhóm, chọn đề tài ATS có AI sàng lọc CV; viết README, mô tả dự án; chốt kiến trúc hai đối tượng Ứng viên và HR | Theo dõi tiến độ, họp nhóm hằng tuần; gom yêu cầu cho use case và contract API | Khảo sát lại (đối thủ, người dùng, pháp lý NĐ 356/2025); phân tích yêu cầu FR/NFR, quyết định QĐ-C1..C3, QĐ-D1..D8; rà code theo tài liệu; vá lỗ hổng gói NuGet; chuẩn bị demo 3 vai | FR-23: bắt buộc đồng ý khi tải CV, lưu thời điểm đồng ý; FR-21: ẩn danh hồ sơ bị từ chối quá hạn; FR-19/FR-20: nhật ký chấm điểm và báo cáo; gộp tài liệu, báo cáo, slide |
-| **Hùng** | Khởi tạo repo; chương kiến trúc (3 ADR); Docker PostgreSQL + Redis; khung solution 18 project, 5 quy tắc kiến trúc; CI, .NET 10 | Viết contract API; code module Identity, Recruitment, AiScreening, Worker và giao diện Blazor | Gộp code vào `main`; migration 14 bảng, dữ liệu demo; test Postgres thật, test end-to-end; làm lại giao diện | QĐ-C2: danh sách HR xếp theo tầng chấm trước, điểm sau; FR-22: điểm chính thức; NFR-04: tập 200 CV mẫu đo độ chính xác; NFR-05, NFR-11; báo cáo phần AI |
-| **[Tên bạn thứ 3]** | Cài môi trường (.NET 10, Docker); tìm hiểu các ATS có sẵn cho phần khảo sát | Chuẩn bị CV và JD mẫu để thử chấm điểm; test tay đăng nhập, nộp đơn | Test tay theo kịch bản demo; tìm hiểu Worker và hàng đợi | NFR-08: Worker khởi động lại tự gỡ hồ sơ kẹt; hàng đợi Redis Streams; NFR-09 phân trang, NFR-07 lô 100 CV; NFR-01 kiểm tra quyền truy cập; báo cáo phần kiến trúc, kiểm thử |
+## Theo tuần
 
-Chi tiết việc còn nợ và thứ tự làm: `phan-tich.md` §3.11.
+| Tuần | Thời gian | Mốc | Hoạt | Tuấn Anh | Hùng |
+|---|---|---|---|---|---|
+| 1 | 21/09 – 27/09 | Tài khoản và đăng nhập | Gửi email qua SMTP/MailHog, cấu hình JWT, bảng tài khoản | Đăng ký, đăng nhập, quên mật khẩu (nghiệp vụ và API) | Màn đăng nhập, đăng ký, quên mật khẩu |
+| 2 | 28/09 – 04/10 | Tin tuyển dụng và nhiều CV | Lưu file CV, trích văn bản từ PDF và DOCX | Nghiệp vụ và API cho tin tuyển dụng, CV | Màn CV của tôi, danh sách tin, quản lý tin |
+| 3 | 05/10 – 11/10 | Ứng tuyển và ẩn danh | Khung Worker, bảng dữ liệu của phần AI | Nộp đơn, luật chuyển trạng thái | Màn ứng tuyển, lịch sử nộp; tách kỹ năng từ tin |
+| 4 | 12/10 – 18/10 | AI giả lập chạy trọn luồng | Hàng đợi Redis, bộ nhớ đệm điểm, hạn mức lượt chấm | Ẩn danh CV và test; danh sách xếp hạng cho HR | Màn xếp hạng, tiến độ sàng lọc, chi tiết hồ sơ |
+| 5 | 19/10 – 25/10 | AI chấm điểm thật | Chấm theo từ khoá, cấu hình AI chung cho API và Worker | API xem trước điểm và sàng lọc cả lô, kèm test | Kết nối OpenAI, chuỗi dự phòng; màn xem độ phù hợp |
+| 6 | 26/10 – 01/11 | Phỏng vấn | AI gợi ý câu hỏi phỏng vấn; CI kiểm tra định dạng code | Hẹn phỏng vấn, đánh giá, email mời | Màn hẹn phỏng vấn, câu hỏi, đánh giá |
+| 7 | 02/11 – 08/11 | Báo cáo và phân quyền | Số liệu báo cáo (SQL); chấm theo ngữ nghĩa | Quản trị tài khoản; quy tắc kiến trúc tự kiểm | Chặn trang theo vai, màn báo cáo, làm lại giao diện |
+| 8 | 09/11 – 15/11 | Tích hợp | Migration, dữ liệu demo, kiểm trên PostgreSQL thật | Test API và test trọn luồng, phân quyền chéo | Ghép các nhánh, thu hồi phiên đăng nhập, test PostgreSQL |
+| 9 | 16/11 – 22/11 | Ổn định bản demo | Biến môi trường và cấu hình Docker | Cập nhật tài liệu API theo code | Chỉnh giao diện, cấu hình demo qua mạng |
+| 10 | 23/11 – 29/11 | Rà soát | Rà soát kiến trúc, hàng đợi, hiệu năng | Rà soát nghiệp vụ, phân quyền, dữ liệu cá nhân | Rà soát giao diện, nhãn nguồn điểm |
+| 11 | 30/11 – 06/12 | Khảo sát bổ sung | Khảo sát sản phẩm tương tự và công nghệ | Khảo sát pháp lý, soạn phiếu HR | Phân tích người dùng, soạn phiếu ứng viên |
+| 12 | 07/12 – 13/12 | Chức năng sau khảo sát | Đổi ngành nghề bằng cấu hình (Industry Pack) | Xoá tài khoản và dữ liệu cá nhân (UC-12) | Hướng dẫn đọc điểm, hoạt động gần nhất của ứng viên |
+| 13 | 14/12 – 20/12 | Phân tích và kiểm chứng | Yêu cầu FR/NFR, quyết định thiết kế, kế hoạch ưu tiên | Chống chèn lệnh vào prompt; thí nghiệm kiểm chứng | Bộ tài liệu UC-05, tiêu chí đánh giá code |
+| 14 | 21/12 – 27/12 | Hoàn thiện | Khảo sát đối thủ chi tiết, thiết kế nền, gộp tài liệu; review PR của Tuấn Anh *(chờ PR)* | Lý do từ chối và email, mốc đã xem, bảng từng yêu cầu, gợi ý CV khác (FR-25 đến FR-28) *(chờ PR)* | 13 mục ưu tiên, giao diện mới, chạy thử trên hệ thống thật |
+| 15 | 28/12 – 03/01 | Đo đạc và báo cáo | Đo chống chèn lệnh và công bằng trên OpenAI thật (NFR-11, NFR-05) *(chưa làm)* | Tự soạn 50 mẫu CV để đo ẩn danh (NFR-04) *(chưa làm)* | Thu phiếu khảo sát người dùng, hoàn thiện báo cáo *(chưa làm)* |
+
+Việc không ghi chú là đã có trong `main`.
+
+## Tổng hợp
+
+| Thành viên | Vai chính | Số việc | Khối lượng |
+|---|---|---|---|
+| Hoạt | Dữ liệu, hạ tầng, Worker | 15 | 33 |
+| Tuấn Anh | Nghiệp vụ, API | 15 | 33 |
+| Hùng | Giao diện | 15 | 33 |
+
+Phần AI và kiểm thử chia đều cho cả ba. Khối lượng là ước lượng khi chia việc (1 = nhỏ, 2 = vừa, 3 = lớn), không phải số giờ đã làm.

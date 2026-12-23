@@ -26,7 +26,7 @@ thuộc một giai đoạn và phải truy ngược được về giai đoạn t
 | | `ai-integration.md` | Pipeline 3 tầng, prompt, ẩn danh |
 | | `wireframes.md` | Màn hình |
 | | `thiet-ke/uc05-xem-truoc-diem.md` | Bổ dọc UC-05 từ màn hình xuống DB |
-| Cài đặt, triển khai | `phan-cong.md` | 3 thành viên, việc từng tháng |
+| Cài đặt, triển khai | `phan-cong.md` | 3 thành viên, việc từng tuần |
 | | `code-review.md` | Quy ước review |
 | Kiểm thử | `kiem-chung/` | Thí nghiệm phá để hiểu và báo cáo kiểm chứng |
 

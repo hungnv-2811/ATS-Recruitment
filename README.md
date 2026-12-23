@@ -140,7 +140,7 @@ ATS-Recruitment/
 | [`docs/database-design.md`](docs/database-design.md) | ERD, bảng, quan hệ, khóa ngoại |
 | [`docs/contracts.md`](docs/contracts.md) | Port/Interface & DTO (contract-first) |
 | [`docs/ai-integration.md`](docs/ai-integration.md) | Prompt, pipeline, fallback, chi phí |
-| [`docs/phan-cong.md`](docs/phan-cong.md) | Phân công 3 thành viên theo tháng |
+| [`docs/phan-cong.md`](docs/phan-cong.md) | Phân công 3 thành viên theo tuần |
 | [`docs/code-review.md`](docs/code-review.md) | Checklist review |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Nhánh, commit, PR |
 
