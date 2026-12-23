@@ -57,14 +57,16 @@ public sealed record CvDto(
     bool HasText);
 
 /// <summary>Du lieu upload da tach khoi IFormFile (Application khong biet ASP.NET Core).</summary>
-public sealed record UploadCvCommand(string? Name, string? FileName, long Length, Stream Content);
+/// <param name="Consent">Ung vien da tich "dong y xu ly du lieu" (FR-23). false → tu choi, khong luu gi.</param>
+public sealed record UploadCvCommand(string? Name, string? FileName, long Length, Stream Content, bool Consent);
 
 /// <summary>File goc de tai ve.</summary>
 public sealed record CvFile(Stream Content, string ContentType, string FileName);
 
 // ---- Application ----------------------------------------------------------------------
 
-public sealed record ApplyRequest(Guid JobId, Guid CvId);
+/// <param name="KeepForFuture">Dong y giu ho so 12 thang de xet tin khac; khong gui = khong dong y (QĐ-C1).</param>
+public sealed record ApplyRequest(Guid JobId, Guid CvId, bool KeepForFuture = false);
 
 public sealed record ChangeStatusRequest(string Status, string? Note);
 
@@ -79,8 +81,10 @@ public sealed record ApplicationDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string ScreeningStatus);
+    string ScreeningStatus,
+    bool KeepForFuture = false);
 
+/// <param name="IsAnonymized">Ho so Tu choi da het thoi han luu tru (UC-13): ten la gia tri thay the, khong tai duoc CV.</param>
 public sealed record RankedApplicationDto(
     Guid Id,
     string CandidateName,
@@ -91,7 +95,8 @@ public sealed record RankedApplicationDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string ScreeningStatus);
+    string ScreeningStatus,
+    bool IsAnonymized = false);
 
 /// <param name="HrNote">Chi HR chu tin thay; ung vien nhan null.</param>
 /// <param name="CandidateLastActiveAt">
@@ -115,7 +120,8 @@ public sealed record ApplicationDetailDto(
     string? AiAdapterUsed,
     string ScreeningStatus,
     DateTimeOffset? CandidateLastActiveAt = null,
-    bool? CandidateRecentlyActive = null);
+    bool? CandidateRecentlyActive = null,
+    bool IsAnonymized = false);
 
 // ---- Interview ------------------------------------------------------------------------
 

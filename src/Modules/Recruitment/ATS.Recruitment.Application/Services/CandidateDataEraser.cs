@@ -1,3 +1,4 @@
+using ATS.Recruitment.Application.Ports;
 using ATS.Recruitment.Domain.Ports;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,7 @@ namespace ATS.Recruitment.Application.Services;
 /// xoa ghi chu HR vi la van ban tu do co the chua thong tin ca nhan.</item>
 /// <item><b>Diem AI, cau hoi phong van</b> → giu: sinh tu <c>AnonymizedCv</c> da go PII (ADR-3), va sau
 /// buoc tren khong con noi duoc toi mot nguoi cu the.</item>
+/// <item><b>Nhat ky cham</b> → giu dong lam vet kiem toan, bo id ung vien va id CV (QĐ-D6).</item>
 /// </list>
 /// <para>KHONG goi SaveChanges — nguoi goi luu mot lan cho ca Identity lan Recruitment.</para>
 /// </remarks>
@@ -27,6 +29,7 @@ public sealed class CandidateDataEraser
     private readonly ICvRepository _cvs;
     private readonly IApplicationRepository _applications;
     private readonly IFileStorage _storage;
+    private readonly ICandidateScoringLogEraser _scoringLog;
     private readonly ILogger<CandidateDataEraser> _logger;
 
     public CandidateDataEraser(
@@ -34,12 +37,14 @@ public sealed class CandidateDataEraser
         ICvRepository cvs,
         IApplicationRepository applications,
         IFileStorage storage,
+        ICandidateScoringLogEraser scoringLog,
         ILogger<CandidateDataEraser> logger)
     {
         _candidates = candidates;
         _cvs = cvs;
         _applications = applications;
         _storage = storage;
+        _scoringLog = scoringLog;
         _logger = logger;
     }
 
@@ -78,6 +83,8 @@ public sealed class CandidateDataEraser
             var application = await _applications.GetByIdAsync(summary.Id, ct);
             application?.EraseHrNote();
         }
+
+        await _scoringLog.AnonymizeAsync(userId, cvs.Select(c => c.Id).ToList(), ct);
 
         candidate.Erase();
         return new CandidateErasure(cvs.Count, applications.Count, files);

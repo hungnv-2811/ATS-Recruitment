@@ -20,7 +20,7 @@ public sealed class Application : Entity<Guid>
     {
     }
 
-    private Application(Guid id, Guid jobId, Guid candidateId, Guid cvId, DateTimeOffset now)
+    private Application(Guid id, Guid jobId, Guid candidateId, Guid cvId, bool keepForFuture, DateTimeOffset now)
         : base(id)
     {
         JobId = jobId;
@@ -29,6 +29,7 @@ public sealed class Application : Entity<Guid>
         Status = ApplicationStatus.Applied;
         AppliedAt = now;
         UpdatedAt = now;
+        KeepConsentAt = keepForFuture ? now : null;
     }
 
     public Guid JobId { get; private set; }
@@ -46,10 +47,27 @@ public sealed class Application : Entity<Guid>
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Luc HR chuyen sang Tu choi — moc tinh thoi han luu tru (QĐ-C1). Khong dung UpdatedAt vi cot do con doi vi viec khac.</summary>
+    public DateTimeOffset? RejectedAt { get; private set; }
+
+    /// <summary>Luc ung vien tich "giu ho so 12 thang" (FR-23). Null = khong dong y (mac dinh).</summary>
+    public DateTimeOffset? KeepConsentAt { get; private set; }
+
+    /// <summary>Luc ung vien rut dong y. Giu ca hai moc de chung minh duoc da tung dong y va da rut luc nao.</summary>
+    public DateTimeOffset? KeepConsentWithdrawnAt { get; private set; }
+
+    /// <summary>Luc ho so bi an danh vi het thoi han (UC-13). Trang thai van la Tu choi.</summary>
+    public DateTimeOffset? AnonymizedAt { get; private set; }
+
+    public bool ConsentsToKeep => KeepConsentAt is not null && KeepConsentWithdrawnAt is null;
+
+    public bool IsAnonymized => AnonymizedAt is not null;
+
     public bool IsFinal => Status is ApplicationStatus.Hired or ApplicationStatus.Rejected;
 
-    public static Application Submit(Guid jobId, Guid candidateId, Guid cvId, DateTimeOffset now)
-        => new(Guid.CreateVersion7(), jobId, candidateId, cvId, now);
+    /// <param name="keepForFuture">Ung vien dong y giu ho so de xet tin khac; mac dinh KHONG.</param>
+    public static Application Submit(Guid jobId, Guid candidateId, Guid cvId, DateTimeOffset now, bool keepForFuture = false)
+        => new(Guid.CreateVersion7(), jobId, candidateId, cvId, keepForFuture, now);
 
     /// <summary>Buoc ke tiep hop le duy nhat tren nhanh chinh (null neu da ket thuc / Interview→Hired la cuoi).</summary>
     public static ApplicationStatus? NextOnMainPath(ApplicationStatus from) => from switch
@@ -91,6 +109,11 @@ public sealed class Application : Entity<Guid>
 
         Status = to;
         UpdatedAt = now;
+        if (to == ApplicationStatus.Rejected)
+        {
+            RejectedAt = now;
+        }
+
         return Result.Success();
     }
 
@@ -116,6 +139,27 @@ public sealed class Application : Entity<Guid>
     /// Trang thai va moc thoi gian giu lai — la lich su tuyen dung, khong dinh danh ai.
     /// </summary>
     public void EraseHrNote() => HrNote = null;
+
+    /// <summary>Rut dong y giu ho so; goi lai la vo hai. Lan chay UC-13 ke tiep ap lai thoi han 30 ngay.</summary>
+    public void WithdrawKeepConsent(DateTimeOffset now)
+    {
+        if (ConsentsToKeep)
+        {
+            KeepConsentWithdrawnAt = now;
+        }
+    }
+
+    /// <summary>UC-13: ho so Tu choi het thoi han — xoa ghi chu HR va danh dau; HR khong con doc duoc ten, email, CV.</summary>
+    public void Anonymize(DateTimeOffset now)
+    {
+        if (Status != ApplicationStatus.Rejected)
+        {
+            throw new InvalidOperationException("Chi an danh ho so da Tu choi.");
+        }
+
+        HrNote = null;
+        AnonymizedAt ??= now;
+    }
 
     private Result SetNote(string? note)
     {

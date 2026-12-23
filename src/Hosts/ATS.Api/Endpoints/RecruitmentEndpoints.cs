@@ -50,6 +50,7 @@ public static class RecruitmentEndpoints
         applications.MapPost("/", ApplyAsync).RequireAuthorization(AuthPolicies.CandidateOnly);
         applications.MapGet("/{id:guid}", GetApplicationAsync).RequireAuthorization();
         applications.MapGet("/{id:guid}/cv-file", GetApplicationCvFileAsync).RequireAuthorization();
+        applications.MapDelete("/{id:guid}/keep-consent", WithdrawKeepConsentAsync).RequireAuthorization(AuthPolicies.CandidateOnly);
         applications.MapPatch("/{id:guid}/status", ChangeStatusAsync).RequireAuthorization(AuthPolicies.HrOnly);
         applications.MapPost("/{id:guid}/interviews", ScheduleInterviewAsync)
             .WithTags("Interviews")
@@ -105,10 +106,11 @@ public static class RecruitmentEndpoints
     private static async Task<IResult> ListCvsAsync(ClaimsPrincipal user, ICvService cvs, CancellationToken ct)
         => (await cvs.ListAsync(user.GetUserId(), ct)).Match(r => Results.Ok(r));
 
-    /// <summary>multipart/form-data: <c>file</c> (pdf/docx, toi da 5 MB) + <c>name</c>.</summary>
+    /// <summary>multipart/form-data: <c>file</c> (pdf/docx, toi da 5 MB) + <c>name</c> + <c>consent=true</c> (FR-23, bat buoc).</summary>
     private static async Task<IResult> UploadCvAsync(
         IFormFile file,
         [FromForm] string name,
+        [FromForm] bool? consent,
         ClaimsPrincipal user,
         ICvService cvs,
         CancellationToken ct)
@@ -116,7 +118,7 @@ public static class RecruitmentEndpoints
         await using var content = file.OpenReadStream();
         var result = await cvs.UploadAsync(
             user.GetUserId(),
-            new UploadCvCommand(name, file.FileName, file.Length, content),
+            new UploadCvCommand(name, file.FileName, file.Length, content, consent ?? false),
             ct);
         return result.Match(r => Results.Created($"/api/me/cvs/{r.Id}", r));
     }
@@ -141,8 +143,10 @@ public static class RecruitmentEndpoints
         ClaimsPrincipal user,
         IApplicationService applications,
         CancellationToken ct,
-        string? status = null)
-        => (await applications.ListForJobAsync(user.GetUserId(), jobId, status, ct)).Match(r => Results.Ok(r));
+        string? status = null,
+        int page = 1,
+        int pageSize = 50)
+        => (await applications.ListForJobAsync(user.GetUserId(), jobId, status, page, pageSize, ct)).Match(r => Results.Ok(r));
 
     private static async Task<IResult> GetApplicationAsync(Guid id, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
         => (await applications.GetDetailAsync(user.GetUserId(), id, ct)).Match(r => Results.Ok(r));
@@ -150,6 +154,9 @@ public static class RecruitmentEndpoints
     private static async Task<IResult> GetApplicationCvFileAsync(Guid id, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
         => (await applications.GetCvFileAsync(user.GetUserId(), id, ct))
             .Match(f => Results.File(f.Content, f.ContentType, f.FileName));
+
+    private static async Task<IResult> WithdrawKeepConsentAsync(Guid id, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
+        => (await applications.WithdrawKeepConsentAsync(user.GetUserId(), id, ct)).ToNoContent();
 
     private static async Task<IResult> ChangeStatusAsync(Guid id, ChangeStatusRequest request, ClaimsPrincipal user, IApplicationService applications, CancellationToken ct)
         => (await applications.ChangeStatusAsync(user.GetUserId(), id, request, ct)).ToNoContent();

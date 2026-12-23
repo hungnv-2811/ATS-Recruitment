@@ -32,6 +32,19 @@ public sealed class EfAiScoreRepository : IAiScoreRepository
             .ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<ScoreKey>> ListKeysAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(applicationIds);
+        return applicationIds.Count == 0
+            ? []
+            : await _db.Set<AiScore>()
+                .AsNoTracking()
+                .Where(x => applicationIds.Contains(x.ApplicationId) && x.Score != null)
+                .Select(x => new ScoreKey(x.ApplicationId, x.Score!.Value, x.AdapterUsed))
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+    }
+
     public Task<AiScore?> GetByCacheKeyAsync(string cacheKey, CancellationToken ct = default)
         => (from score in _db.Set<AiScore>().AsNoTracking()
             join cache in _db.Set<AiScoreCacheEntry>() on score.CacheId equals cache.Id
@@ -111,48 +124,94 @@ public sealed class EfScreeningJobRepository : IScreeningJobRepository
         await _db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 
-    public async Task UpdateProgressAsync(Guid id, int done, int failed, CancellationToken ct = default)
+    public async Task RecordResultAsync(Guid id, Guid applicationId, bool succeeded, CancellationToken ct = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(done);
-        ArgumentOutOfRangeException.ThrowIfNegative(failed);
         var now = _clock.GetUtcNow();
+        var done = succeeded ? 1 : 0;
+        var failed = 1 - done;
 
         if (_db.Database.IsRelational())
         {
-            // Nhieu worker song song: doc-sua-ghi se mat dem. Mot cau UPDATE ... SET x = x + n thi khong.
-            // Moi ve phai SET dung gia tri CU cua cot (chuan SQL), nen dieu kien Done tinh tren gia tri cu + delta.
-            await _db.Set<ScreeningJob>()
-                .Where(j => j.Id == id
-                            && j.Status != ScreeningJobStatus.Done
-                            && j.Status != ScreeningJobStatus.Cancelled)
-                .ExecuteUpdateAsync(
-                    s => s
-                        .SetProperty(j => j.DoneCount, j => j.DoneCount + done)
-                        .SetProperty(j => j.FailedCount, j => j.FailedCount + failed)
-                        .SetProperty(
-                            j => j.Status,
-                            j => j.DoneCount + done + j.FailedCount + failed >= j.TargetCount
-                                ? ScreeningJobStatus.Done
-                                : ScreeningJobStatus.Running)
-                        .SetProperty(
-                            j => j.FinishedAt,
-                            j => j.DoneCount + done + j.FailedCount + failed >= j.TargetCount
-                                ? (DateTimeOffset?)now
-                                : j.FinishedAt),
-                    ct)
-                .ConfigureAwait(false);
+            // Mot cau lenh = mot transaction: hoac vua danh dau vua cong, hoac khong lam gi. Ho so da co dau
+            // thi CTE rong → UPDATE khong khop dong nao. Moi ve phai SET dung gia tri CU cua cot (chuan SQL).
+            await _db.Database.ExecuteSqlAsync(
+                $"""
+                WITH ins AS (
+                    INSERT INTO aiscreening.screening_job_items (screening_job_id, application_id, succeeded, recorded_at)
+                    VALUES ({id}, {applicationId}, {succeeded}, {now})
+                    ON CONFLICT DO NOTHING
+                    RETURNING 1
+                )
+                UPDATE aiscreening.screening_jobs j
+                SET    done_count   = j.done_count + {done},
+                       failed_count = j.failed_count + {failed},
+                       status       = CASE WHEN j.done_count + j.failed_count + 1 >= j.target_count THEN 'Done' ELSE 'Running' END,
+                       finished_at  = CASE WHEN j.done_count + j.failed_count + 1 >= j.target_count THEN {now} ELSE j.finished_at END
+                FROM   ins
+                WHERE  j.id = {id} AND j.status NOT IN ('Done', 'Cancelled')
+                """,
+                ct).ConfigureAwait(false);
             return;
         }
 
         // Provider khong quan he (EF InMemory trong test): di qua hanh vi cua entity.
         var job = await _db.Set<ScreeningJob>().FirstOrDefaultAsync(x => x.Id == id, ct).ConfigureAwait(false);
-        if (job is null)
+        if (job is null || await IsRecordedAsync(id, applicationId, ct).ConfigureAwait(false))
         {
             return;
         }
 
+        _db.Add(new ScreeningJobItem(id, applicationId, succeeded, now));
         job.RecordProgress(done, failed, now);
         await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
+    public Task<bool> IsRecordedAsync(Guid id, Guid applicationId, CancellationToken ct = default)
+        => _db.Set<ScreeningJobItem>().AnyAsync(x => x.ScreeningJobId == id && x.ApplicationId == applicationId, ct);
+}
+
+/// <summary>Bang <c>scoring_logs</c> (FR-19). Chi them dong; sua duy nhat khi an danh (QĐ-D6).</summary>
+public sealed class EfScoringLogRepository : IScoringLogRepository
+{
+    private readonly AtsDbContext _db;
+    private readonly TimeProvider _clock;
+
+    public EfScoringLogRepository(AtsDbContext db, TimeProvider clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
+
+    public void Add(ScoringLogEntry entry) => _db.Add(entry);
+
+    public Task SaveAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
+
+    public async Task AnonymizeForCandidateAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(cvIds);
+        var now = _clock.GetUtcNow();
+        var rows = await _db.Set<ScoringLogEntry>()
+            .Where(x => x.UserId == candidateUserId || (x.CvId != null && cvIds.Contains(x.CvId.Value)))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        foreach (var row in rows)
+        {
+            row.Anonymize(candidateUserId, now);
+        }
+    }
+
+    public async Task<(IReadOnlyList<ScoringLogEntry> Items, int Total)> ListByJobAsync(Guid jobId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = _db.Set<ScoringLogEntry>().AsNoTracking().Where(x => x.JobId == jobId);
+        var total = await query.CountAsync(ct).ConfigureAwait(false);
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return (items, total);
     }
 }
 

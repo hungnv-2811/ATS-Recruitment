@@ -50,6 +50,12 @@ public sealed class AiScore : Entity<Guid>
     /// <summary>Ly do that bai (khong chua noi dung CV) — de HR/dev biet vi sao Failed.</summary>
     public string? FailureReason { get; private set; }
 
+    /// <summary>
+    /// Ma bam cua (CV da an danh, JD) sinh ra diem nay — de biet lan cham sau co CUNG dau vao khong (QĐ-C2 y 4).
+    /// Null voi dong cu truoc khi co cot nay.
+    /// </summary>
+    public string? InputHash { get; private set; }
+
     public bool IsHumanReviewed { get; private set; }
 
     public DateTimeOffset? ScoredAt { get; private set; }
@@ -95,6 +101,28 @@ public sealed class AiScore : Entity<Guid>
         FailureReason = null;
         ScoredAt = now;
         UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Dua ket qua moi thanh diem chinh thuc theo QĐ-C2: cung dau vao thi tang THAP hon khong duoc thay
+    /// tang cao hon (AI loi, lo roi xuong Tu khoa → giu diem AI). Dau vao doi (HR sua JD) thi diem cu het
+    /// hieu luc, ket qua moi luon thay.
+    /// </summary>
+    /// <returns>true neu ket qua moi da thanh diem chinh thuc.</returns>
+    public bool TryApply(ScreeningResult result, string modelVersion, Guid? cacheId, string inputHash, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        var sameInput = InputHash is null || string.Equals(InputHash, inputHash, StringComparison.Ordinal);
+        if (Score is not null && sameInput && ScoreTier.Rank(result.AdapterUsed) < ScoreTier.Rank(AdapterUsed))
+        {
+            MarkRetryFailed($"tầng {AdapterUsed} không phản hồi, lần này chỉ có điểm {result.AdapterUsed}", now);
+            return false;
+        }
+
+        MarkScored(result, modelVersion, cacheId, now);
+        InputHash = inputHash;
+        return true;
     }
 
     /// <summary>
