@@ -26,7 +26,7 @@ Tuần
 - [ ] CI xanh
 - [ ] **PR đã có ≥ 1 approve** (PR chạm port/contract: 2 approve)
 - [ ] Đã gộp vào `nvhung` **qua PR** — không commit thẳng
-- [ ] Đã ghi vào worklog cá nhân
+- [ ] Đã cập nhật cột trạng thái trong `docs/phan-tich.md` nếu việc này đóng một FR/NFR
 
 ## Phụ thuộc
 

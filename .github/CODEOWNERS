@@ -1,7 +1,7 @@
 # CODEOWNERS — tự động gán reviewer theo MODULE (không phải layer).
 #
 # GitHub đọc file này khi có PR: ai sở hữu file bị chạm sẽ được gán làm reviewer.
-# Xem CONTRIBUTING.md mục 4 và docs/team-assignment.md.
+# Xem CONTRIBUTING.md mục 4 và docs/phan-cong.md.
 #
 # !!! VIỆC TUẦN 1: thay 4 tài khoản dưới đây bằng username GitHub thật của từng người,
 #     nếu không GitHub sẽ bỏ qua toàn bộ file này mà không báo lỗi.
@@ -61,7 +61,9 @@
 /docs/use-cases.md                      @tv2-tuananh
 /docs/wireframes.md                     @tv3-hung
 /docs/ai-integration.md                 @tv4-tien
-/docs/weekly-plan.md                    @tv1-hoat
-/docs/team-assignment.md                @tv1-hoat
+/docs/khao-sat.md                       @tv1-hoat
+/docs/khao-sat-doi-thu-chi-tiet.md      @tv1-hoat
+/docs/phan-tich.md                      @tv1-hoat
+/docs/thiet-ke-base.md                  @tv1-hoat
+/docs/phan-cong.md                      @tv1-hoat
 /docs/code-review.md                    @tv4-tien
-/docs/worklog/                          @tv1-hoat
