@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ATS.Persistence;
+using ATS.Recruitment.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace ATS.IntegrationTests.EndToEnd;
@@ -69,7 +73,7 @@ public sealed class ApplyAndScreeningFlowTests : IClassFixture<E2eApiFactory>
 
         // HR thay danh sach xep hang co diem + nguon diem.
         var ranked = await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/applications");
-        var row = Assert.Single(ranked.GetProperty("items").EnumerateArray());
+        var row = Assert.Single(ranked.EnumerateArray());
         Assert.Equal(applicationId, row.GetProperty("id").GetGuid());
         Assert.Equal("Scored", row.GetProperty("screeningStatus").GetString());
         Assert.Equal("Fake", row.GetProperty("aiAdapterUsed").GetString());
@@ -285,7 +289,7 @@ public sealed class ApplyAndScreeningFlowTests : IClassFixture<E2eApiFactory>
 
         Assert.Equal(2, await _factory.RunWorkerAsync());
 
-        var ranked = (await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/applications")).GetProperty("items").EnumerateArray().ToArray();
+        var ranked = (await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/applications")).EnumerateArray().ToArray();
         Assert.Equal(2, ranked.Length);
         Assert.Equal(goodApp, ranked[0].GetProperty("id").GetGuid());
         Assert.Equal(blankApp, ranked[1].GetProperty("id").GetGuid());
@@ -310,41 +314,144 @@ public sealed class ApplyAndScreeningFlowTests : IClassFixture<E2eApiFactory>
     }
 
     // ---------------------------------------------------------------------------------------
-    // 4. Nhat ky cham (FR-19) va dong y (FR-23)
+    // 4. RB8 — danh gia la noi bo cua HR; tin da dong chi mo cho nguoi lien quan
     // ---------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task Nhat_ky_cham_chi_HR_chu_tin_doc_duoc_va_khong_lo_id_ung_vien()
+    public async Task Ung_vien_thay_lich_phong_van_nhung_khong_thay_danh_gia_cua_HR()
     {
-        await _factory.RunWorkerAsync();
-        var (hr, candidate, applicationId, jobId) = await SeedApplicationAsync();
-        await _factory.RunWorkerAsync();
+        var (hr, candidate, applicationId, _) = await SeedApplicationAsync();
+        var interview = await PostJsonAsync(hr, $"/api/applications/{applicationId}/interviews", new
+        {
+            scheduledAt = DateTimeOffset.UtcNow.AddDays(2),
+            mode = "online",
+            locationOrLink = "https://meet.example.test/x",
+            interviewerName = "Nguoi PV",
+        });
+        await PostJsonAsync(hr, $"/api/interviews/{interview.GetProperty("id").GetGuid()}/evaluations", new
+        {
+            rating = 1,
+            comment = "GHI-CHU-NOI-BO",
+            recommendation = "Reject",
+        });
+        var url = $"/api/applications/{applicationId}/interviews";
 
-        var log = await hr.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/scoring-log");
-        var row = Assert.Single(log.GetProperty("items").EnumerateArray());
-        Assert.Equal("AutoOnApply", row.GetProperty("kind").GetString());
-        Assert.Equal(applicationId, row.GetProperty("applicationId").GetGuid());
-        Assert.True(row.GetProperty("appliedToApplication").GetBoolean());
-        Assert.False(row.TryGetProperty("userId", out _));
-        Assert.False(row.TryGetProperty("cvId", out _));
+        var seenByCandidate = Assert.Single((await candidate.GetFromJsonAsync<JsonElement>(url)).EnumerateArray());
+        var seenByHr = Assert.Single((await hr.GetFromJsonAsync<JsonElement>(url)).EnumerateArray());
 
-        var (otherHr, _, _) = await _factory.RegisterAsync(Hr, "HR Khac");
-        Assert.Equal(HttpStatusCode.Forbidden, (await otherHr.GetAsync($"/api/jobs/{jobId}/scoring-log")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await candidate.GetAsync($"/api/jobs/{jobId}/scoring-log")).StatusCode);
+        Assert.Equal(JsonValueKind.Null, seenByCandidate.GetProperty("evaluation").ValueKind);
+        Assert.Equal("https://meet.example.test/x", seenByCandidate.GetProperty("locationOrLink").GetString());
+        Assert.DoesNotContain("GHI-CHU-NOI-BO", seenByCandidate.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal("GHI-CHU-NOI-BO", seenByHr.GetProperty("evaluation").GetProperty("comment").GetString());
     }
 
     [Fact]
-    public async Task Tai_CV_thieu_dong_y_thi_400_va_rut_dong_y_giu_ho_so_chi_chu_don()
+    public async Task Tin_da_dong_chi_chu_tin_va_ung_vien_da_nop_xem_duoc_va_khong_nop_them()
     {
-        var (_, candidate, applicationId, _) = await SeedApplicationAsync();
-        using var form = DocxBuilder.UploadForm(DocxBuilder.Build(CvParagraphs), "CV");
-        using var noConsent = new MultipartFormDataContent { form.First(), { new StringContent("CV"), "name" } };
+        var (hr, applicant, _, jobId) = await SeedApplicationAsync();
+        var (stranger, _, _) = await _factory.RegisterAsync(Candidate, "Chua Nop");
+        var (otherHr, _, _) = await _factory.RegisterAsync(Hr, "HR Khac");
+        var anonymous = _factory.CreateClient();
+        var url = $"/api/jobs/{jobId}";
+        Assert.Equal(HttpStatusCode.NoContent, (await hr.PostAsync($"{url}/close", null)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await candidate.PostAsync("/api/me/cvs", noConsent)).StatusCode);
+        var seen = await applicant.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("Closed", seen.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await hr.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherHr.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(url)).StatusCode);
 
-        var (stranger, _, _) = await _factory.RegisterAsync(Candidate, "Nguoi La");
-        Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync($"/api/applications/{applicationId}/keep-consent")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await candidate.DeleteAsync($"/api/applications/{applicationId}/keep-consent")).StatusCode);
+        var cvId = (await applicant.GetFromJsonAsync<JsonElement>("/api/me/cvs"))[0].GetProperty("id").GetGuid();
+        var again = await applicant.PostAsJsonAsync("/api/applications", new { jobId, cvId });
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        var strangerCv = (await UploadCvAsync(stranger, DocxBuilder.Build(CvParagraphs), "CV")).GetProperty("id").GetGuid();
+        var late = await stranger.PostAsJsonAsync("/api/applications", new { jobId, cvId = strangerCv });
+        Assert.Equal(HttpStatusCode.BadRequest, late.StatusCode);
+    }
+
+    [Fact]
+    public async Task HR_khong_phai_chu_tin_khong_xem_duoc_lich_phong_van()
+    {
+        var (_, _, applicationId, _) = await SeedApplicationAsync();
+        var (otherHr, _, _) = await _factory.RegisterAsync(Hr, "HR Ngoai Cuoc");
+
+        var response = await otherHr.GetAsync($"/api/applications/{applicationId}/interviews");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ung_vien_khong_nop_duoc_danh_gia_phong_van()
+    {
+        var (hr, candidate, applicationId, _) = await SeedApplicationAsync();
+        var interview = await PostJsonAsync(hr, $"/api/applications/{applicationId}/interviews", new
+        {
+            scheduledAt = DateTimeOffset.UtcNow.AddDays(2),
+            mode = "online",
+            locationOrLink = "https://meet.example.test/x",
+            interviewerName = "Nguoi PV",
+        });
+
+        var response = await candidate.PostAsJsonAsync(
+            $"/api/interviews/{interview.GetProperty("id").GetGuid()}/evaluations",
+            new { rating = 5, comment = "Tu cham", recommendation = "Hire" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var seenByHr = Assert.Single(
+            (await hr.GetFromJsonAsync<JsonElement>($"/api/applications/{applicationId}/interviews")).EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, seenByHr.GetProperty("evaluation").ValueKind);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // 5. Han ung tuyen + quyen loi
+    // ---------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Han_va_quyen_loi_qua_API_khong_vao_cache_AI_va_qua_han_thi_chan_nop_va_preview()
+    {
+        var (hr, applicant, _, jobId) = await SeedApplicationAsync();
+        var (stranger, _, _) = await _factory.RegisterAsync(Candidate, "Nguoi Moi");
+        var cvId = (await UploadCvAsync(stranger, DocxBuilder.Build(CvParagraphs), "CV")).GetProperty("id").GetGuid();
+        var url = $"/api/jobs/{jobId}";
+        var before = await PostJsonAsync(stranger, "/api/ai/score-preview", new { cvId, jobId });
+
+        var set = await hr.PatchAsJsonAsync(url, new { benefits = "Bao hiem", deadline = "2099-01-31" });
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        var job = await stranger.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("2099-01-31", job.GetProperty("deadline").GetString());
+        Assert.Equal("Bao hiem", job.GetProperty("benefits").GetString());
+        Assert.False(job.GetProperty("isExpired").GetBoolean());
+        var after = await PostJsonAsync(stranger, "/api/ai/score-preview", new { cvId, jobId });
+        Assert.False(before.GetProperty("cacheHit").GetBoolean());
+        Assert.True(after.GetProperty("cacheHit").GetBoolean());
+
+        var cleared = await hr.PatchAsJsonAsync(url, new { benefits = "", clearDeadline = true });
+        var clearedJob = await cleared.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, clearedJob.GetProperty("deadline").ValueKind);
+        Assert.Equal(JsonValueKind.Null, clearedJob.GetProperty("benefits").ValueKind);
+
+        // API khong cho dat han qua khu, nen lui han thang trong database de gia lap "da qua han".
+        await SetDeadlineAsync(jobId, new DateOnly(2020, 1, 1));
+
+        Assert.True((await applicant.GetFromJsonAsync<JsonElement>(url)).GetProperty("isExpired").GetBoolean());
+        Assert.DoesNotContain(
+            jobId.ToString(),
+            (await stranger.GetFromJsonAsync<JsonElement>("/api/jobs?pageSize=100")).GetRawText(),
+            StringComparison.Ordinal);
+        var apply = await stranger.PostAsJsonAsync("/api/applications", new { jobId, cvId });
+        Assert.Equal(HttpStatusCode.BadRequest, apply.StatusCode);
+        var preview = await stranger.PostAsJsonAsync("/api/ai/score-preview", new { cvId, jobId });
+        Assert.Equal(HttpStatusCode.NotFound, preview.StatusCode);
+    }
+
+    private async Task SetDeadlineAsync(Guid jobId, DateOnly deadline)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AtsDbContext>();
+        var job = await db.Set<Job>().SingleAsync(j => j.Id == jobId);
+        db.Entry(job).Property(j => j.Deadline).CurrentValue = deadline;
+        await db.SaveChangesAsync();
     }
 
     // ---------------------------------------------------------------------------------------

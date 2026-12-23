@@ -1,4 +1,4 @@
-@* Menu tach theo vai (RB8). An muc khong thuoc vai chi la lop mot — moi trang con tu
+﻿@* Menu tach theo vai (RB8). An muc khong thuoc vai chi la lop mot — moi trang con tu
    chan bang SecurePage, va API chan bang policy. *@
 @implements IDisposable
 @inject AuthSession Session
@@ -13,6 +13,8 @@
         {
             <NavLink href="me/cvs">CV của tôi</NavLink>
             <NavLink href="me/applications">Hồ sơ đã nộp</NavLink>
+            <NavLink href="me/saved-jobs">Tin đã lưu</NavLink>
+            <NavLink href="me/followed-hrs">HR đang theo dõi</NavLink>
             <NavLink href="me/account">Tài khoản</NavLink>
         }
         else if (user.IsHr)
@@ -29,7 +31,7 @@
 
         <div class="nav-right">
             <span class="nav-user" title="@user.Email">
-                <span class="avatar" aria-hidden="true">@Labels.Initials(user.FullName)</span>
+                <span class="avatar" aria-hidden="true">@Initials(user.FullName)</span>
                 <span>
                     @user.FullName
                     <span class="role-tag">· @Labels.Role(user.Role)</span>
@@ -60,6 +62,18 @@
     {
         await Session.SignOutAsync();
         Nav.NavigateTo("login");
+    }
+
+    /// <summary>"Nguyen Van An" → "NA": chu dau cua ho va ten.</summary>
+    private static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant(),
+        };
     }
 
     public void Dispose() => Session.Changed -= OnChanged;

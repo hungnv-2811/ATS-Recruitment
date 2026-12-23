@@ -15,7 +15,7 @@
             <option value="@type">@Labels.EmploymentType(type)</option>
         }
     </select>
-    <button type="submit" class="btn btn-primary">Tìm</button>
+    <button type="submit" class="btn">Tìm</button>
 </form>
 
 <ErrorAlert Message="@_error" />
@@ -30,30 +30,33 @@ else if (_page is null || _page.Items.Count == 0)
 }
 else
 {
-    <p class="muted small">@_page.Total tin đang mở</p>
     <ul class="card-list">
         @foreach (var job in _page.Items)
         {
             <li class="card">
-                <div class="card-row">
-                    <a class="card-title stretched" href="jobs/@job.Id">@job.Title</a>
-                    <span class="muted small">Đăng @Labels.Date(job.PostedAt)</span>
-                </div>
-                <div class="muted">@job.Location · @Labels.EmploymentType(job.EmploymentType)</div>
-                @if (Labels.SkillChips(job.Requirements, 6) is { Count: > 0 } skills)
+                @if (job.ImageVersion is { } image)
                 {
-                    <ul class="chips">
-                        @foreach (var skill in skills)
-                        {
-                            <li class="chip">@skill</li>
-                        }
-                    </ul>
+                    <img class="job-thumb" src="@Labels.JobImageUrl(job.Id, image)" alt="" loading="lazy" />
                 }
+                <div class="card-row">
+                    <a class="card-title" href="jobs/@job.Id">@job.Title</a>
+                    <span class="muted">@job.Location · @Labels.EmploymentType(job.EmploymentType)</span>
+                </div>
+                <div class="card-row">
+                    <span class="muted clamp">Yêu cầu: @job.Requirements</span>
+                    <span class="muted">
+                        đăng @Labels.Date(job.PostedAt)@(job.Deadline is { } deadline ? $" · hạn {Labels.Date(deadline)}" : "")
+                    </span>
+                </div>
             </li>
         }
     </ul>
 
-    <Pager Page="_pageNumber" PageSize="PageSize" Total="_page.Total" OnChange="GoToAsync" />
+    <div class="pager">
+        <button class="btn" disabled="@(_pageNumber <= 1)" @onclick="() => GoToAsync(_pageNumber - 1)">‹ Trước</button>
+        <span>Trang @_pageNumber / @TotalPages · @_page.Total tin</span>
+        <button class="btn" disabled="@(_pageNumber >= TotalPages)" @onclick="() => GoToAsync(_pageNumber + 1)">Sau ›</button>
+    </div>
 }
 
 @code {
@@ -66,6 +69,8 @@ else
     private int _pageNumber = 1;
     private bool _loading = true;
     private string? _error;
+
+    private int TotalPages => _page is null ? 1 : Math.Max(1, (int)Math.Ceiling(_page.Total / (double)PageSize));
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

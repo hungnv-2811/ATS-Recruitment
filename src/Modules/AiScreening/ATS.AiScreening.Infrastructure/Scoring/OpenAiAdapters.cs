@@ -8,7 +8,7 @@ using OpenAI.Embeddings;
 namespace ATS.AiScreening.Infrastructure.Scoring;
 
 /// <summary>
-/// Tang 1 — gpt-4o-mini (mac dinh, <c>OpenAI:Model</c>), structured output JSON strict, prompt <c>scoring-v3</c>.
+/// Tang 1 — gpt-4o-mini (mac dinh, <c>OpenAI:Model</c>), structured output JSON strict, prompt <c>scoring-v2</c>.
 /// </summary>
 /// <remarks>
 /// Retry (3 lan, exponential backoff) va timeout mang do <c>OpenAIClientOptions</c> lo — cau hinh o
@@ -41,7 +41,7 @@ public sealed class OpenAiScoringAdapter : IAiScoringService
                 BinaryData.FromString(Prompts.ScoringJsonSchema),
                 jsonSchemaIsStrict: true),
             Temperature = 0.2f,
-            MaxOutputTokenCount = 1500,
+            MaxOutputTokenCount = 600,
         };
 
         var completion = await _chat.CompleteChatAsync(messages, options, ct).ConfigureAwait(false);
@@ -64,18 +64,10 @@ public sealed class OpenAiScoringAdapter : IAiScoringService
             payload.Summary ?? string.Empty,
             payload.Strengths ?? [],
             payload.Gaps ?? [],
-            AdapterNames.OpenAi)
-        {
-            Requirements = RequirementMatcher.FromClaims(
-                (payload.Requirements ?? []).Select(r => new RequirementClaim(r.Name ?? string.Empty, r.Status, r.Evidence)).ToArray(),
-                cv,
-                jd),
-        };
+            AdapterNames.OpenAi);
     }
 
-    private sealed record ScoringPayload(int Score, string? Summary, string[]? Strengths, string[]? Gaps, RequirementPayload[]? Requirements);
-
-    private sealed record RequirementPayload(string? Name, string? Status, string? Evidence);
+    private sealed record ScoringPayload(int Score, string? Summary, string[]? Strengths, string[]? Gaps);
 }
 
 /// <summary>

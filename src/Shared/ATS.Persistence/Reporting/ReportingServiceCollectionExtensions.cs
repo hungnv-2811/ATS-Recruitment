@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ATS.Persistence.Reporting;
 
@@ -15,9 +14,7 @@ public static class ReportingServiceCollectionExtensions
 {
     public static IServiceCollection AddAtsReporting(this IServiceCollection services)
     {
-        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IDashboardReportService, DashboardReportService>();
-        services.AddScoped<IPreviewOutcomeReport, PreviewOutcomeReport>();
         return services;
     }
 }

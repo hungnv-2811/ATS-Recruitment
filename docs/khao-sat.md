@@ -1,5 +1,8 @@
 # Chương 2 — Khảo sát
 
+> Bản chốt 19/12/2026 · Nhóm 3 · Tài liệu gốc của dự án: mọi yêu cầu ở `phan-tich.md` phải truy ngược
+> được về một mục trong file này. Số liệu thị trường và đối thủ đều có link nguồn đã mở ra đọc (tra cứu
+> 19/12/2026); điều nhóm tự suy luận ghi rõ là *nhận định của nhóm*.
 
 ## 2.0. Vị trí của khảo sát trong quy trình
 
@@ -27,10 +30,11 @@ gần như không được thấy điểm, không được giải thích, và d�
 | AI sàng lọc có thể thiên lệch | Amazon bỏ công cụ chấm CV vì nó tự hạ điểm CV có từ "women's", do học từ 10 năm hồ sơ chủ yếu của nam ([MIT Technology Review](https://www.technologyreview.com/2018/10/10/139858/), [Euronews/Reuters](https://www.euronews.com/2018/10/10/amazon-scraps-secret-ai-recruiting-tool-that-showed-bias-against-women)) | Không học từ dữ liệu tuyển cũ; ẩn thông tin nhân khẩu học; người ra quyết định cuối |
 | Luật coi AI tuyển dụng là rủi ro cao | Xem 2.6 | Minh bạch và bảo vệ dữ liệu là bắt buộc, không phải điểm cộng |
 
-**nhận định của nhóm**: đối chiếu CV với JD tạo hai lãng phí đối xứng — ứng viên gửi
+**Vấn đề cốt lõi** (nhận định của nhóm): đối chiếu CV với JD tạo hai lãng phí đối xứng — ứng viên gửi
 nhiều CV mà không biết mình thiếu gì; HR nhận nhiều CV mà không có cách xếp hạng có giải thích. Công cụ
 có sẵn giải một phía, thu phí, hoặc không nói cách chấm.
 
+**Giới hạn:** chưa có số liệu sơ cấp về tỷ lệ sinh viên được phản hồi; phiếu ở 2.8 sẽ đo.
 
 ## 2.2. Ý tưởng chính và phạm vi
 
@@ -38,6 +42,7 @@ có sẵn giải một phía, thu phí, hoặc không nói cách chấm.
 giải thích** được cho cả ứng viên (trước khi nộp) và HR (khi xếp hạng) cùng thấy, và CV luôn được ẩn danh
 trước khi đến AI.
 
+Quyết định đã chốt ngày 19/12/2026:
 
 | # | Quyết định | Lựa chọn |
 |---|---|---|
@@ -60,8 +65,10 @@ trước khi đến AI.
 | MT3 | Điểm minh bạch | 100% điểm có nhãn nguồn + điểm mạnh + điểm thiếu | Test kiến trúc + test API |
 | MT4 | Đa ngành | Demo 2 ngành (IT + 1 ngành khác) | Demo khi bảo vệ |
 
-**Không làm:** tạo CV, chợ việc làm công cộng, thanh toán, tự huấn luyện mô hình, kết nối cổng tuyển dụng
-ngoài, ra quyết định tuyển tự động, ứng dụng di động riêng, đăng nhập mạng xã hội.
+**Không làm:** chợ việc làm công cộng độc lập, thanh toán, tự huấn luyện mô hình, kết nối cổng tuyển dụng
+ngoài, ra quyết định tuyển tự động, ứng dụng di động riêng, đăng nhập mạng xã hội. Tạo CV bằng biểu mẫu
+ngay trong ATS từng nằm ngoài phạm vi khảo sát ban đầu; theo yêu cầu bổ sung ngày 24/12/2026, UC-14/FR-33
+đã đưa vào phạm vi cài đặt. Đây là thay đổi phạm vi sau khảo sát, không phải kết quả khảo sát thị trường.
 
 ## 2.3. Sản phẩm có sẵn
 
@@ -92,16 +99,6 @@ giải thích**, vừa **mở mã nguồn**.
 - **Mã nguồn mở** (OpenCATS): đủ vòng đời tuyển dụng, tự cài được, nhưng không có AI; chính tài liệu của họ
   thừa nhận ATS giá rẻ thường nhiều tính năng hơn
   ([OpenCATS docs](https://opencats-documentation.readthedocs.io/en/latest/introduction.html)).
-
-**Bổ sung 23/12/2026 — bốn chức năng học từ sản phẩm khác** (tra cứu tài liệu trợ giúp chính thức; không tính vào
-8 sản phẩm so sánh điểm ở bảng trên):
-
-| Sản phẩm | Họ làm gì | SmartATS làm gì |
-|---|---|---|
-| [Greenhouse](https://support.greenhouse.io/hc/en-us/articles/360025225732-Reject-a-candidate-) | Từ chối kèm lý do và email cho ứng viên | FR-25; ứng viên thấy luôn lý do |
-| [Indeed](https://www.indeed.com/help/job-seekers/articles/4412589551757-my-jobs-managing-applied-jobs?hl=en&co=US) | Ứng viên theo dõi trạng thái đơn, biết nhà tuyển dụng đã xem | FR-26 |
-| [Ashby](https://docs.ashbyhq.com/ai-assisted-application-review) | AI đánh giá từng tiêu chí, có trích dẫn từ hồ sơ | FR-27; thêm bước kiểm trích dẫn có thật |
-| [Teal](https://intercom.help/tealhq-9a9274919b13/en/articles/9524864-using-job-matching) | So CV với tin, chỉ ra từ khoá đã có ở nơi khác trong hồ sơ của mình | FR-28 |
 
 **Cách kiểm chứng:** mở từng link, tìm đúng câu mô tả tính năng. Với Jobscan, tự chạy một lần miễn phí với
 CV và JD thật, chụp màn hình đưa vào phụ lục.

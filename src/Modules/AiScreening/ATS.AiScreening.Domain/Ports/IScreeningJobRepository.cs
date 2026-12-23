@@ -13,12 +13,9 @@ public interface IScreeningJobRepository
     Task AddAsync(ScreeningJob job, CancellationToken ct = default);
 
     /// <summary>
-    /// Ghi nhan mot ho so da xu ly xong trong lo va cong tien do, tu chuyen Done khi du TargetCount.
-    /// Goi lai cho CUNG ho so la vo hai: moi ho so chi duoc dem mot lan (NFR-08). Tren PostgreSQL la mot
-    /// cau lenh nguyen tu, nen nhieu worker chay song song khong mat dem va khong dem lap.
+    /// CONG THEM <paramref name="done"/>/<paramref name="failed"/> vao bo dem (khong phai gan gia tri tuyet doi),
+    /// tu chuyen Done khi du TargetCount. Tren PostgreSQL la mot cau UPDATE nguyen tu, nen nhieu
+    /// worker chay song song khong de mat dem.
     /// </summary>
-    Task RecordResultAsync(Guid id, Guid applicationId, bool succeeded, CancellationToken ct = default);
-
-    /// <summary>Ho so nay da duoc dem trong lo chua.</summary>
-    Task<bool> IsRecordedAsync(Guid id, Guid applicationId, CancellationToken ct = default);
+    Task UpdateProgressAsync(Guid id, int done, int failed, CancellationToken ct = default);
 }

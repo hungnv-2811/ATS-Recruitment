@@ -1,225 +1,177 @@
+using System.Text.Json;
 using ATS.AiScreening.Application;
 using ATS.AiScreening.Application.Contracts;
 using ATS.AiScreening.Application.Handlers;
 using ATS.AiScreening.Application.Scoring;
+using ATS.AiScreening.Domain.Ports;
+using ATS.AiScreening.Infrastructure.Queue;
+using ATS.AiScreening.Infrastructure.Scoring;
+using ATS.Recruitment.Application.Ports;
 using ATS.AiScreening.Domain;
 using ATS.AiScreening.Domain.Entities;
-using ATS.AiScreening.Domain.Ports;
 using ATS.AiScreening.Domain.Services;
-using ATS.AiScreening.Infrastructure.Persistence;
-using ATS.AiScreening.Infrastructure.Scoring;
+using ATS.AiScreening.Infrastructure;
+using ATS.AiScreening.Infrastructure.CrossModule;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace ATS.AiScreening.Tests;
 
-/// <summary>FR-19, FR-22, NFR-12, QĐ-D5, QĐ-D6: moi diem truy duoc lan cham sinh ra no.</summary>
+/// <summary>FR-19: moi lan cham mot dong, khong ten/lien he/noi dung CV; FR-23: chua dong y thi khong cham.</summary>
 public sealed class ScoringLogTests
 {
+    private const string CvText = "Nguyen Van A, a@x.com, 0901234567. 3 nam kinh nghiem C#, Docker";
+
+    private readonly InMemoryScoringLog _log = new();
     private readonly FakeRecruitmentReader _recruitment = new();
     private readonly InMemoryScoreRepository _scores = new();
     private readonly InMemoryJobRepository _jobs = new();
     private readonly InMemoryCacheRepository _cache = new();
-    private readonly InMemoryScoringLog _log = new();
     private readonly Guid _candidate = Guid.NewGuid();
 
-    private CachedScoringService Scoring(IAiScoringService adapter)
-        => new(adapter, _cache, new AiScreeningOptions(), NullLogger<CachedScoringService>.Instance);
+    private CachedScoringService Cached(IAiScoringService scoring)
+        => new(scoring, _cache, new AiScreeningOptions(), NullLogger<CachedScoringService>.Instance);
 
-    private PreviewScoreHandler Preview(IAiScoringService adapter)
-        => new(_recruitment, new SimpleAnonymizer(), Scoring(adapter), new CountingQuota(), _scores, _log, TimeProvider.System);
+    private PreviewScoreHandler Preview(IAiScoringService scoring)
+        => new(_recruitment, new SimpleAnonymizer(), Cached(scoring), new CountingQuota(), _log, TimeProvider.System);
 
-    private ProcessScreeningHandler Worker(IAiScoringService adapter)
-        => new(_recruitment, new SimpleAnonymizer(), Scoring(adapter), _scores, _jobs, _log, TimeProvider.System, NullLogger<ProcessScreeningHandler>.Instance);
+    private ProcessScreeningHandler Process(IAiScoringService scoring)
+        => new(_recruitment, new SimpleAnonymizer(), Cached(scoring), _scores, _jobs, _log, TimeProvider.System,
+            NullLogger<ProcessScreeningHandler>.Instance);
 
     [Fact]
-    public async Task Xem_truoc_hai_lan_ghi_hai_dong_lan_sau_la_trung_cache()
+    public async Task Xem_truoc_ghi_ca_lan_trung_cache_va_khong_co_PII()
     {
-        var cv = _recruitment.AddCv(_candidate, "4 năm kinh nghiệm C#. Email: bi.mat@example.com");
+        var cv = _recruitment.AddCv(_candidate, CvText);
         var job = _recruitment.AddJob(Guid.NewGuid());
-        var handler = Preview(StubScoring.Returning(AdapterNames.OpenAi, 81));
+        var handler = Preview(StubScoring.Returning(AdapterNames.OpenAi, 70));
 
         await handler.HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
         await handler.HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
 
-        Assert.Equal(2, _log.Rows.Count);
         Assert.Equal([false, true], _log.Rows.Select(r => r.CacheHit));
-        Assert.All(_log.Rows, r =>
+        var row = _log.Rows[0];
+        Assert.Equal((ScoringKind.Preview, _candidate, job.JobId, cv.CvId), (row.Kind, row.UserId!.Value, row.JobId, row.CvId!.Value));
+        Assert.Equal((70, AdapterNames.OpenAi), (row.Score, row.AdapterUsed));
+        Assert.Equal(64, row.CvHash.Length);
+        Assert.NotEmpty(row.ModelVersion);
+        Assert.NotEmpty(row.PromptVersion);
+        var json = JsonSerializer.Serialize(_log.Rows);
+        foreach (var secret in new[] { "Nguyen", "a@x.com", "0901234567", "Docker", "tu OpenAI" })
         {
-            Assert.Equal(ScoringKind.Preview, r.Kind);
-            Assert.Equal(_candidate, r.UserId);
-            Assert.Equal(cv.CvId, r.CvId);
-            Assert.Equal(job.JobId, r.JobId);
-            Assert.Equal(81, r.Score);
-            Assert.Equal(AdapterNames.OpenAi, r.AdapterUsed);
-            Assert.False(string.IsNullOrEmpty(r.PromptVersion));
-            Assert.Equal(64, r.CvHash.Length);
-            Assert.False(r.AppliedToApplication);
-        });
+            Assert.DoesNotContain(secret, json, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]
-    public async Task Lo_sang_loc_ghi_HR_da_chay_lo_va_don()
+    public async Task Cham_don_va_cham_lo_ghi_diem_truoc_do()
     {
         var job = _recruitment.AddJob(Guid.NewGuid());
-        var applicationId = _recruitment.AddApplication(job, _recruitment.AddCv(_candidate));
+        var applicationId = _recruitment.AddApplication(job, _recruitment.AddCv(_candidate, CvText));
         var batch = ScreeningJob.Start(job.JobId, job.HrOwnerUserId, 1, DateTimeOffset.UtcNow);
         _jobs.Rows[batch.Id] = batch;
 
-        await Worker(StubScoring.Returning(AdapterNames.OpenAi, 70)).HandleAsync(new ScreeningTask(applicationId, batch.Id));
+        await Process(StubScoring.Returning(AdapterNames.Keyword, 55)).HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
+        await Process(StubScoring.Returning(AdapterNames.OpenAi, 80)).HandleAsync(new ScreeningTask(applicationId, batch.Id));
 
-        var row = Assert.Single(_log.Rows);
-        Assert.Equal(ScoringKind.Batch, row.Kind);
-        Assert.Equal(job.HrOwnerUserId, row.UserId);
-        Assert.Equal(applicationId, row.ApplicationId);
-        Assert.Equal(batch.Id, row.ScreeningJobId);
-        Assert.True(row.AppliedToApplication);
-        Assert.Null(row.PreviousScore);
-    }
-
-    [Fact]
-    public async Task Xem_truoc_ra_diem_AI_thi_nang_luon_diem_tam_thoi_cua_don_va_ghi_dau_vet()
-    {
-        var job = _recruitment.AddJob(Guid.NewGuid());
-        var cv = _recruitment.AddCv(_candidate);
-        var applicationId = _recruitment.AddApplication(job, cv);
-        await Worker(StubScoring.Returning(AdapterNames.Keyword, 40)).HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
-
-        await Preview(StubScoring.Returning(AdapterNames.OpenAi, 82)).HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
-
-        var official = _scores.Rows[applicationId];
-        Assert.Equal(82, official.Score);
-        Assert.False(official.IsProvisional);
-        var change = _log.Rows[^1];
-        Assert.True(change.AppliedToApplication);
-        Assert.Equal((40, AdapterNames.Keyword), (change.PreviousScore, change.PreviousAdapterUsed));
-    }
-
-    [Fact]
-    public async Task Tang_thap_khong_ha_diem_AI_cung_dau_vao_nhung_JD_doi_thi_diem_cu_het_hieu_luc()
-    {
-        var job = _recruitment.AddJob(Guid.NewGuid());
-        var applicationId = _recruitment.AddApplication(job, _recruitment.AddCv(_candidate));
-        await Worker(StubScoring.Returning(AdapterNames.OpenAi, 82)).HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
-        _cache.Clear(); // gia lap doi phien ban prompt: cache cu khong con trung
-
-        await Worker(StubScoring.Returning(AdapterNames.Keyword, 30)).HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
-        Assert.Equal((82, AdapterNames.OpenAi), (_scores.Rows[applicationId].Score, _scores.Rows[applicationId].AdapterUsed));
         Assert.Equal(2, _log.Rows.Count);
-        Assert.False(_log.Rows[1].AppliedToApplication);
-
-        _recruitment.Jobs[job.JobId] = job with { Requirements = "Java, Oracle" };
-        await Worker(StubScoring.Returning(AdapterNames.Keyword, 30)).HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
-        Assert.Equal((30, AdapterNames.Keyword), (_scores.Rows[applicationId].Score, _scores.Rows[applicationId].AdapterUsed));
+        var apply = _log.Rows[0];
+        Assert.Equal((ScoringKind.Apply, _candidate, applicationId), (apply.Kind, apply.UserId!.Value, apply.ApplicationId!.Value));
+        Assert.Null(apply.PreviousScore);
+        var rescored = _log.Rows[1];
+        Assert.Equal((ScoringKind.Batch, job.HrOwnerUserId, batch.Id), (rescored.Kind, rescored.UserId!.Value, rescored.ScreeningJobId!.Value));
+        Assert.Equal((80, 55, AdapterNames.Keyword), (rescored.Score, rescored.PreviousScore!.Value, rescored.PreviousAdapterUsed));
     }
 
     [Fact]
-    public async Task Diem_ngu_nghia_khong_vao_cache_de_lan_sau_con_len_duoc_tang_AI()
+    public async Task Khong_ghi_duoc_nhat_ky_thi_khong_co_diem()
     {
-        var cv = _recruitment.AddCv(_candidate);
+        _log.Fail = true;
+        var cv = _recruitment.AddCv(_candidate, CvText);
         var job = _recruitment.AddJob(Guid.NewGuid());
-        var request = new ScorePreviewRequest(cv.CvId, job.JobId);
+        var applicationId = _recruitment.AddApplication(job, cv);
 
-        await Preview(StubScoring.Returning(AdapterNames.Embedding, 50)).HandleAsync(_candidate, request);
-        var second = await Preview(StubScoring.Returning(AdapterNames.OpenAi, 77)).HandleAsync(_candidate, request);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Preview(StubScoring.Returning(AdapterNames.OpenAi))
+            .HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId)));
+        await Process(StubScoring.Returning(AdapterNames.OpenAi)).HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
 
-        Assert.False(second.Value.CacheHit);
-        Assert.Equal(AdapterNames.OpenAi, second.Value.AdapterUsed);
+        Assert.Null(_scores.Rows[applicationId].Score);
     }
 
     [Fact]
-    public async Task Xoa_tai_khoan_an_danh_nhat_ky_nhung_giu_dong_va_giu_id_HR()
+    public async Task CV_chua_dong_y_thi_khong_goi_AI()
     {
-        using var db = Db.Create();
-        var repo = new EfScoringLogRepository(db, TimeProvider.System);
-        var (hr, cvId, jobId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var result = new ScreeningResult(new Score(60), "s", [], [], AdapterNames.Fake);
-        ScoringLogEntry Entry(ScoringKind kind, Guid user, Guid cv)
-            => ScoringLogEntry.Create(new ScoringContext(kind, user, jobId, cv, new string('a', 64)), result, false, "m", "p", DateTimeOffset.UtcNow);
-        repo.Add(Entry(ScoringKind.Preview, _candidate, cvId));
-        repo.Add(Entry(ScoringKind.Batch, hr, cvId));
-        repo.Add(Entry(ScoringKind.Preview, Guid.NewGuid(), Guid.NewGuid())); // nguoi khac
-        await repo.SaveAsync();
+        var cv = _recruitment.AddCv(_candidate, CvText) with { AiAllowed = false };
+        _recruitment.Cvs[cv.CvId] = cv;
+        var job = _recruitment.AddJob(Guid.NewGuid());
+        var applicationId = _recruitment.AddApplication(job, cv);
+        var scoring = StubScoring.Returning(AdapterNames.OpenAi);
 
-        await repo.AnonymizeForCandidateAsync(_candidate, [cvId]);
-        await repo.SaveAsync();
+        var preview = await Preview(scoring).HandleAsync(_candidate, new ScorePreviewRequest(cv.CvId, job.JobId));
+        await Process(scoring).HandleAsync(new ScreeningTask(applicationId, Guid.Empty));
 
-        var rows = await db.Set<ScoringLogEntry>().AsNoTracking().ToListAsync();
+        Assert.True(preview.IsFailure);
+        Assert.Equal(ScreeningStatus.Failed, _scores.Rows[applicationId].ScreeningStatus);
+        Assert.Equal(0, scoring.Calls);
+        Assert.Empty(_log.Rows);
+    }
+
+    [Fact]
+    public async Task Xoa_du_lieu_ung_vien_thi_go_dinh_danh_khong_xoa_dong()
+    {
+        await using var db = Db.Create();
+        var other = Guid.NewGuid();
+        var erasedCv = Guid.NewGuid();
+        ScoringLogEntry Row(Guid user, Guid cvId) => ScoringLogEntry.Record(
+            ScoringKind.Batch, user, Guid.NewGuid(), cvId, "x", false,
+            new ScreeningResult(new Score(1), "s", [], [], AdapterNames.Fake), "m", "p", DateTimeOffset.UtcNow,
+            applicationId: Guid.NewGuid());
+        var own = Row(_candidate, Guid.NewGuid());
+        var batchByHr = Row(Guid.NewGuid(), erasedCv); // HR cham lo tren CV cua ung vien nay
+        var unrelated = Row(other, Guid.NewGuid());
+        db.AddRange(own, batchByHr, unrelated);
+        await db.SaveChangesAsync();
+
+        await new ScoringLogAnonymizer(db, TimeProvider.System).AnonymizeAsync(_candidate, [erasedCv]);
+        await db.SaveChangesAsync();
+
+        var rows = await db.Set<ScoringLogEntry>().ToListAsync();
         Assert.Equal(3, rows.Count);
-        Assert.Equal(2, rows.Count(r => r.AnonymizedAt is not null && r.CvId is null && r.JobId == jobId && r.Score == 60));
-        Assert.Equal(hr, rows.Single(r => r.Kind == ScoringKind.Batch).UserId);
-        Assert.DoesNotContain(rows, r => r.UserId == _candidate);
-        Assert.Single(rows, r => r.AnonymizedAt is null);
-    }
-}
-
-/// <summary>NFR-07 / S5: OpenAI treo thi chi vai CV dau phai cho, phan con lai cua lo di thang tang Tu khoa.</summary>
-public sealed class CircuitBreakerTests
-{
-    private readonly ManualClock _clock = new();
-
-    [Fact]
-    public async Task Sau_ba_loi_lien_tiep_bo_qua_tang_AI_het_thoi_gian_thi_tham_lai()
-    {
-        var healthy = false;
-        var tier = new StubScoring(_ => healthy
-            ? Task.FromResult(new ScreeningResult(new Score(80), "ai", [], [], AdapterNames.OpenAi))
-            : Task.FromException<ScreeningResult>(new InvalidOperationException("treo")));
-        var pipeline = new AiScoringPipeline(
-            [tier], StubScoring.Returning(AdapterNames.Keyword), TimeSpan.FromSeconds(30),
-            NullLogger<AiScoringPipeline>.Instance, breakerFailures: 3, TimeSpan.FromSeconds(60), _clock);
-        var cv = await Cv.AnonAsync("C#");
-
-        for (var i = 0; i < 100; i++)
-        {
-            Assert.Equal(AdapterNames.Keyword, (await pipeline.ScoreAsync(cv, Cv.Jd())).AdapterUsed);
-        }
-
-        Assert.Equal(3, tier.Calls);
-
-        healthy = true;
-        _clock.Now += TimeSpan.FromSeconds(61);
-        Assert.Equal(AdapterNames.OpenAi, (await pipeline.ScoreAsync(cv, Cv.Jd())).AdapterUsed);
-        Assert.Equal(AdapterNames.OpenAi, (await pipeline.ScoreAsync(cv, Cv.Jd())).AdapterUsed);
+        Assert.All([own, batchByHr], r => Assert.True(r is { UserId: null, CvId: null, ApplicationId: null, AnonymizedAt: not null }));
+        Assert.True(unrelated is { UserId: not null, CvId: not null, AnonymizedAt: null });
     }
 
     [Fact]
-    public async Task OpenAI_treo_that_thi_lo_100_CV_chi_cho_ba_lan_ngan_sach()
+    public async Task Het_han_luu_tru_chi_cat_dong_thuoc_ho_so_do_va_CV_bi_xoa()
     {
-        var tier = StubScoring.Hanging();
-        var budget = TimeSpan.FromMilliseconds(100);
-        var pipeline = new AiScoringPipeline([tier], StubScoring.Returning(AdapterNames.Keyword), budget, NullLogger<AiScoringPipeline>.Instance);
-        var cv = await Cv.AnonAsync("C#");
+        await using var db = Db.Create();
+        var (job, otherJob, hr) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var expired = new ExpiredApplicationRef(Guid.NewGuid(), job, Guid.NewGuid(), _candidate);
+        var erasedCv = Guid.NewGuid();
+        ScoringLogEntry Row(Guid user, Guid jobId, Guid cvId, Guid? applicationId = null) => ScoringLogEntry.Record(
+            ScoringKind.Preview, user, jobId, cvId, "x", false,
+            new ScreeningResult(new Score(1), "s", [], [], AdapterNames.Fake), "m", "p", DateTimeOffset.UtcNow,
+            applicationId: applicationId);
 
-        for (var i = 0; i < 100; i++)
-        {
-            await pipeline.ScoreAsync(cv, Cv.Jd());
-        }
+        ScoringLogEntry[] cut =
+        [
+            Row(hr, job, expired.CvId, expired.ApplicationId), // cham lo tren don
+            Row(_candidate, job, Guid.NewGuid()),              // xem truoc cung tin bang CV khac
+            Row(_candidate, otherJob, erasedCv),               // CV bi xoa noi dung
+        ];
+        ScoringLogEntry[] kept =
+        [
+            Row(_candidate, otherJob, expired.CvId),           // tin khac, CV mac dinh con giu
+            Row(Guid.NewGuid(), job, Guid.NewGuid()),          // nguoi khac cung tin
+        ];
+        db.AddRange(cut);
+        db.AddRange(kept);
+        await db.SaveChangesAsync();
 
-        Assert.Equal(AiScoringPipeline.DefaultBreakerFailures, tier.Calls);
-    }
+        await new ScoringLogAnonymizer(db, TimeProvider.System).AnonymizeExpiredAsync([expired], [erasedCv]);
 
-    [Fact]
-    public void Tham_loi_thi_mo_tiep_va_moi_luc_chi_mot_yeu_cau_tham()
-    {
-        var breaker = new CircuitBreaker(1, TimeSpan.FromSeconds(60), _clock);
-        Assert.True(breaker.TryEnter());
-        Assert.True(breaker.Failed());
-        Assert.False(breaker.TryEnter());
-
-        _clock.Now += TimeSpan.FromSeconds(60);
-        Assert.True(breaker.TryEnter());
-        Assert.False(breaker.TryEnter());
-        Assert.False(breaker.Failed());
-        Assert.False(breaker.TryEnter());
-
-        _clock.Now += TimeSpan.FromSeconds(60);
-        Assert.True(breaker.TryEnter());
-        breaker.Abandoned(); // nguoi goi huy: nhuong luot tham cho yeu cau sau
-        Assert.True(breaker.TryEnter());
-        breaker.Succeeded();
-        Assert.True(breaker.TryEnter());
-        Assert.True(breaker.TryEnter());
+        Assert.All(cut, r => Assert.True(r is { UserId: null, CvId: null, ApplicationId: null, AnonymizedAt: not null }));
+        Assert.All(kept, r => Assert.True(r is { UserId: not null, CvId: not null, AnonymizedAt: null }));
     }
 }

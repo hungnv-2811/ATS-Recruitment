@@ -48,6 +48,48 @@ app.UseAntiforgery();
 // UseStaticFiles cu khong co _framework/blazor.web.js trong ban publish -> trang trong.
 app.MapStaticAssets();
 
+// Trinh duyet co the khong toi duoc API (vd trong compose API la http://api:8080) nen Web chuyen tiep anh.
+// Khong gan token: chi anh cua tin ai cung xem duoc moi ra qua duong nay.
+app.MapGet("/job-images/{id:guid}", async (Guid id, HttpContext context, IHttpClientFactory factory) =>
+{
+    using var request = new HttpRequestMessage(HttpMethod.Get, $"api/jobs/{id}/image");
+    if (context.Request.Headers.IfNoneMatch.Count > 0)
+    {
+        request.Headers.TryAddWithoutValidation("If-None-Match", context.Request.Headers.IfNoneMatch.ToString());
+    }
+
+    HttpResponseMessage response;
+    try
+    {
+        response = await factory.CreateClient("ats-api")
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
+    }
+    catch (HttpRequestException)
+    {
+        context.Response.StatusCode = StatusCodes.Status502BadGateway;
+        return;
+    }
+
+    using (response)
+    {
+        if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotModified)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        context.Response.StatusCode = (int)response.StatusCode;
+        context.Response.Headers.CacheControl = "private, no-cache";
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.ETag = response.Headers.ETag?.ToString();
+        if (response.IsSuccessStatusCode)
+        {
+            context.Response.ContentType = response.Content.Headers.ContentType?.ToString();
+            await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+        }
+    }
+});
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

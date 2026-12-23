@@ -10,5 +10,8 @@
 /// </remarks>
 public interface IAnonymizer
 {
-    Task<AnonymizedCv> AnonymizeAsync(string rawCvText, CancellationToken ct = default);
+    /// <param name="rawCvText">Van ban CV tho.</param>
+    /// <param name="known">Thong tin chu CV tu ho so — bi go o moi vi tri ke ca khi CV khong gan nhan.</param>
+    /// <param name="ct">Token huy.</param>
+    Task<AnonymizedCv> AnonymizeAsync(string rawCvText, CandidatePii? known = null, CancellationToken ct = default);
 }

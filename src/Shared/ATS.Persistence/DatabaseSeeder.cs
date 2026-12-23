@@ -111,8 +111,8 @@ public static class DatabaseSeeder
         foreach (var cv in d.Cvs)
         {
             await database.ExecuteSqlAsync($"""
-                INSERT INTO recruitment.cvs (id, candidate_id, name, file_path, file_type, file_size, extracted_text, is_default, uploaded_at, consented_at)
-                VALUES ({cv.Id}, {cv.CandidateId}, {cv.Name}, {cv.FileName}, 'pdf', {cv.Pdf.Length}, {cv.Text}, {cv.IsDefault}, {d.Now.AddDays(-45)}, {d.Now.AddDays(-45)})
+                INSERT INTO recruitment.cvs (id, candidate_id, name, file_path, file_type, file_size, extracted_text, is_default, uploaded_at, consented_at, consent_version)
+                VALUES ({cv.Id}, {cv.CandidateId}, {cv.Name}, {cv.FileName}, 'pdf', {cv.Pdf.Length}, {cv.Text}, {cv.IsDefault}, {d.Now.AddDays(-45)}, {d.Now.AddDays(-45)}, 'seed-demo')
                 ON CONFLICT DO NOTHING
                 """, ct).ConfigureAwait(false);
         }

@@ -56,8 +56,20 @@
                 <ValidationMessage For="() => _form.Requirements" />
             </label>
 
+            <label class="span-2">
+                Quyền lợi <span class="muted small">(không bắt buộc)</span>
+                <InputTextArea @bind-Value="_form.Benefits" rows="4" />
+            </label>
+
+            <label>
+                Hạn ứng tuyển <span class="muted small">(không bắt buộc, tính đến hết ngày; để trống = không hạn)</span>
+                <InputDate @bind-Value="_form.Deadline" />
+                <ValidationMessage For="() => _form.Deadline" />
+            </label>
+
             @if (IsNew)
             {
+                <p class="muted small span-2">Muốn thêm ảnh: đăng tin xong rồi mở "Sửa".</p>
                 <label class="checkbox span-2">
                     <InputCheckbox @bind-Value="_form.Publish" /> Đăng ngay (bỏ chọn để lưu nháp)
                 </label>
@@ -75,6 +87,30 @@
                 </button>
             </div>
         </EditForm>
+
+        @if (!IsNew)
+        {
+            <section class="panel">
+                <h2>Ảnh tin</h2>
+                @if (_imageSrc is not null)
+                {
+                    <img class="job-cover" src="@_imageSrc" alt="Ảnh hiện tại của tin" />
+                }
+                @if (_job!.Status != "Closed")
+                {
+                    <label>
+                        @(_job.ImageVersion is null ? "Tải ảnh lên" : "Thay ảnh")
+                        <span class="muted small">(PNG, JPEG hoặc WebP, tối đa 2 MB; chọn xong là lưu ngay)</span>
+                        <InputFile OnChange="UploadImageAsync" accept=".png,.jpg,.jpeg,.webp" disabled="@_imageBusy" />
+                    </label>
+                }
+                @if (_job.ImageVersion is not null)
+                {
+                    <button type="button" class="link-button text-danger" disabled="@_imageBusy" @onclick="RemoveImageAsync">Xoá ảnh</button>
+                }
+                <ErrorAlert Message="@_imageError" OnDismiss="() => _imageError = null" />
+            </section>
+        }
     }
 </PageGuard>
 
@@ -82,6 +118,10 @@
     private JobForm? _form;
     private bool _saving;
     private string? _error;
+    private JobDto? _job;
+    private string? _imageSrc;
+    private string? _imageError;
+    private bool _imageBusy;
 
     [Parameter]
     public Guid? JobId { get; set; }
@@ -99,8 +139,45 @@
         }
 
         var result = await JobsApi.GetAsync(JobId!.Value);
-        _form = result.Value is { } job ? JobForm.From(job) : null;
+        _job = result.Value;
+        _form = _job is null ? null : JobForm.From(_job);
         _error = result.Error;
+        if (_job is not null)
+        {
+            _imageSrc = await JobsApi.ImageSrcAsync(_job);
+        }
+    }
+
+    private async Task UploadImageAsync(InputFileChangeEventArgs e)
+    {
+        if (e.FileCount == 0)
+        {
+            return;
+        }
+
+        if (e.File.Size > JobApi.MaxImageBytes)
+        {
+            _imageError = "Ảnh vượt quá 2 MB.";
+            return;
+        }
+
+        await ChangeImageAsync(JobsApi.UploadImageAsync(JobId!.Value, e.File));
+    }
+
+    private Task RemoveImageAsync() => ChangeImageAsync(JobsApi.RemoveImageAsync(JobId!.Value));
+
+    // Chi nap lai phan anh: giu nguyen noi dung form dang sua do.
+    private async Task ChangeImageAsync(Task<ApiResult> change)
+    {
+        _imageBusy = true;
+        _imageError = (await change).Error;
+        if ((await JobsApi.GetAsync(JobId!.Value)).Value is { } job)
+        {
+            _job = job;
+            _imageSrc = await JobsApi.ImageSrcAsync(job);
+        }
+
+        _imageBusy = false;
     }
 
     private async Task SaveAsync()
@@ -112,10 +189,11 @@
         ApiResult result = IsNew
             ? await JobsApi.CreateAsync(new CreateJobRequest(
                 form.Title.Trim(), form.Description.Trim(), form.Requirements.Trim(),
-                form.Location.Trim(), form.EmploymentType, form.Publish))
+                form.Location.Trim(), form.EmploymentType, form.Publish, form.Benefits.Trim(), form.Deadline))
             : await JobsApi.UpdateAsync(JobId!.Value, new UpdateJobRequest(
                 form.Title.Trim(), form.Description.Trim(), form.Requirements.Trim(),
-                form.Location.Trim(), form.EmploymentType));
+                form.Location.Trim(), form.EmploymentType, form.Benefits.Trim(), form.Deadline,
+                ClearDeadline: form.Deadline is null));
 
         _saving = false;
         if (!result.IsSuccess)

@@ -13,16 +13,11 @@ namespace ATS.AiScreening.Infrastructure.Scoring;
 /// Het ngan sach thi bo qua moi tang AI con lai, chay thang tang cuoi: preview cua ung vien
 /// (dong bo trong API) khong bao gio treo qua tran. <c>WaitAsync</c> ep tran ca khi adapter
 /// lo khong ton trong CancellationToken.
-/// Moi tang AI co mot <see cref="CircuitBreaker"/> rieng: nha cung cap treo thi sau vai CV dau bi bo qua
-/// ngay, khong bat CV nao cua lo cho them 30 giay nua (NFR-07).
 /// Huy tu phia nguoi goi (ct) thi KHONG roi xuong — nem OperationCanceledException nhu binh thuong.
 /// </remarks>
 public sealed partial class AiScoringPipeline : IAiScoringService
 {
-    public const int DefaultBreakerFailures = 3;
-    public static readonly TimeSpan DefaultBreakerOpen = TimeSpan.FromSeconds(60);
-
-    private readonly IReadOnlyList<(IAiScoringService Tier, CircuitBreaker Breaker)> _aiTiers;
+    private readonly IReadOnlyList<IAiScoringService> _aiTiers;
     private readonly IAiScoringService _finalFallback;
     private readonly TimeSpan _aiBudget;
     private readonly ILogger<AiScoringPipeline> _logger;
@@ -31,18 +26,13 @@ public sealed partial class AiScoringPipeline : IAiScoringService
         IReadOnlyList<IAiScoringService> aiTiers,
         IAiScoringService finalFallback,
         TimeSpan aiBudget,
-        ILogger<AiScoringPipeline> logger,
-        int breakerFailures = DefaultBreakerFailures,
-        TimeSpan? breakerOpen = null,
-        TimeProvider? clock = null)
+        ILogger<AiScoringPipeline> logger)
     {
         ArgumentNullException.ThrowIfNull(aiTiers);
         ArgumentNullException.ThrowIfNull(finalFallback);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(aiBudget, TimeSpan.Zero);
 
-        _aiTiers = aiTiers
-            .Select(t => (t, new CircuitBreaker(breakerFailures, breakerOpen ?? DefaultBreakerOpen, clock ?? TimeProvider.System)))
-            .ToArray();
+        _aiTiers = aiTiers;
         _finalFallback = finalFallback;
         _aiBudget = aiBudget;
         _logger = logger;
@@ -55,39 +45,19 @@ public sealed partial class AiScoringPipeline : IAiScoringService
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
             budget.CancelAfter(_aiBudget);
 
-            foreach (var (tier, breaker) in _aiTiers)
+            foreach (var tier in _aiTiers)
             {
-                if (!breaker.TryEnter())
-                {
-                    continue;
-                }
-
                 try
                 {
-                    var result = await tier.ScoreAsync(cv, jd, budget.Token).WaitAsync(budget.Token).ConfigureAwait(false);
-                    breaker.Succeeded();
-                    return result;
+                    return await tier.ScoreAsync(cv, jd, budget.Token).WaitAsync(budget.Token).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested && budget.IsCancellationRequested)
                 {
-                    breaker.Abandoned();
-                    throw;
-                }
-                catch (OperationCanceledException) when (budget.IsCancellationRequested)
-                {
-                    ReportFailure(breaker, tier);
                     LogBudgetExceeded(_logger, tier.GetType().Name, _aiBudget.TotalSeconds);
                     break;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
-                    if (ct.IsCancellationRequested)
-                    {
-                        breaker.Abandoned();
-                        throw;
-                    }
-
-                    ReportFailure(breaker, tier);
                     LogTierFailed(_logger, ex, tier.GetType().Name);
                 }
             }
@@ -95,17 +65,6 @@ public sealed partial class AiScoringPipeline : IAiScoringService
 
         return await _finalFallback.ScoreAsync(cv, jd, ct).ConfigureAwait(false);
     }
-
-    private void ReportFailure(CircuitBreaker breaker, IAiScoringService tier)
-    {
-        if (breaker.Failed())
-        {
-            LogBreakerOpened(_logger, tier.GetType().Name);
-        }
-    }
-
-    [LoggerMessage(EventId = 4122, Level = LogLevel.Warning, Message = "Ngat mach tang cham {Tier}: loi lien tiep, tam bo qua tang nay")]
-    private static partial void LogBreakerOpened(ILogger logger, string tier);
 
     [LoggerMessage(EventId = 4120, Level = LogLevel.Warning, Message = "Tang cham {Tier} loi — roi xuong tang sau")]
     private static partial void LogTierFailed(ILogger logger, Exception ex, string tier);

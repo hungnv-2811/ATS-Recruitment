@@ -49,10 +49,6 @@ public static partial class SkillCatalog
     /// <inheritdoc cref="SkillVocabulary.CountMentions"/>
     public static int CountMentions(string text, string skill) => Volatile.Read(ref _current).CountMentions(text, skill);
 
-    /// <inheritdoc cref="SkillVocabulary.FindMentions"/>
-    public static IReadOnlyList<(int Start, int Length)> FindMentions(string text, string skill)
-        => Volatile.Read(ref _current).FindMentions(text, skill);
-
     /// <inheritdoc cref="SkillVocabulary.Canonicalize"/>
     public static string Canonicalize(string skill) => Volatile.Read(ref _current).Canonicalize(skill);
 
@@ -152,20 +148,17 @@ public static partial class SkillCatalog
     }
 
     /// <summary>So nam kinh nghiem lon nhat nhac toi trong van ban (0 neu khong co).</summary>
-    public static int ExtractMaxYears(string text) => FindMaxYears(text)?.Years ?? 0;
-
-    /// <summary>Nhu <see cref="ExtractMaxYears"/>, kem vi tri cum do trong van ban.</summary>
-    public static (int Years, int Start, int Length)? FindMaxYears(string text)
+    public static int ExtractMaxYears(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        (int Years, int Start, int Length)? max = null;
+        var max = 0;
         foreach (Match match in YearsRegex().Matches(text))
         {
             var years = int.Parse(match.Groups["n"].Value, CultureInfo.InvariantCulture);
-            if (years is > 0 and <= 40 && years > (max?.Years ?? 0))
+            if (years is > 0 and <= 40)
             {
-                max = (years, match.Index, match.Length);
+                max = Math.Max(max, years);
             }
         }
 

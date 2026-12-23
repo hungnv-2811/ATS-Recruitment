@@ -94,13 +94,4 @@ internal sealed class FakeScoreReader : IApplicationScoreReader
         CancellationToken ct = default)
         => Task.FromResult<IReadOnlyDictionary<Guid, ApplicationAiScore>>(
             Scores.Where(kv => applicationIds.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value));
-
-    public Task<IReadOnlyDictionary<Guid, ApplicationRankKey>> GetRankKeysAsync(
-        IReadOnlyCollection<Guid> applicationIds,
-        CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyDictionary<Guid, ApplicationRankKey>>(
-            Scores.Where(kv => applicationIds.Contains(kv.Key) && kv.Value.Score is not null)
-                .ToDictionary(
-                    kv => kv.Key,
-                    kv => new ApplicationRankKey(kv.Value.Score!.Value, kv.Value.AdapterUsed switch { "Keyword" => 1, "Embedding" => 2, _ => 3 })));
 }

@@ -5,6 +5,7 @@ using ATS.Identity.Infrastructure.Security;
 using ATS.Persistence;
 using ATS.Recruitment.Application.Contracts;
 using ATS.Recruitment.Application.Ports;
+using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 using ATS.Recruitment.Infrastructure;
 using ATS.SharedKernel;
@@ -75,6 +76,8 @@ internal sealed class TestApp : IDisposable
 
     public FakeClock Clock { get; } = new();
 
+    public IServiceScopeFactory Scopes => _root.GetRequiredService<IServiceScopeFactory>();
+
     public FakeEmailSender Email { get; } = new();
 
     public FakeFileStorage Files { get; } = new();
@@ -117,14 +120,14 @@ internal sealed class TestApp : IDisposable
         using var content = new MemoryStream(new byte[size]);
         var result = await Service<ICvService>().UploadAsync(
             candidateUserId,
-            new UploadCvCommand(name, fileName, size, content, Consent: true));
+            new UploadCvCommand(name, fileName, size, content, ConsentNotice.CvProcessingVersion));
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         return result.Value;
     }
 
-    public async Task<ApplicationDto> ApplyAsync(Guid candidateUserId, Guid jobId, Guid cvId, bool keepForFuture = false)
+    public async Task<ApplicationDto> ApplyAsync(Guid candidateUserId, Guid jobId, Guid cvId)
     {
-        var result = await Service<IApplicationService>().ApplyAsync(candidateUserId, new ApplyRequest(jobId, cvId, keepForFuture));
+        var result = await Service<IApplicationService>().ApplyAsync(candidateUserId, new ApplyRequest(jobId, cvId));
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         return result.Value;
     }

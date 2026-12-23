@@ -1,6 +1,8 @@
 @page "/me/applications"
 @inherits SecurePage
 @inject ApplicationApi Applications
+@inject InterviewApi Interviews
+@inject IJSRuntime Js
 
 <PageTitle>Hồ sơ đã nộp · ATS</PageTitle>
 
@@ -32,10 +34,6 @@
                         <span class="kv-key">Trạng thái</span>
                         <StatusTrack Status="@app.Status" />
                     </div>
-                    @if (ProgressNote(app) is { } note)
-                    {
-                        <p class="muted small">@note</p>
-                    }
                     <div class="kv">
                         <span class="kv-key">Độ phù hợp</span>
                         <ScoreBadge Score="app.AiScore" AdapterUsed="@app.AiAdapterUsed" ScreeningStatus="@app.ScreeningStatus" />
@@ -44,11 +42,45 @@
                     {
                         <p class="muted small">@app.AiSummary</p>
                     }
+                    @if (_interviews.TryGetValue(app.Id, out var loaded))
+                    {
+                        <ErrorAlert Message="@loaded.Error" />
+                        @if (loaded.Value is { Count: > 0 } meetings)
+                        {
+                            <h3>Lịch phỏng vấn</h3>
+                            <ul>
+                                @foreach (var meeting in meetings)
+                                {
+                                    <li>
+                                        <strong>@Labels.DateTime(meeting.ScheduledAt)</strong>
+                                        · @Labels.InterviewMode(meeting.Mode) · @Labels.InterviewStatus(meeting.Status)
+                                        <div>
+                                            @(meeting.Mode == "online" ? "Link: " : "Địa điểm: ")
+                                            @* Chuoi do HR nhap: chi thanh lien ket khi la http/https (chan javascript:). *@
+                                            @if (IsWebLink(meeting.LocationOrLink))
+                                            {
+                                                <a href="@meeting.LocationOrLink" target="_blank" rel="noopener noreferrer">@meeting.LocationOrLink</a>
+                                            }
+                                            else
+                                            {
+                                                @meeting.LocationOrLink
+                                            }
+                                        </div>
+                                        <div class="muted small">Người phỏng vấn: @meeting.InterviewerName</div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else if (loaded.IsSuccess && app.Status == "Interview")
+                        {
+                            <p class="muted small">Chưa có lịch phỏng vấn.</p>
+                        }
+                    }
                     @if (app.KeepForFuture)
                     {
-                        <div class="card-foot">
-                            <span class="muted small">Bạn cho phép nhà tuyển dụng giữ hồ sơ này 12 tháng để liên hệ khi có vị trí khác.</span>
-                            <ConfirmButton Class="link-button" Question="Rút đồng ý?" ConfirmText="Rút" OnConfirm="() => WithdrawAsync(app)">Rút đồng ý</ConfirmButton>
+                        <div class="card-actions">
+                            <span class="muted small">Bạn đồng ý giữ hồ sơ này 12 tháng.</span>
+                            <button type="button" class="link-button text-danger" @onclick="() => WithdrawAsync(app)">Rút đồng ý</button>
                         </div>
                     }
                 </li>
@@ -60,36 +92,42 @@
 @code {
     private List<ApplicationDto>? _items;
     private string? _error;
+    private readonly Dictionary<Guid, ApiResult<List<InterviewDto>>> _interviews = [];
 
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
 
-    protected override Task OnAuthorizedAsync() => LoadAsync();
-
-    private static string? ProgressNote(ApplicationDto app) => app.Status switch
-    {
-        "Rejected" => $"Lý do: {Labels.RejectionReason(app.RejectionReason).ToLowerInvariant()}.",
-        "Applied" => app.ViewedAt is { } viewed
-            ? $"Nhà tuyển dụng đã xem hồ sơ ngày {Labels.Date(viewed)}."
-            : "Nhà tuyển dụng chưa mở hồ sơ này.",
-        _ => null,
-    };
-
-    private async Task WithdrawAsync(ApplicationDto app)
-    {
-        var result = await Applications.WithdrawKeepConsentAsync(app.Id);
-        if (result.IsSuccess)
-        {
-            await LoadAsync();
-            return;
-        }
-
-        _error = result.Error;
-    }
-
-    private async Task LoadAsync()
+    protected override async Task OnAuthorizedAsync()
     {
         var result = await Applications.ListMineAsync();
         _items = result.Value ?? [];
         _error = result.Error;
+
+        // Don chi co lich tu khi sang "Phong van"; sau do co the thanh Nhan hoac Tu choi.
+        StateHasChanged();
+        foreach (var app in _items.Where(a => a.Status is "Interview" or "Hired" or "Rejected"))
+        {
+            _interviews[app.Id] = await Interviews.ListForApplicationAsync(app.Id);
+        }
+    }
+
+    private static bool IsWebLink(string value)
+        => Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    private async Task WithdrawAsync(ApplicationDto app)
+    {
+        var message = app.Status == "Rejected"
+            ? "Rút đồng ý: hồ sơ đã bị từ chối sẽ đến hạn xoá ngay. Không hoàn tác được. Tiếp tục?"
+            : "Rút đồng ý giữ hồ sơ 12 tháng? Bạn không bật lại được cho đơn này.";
+        if (!await Js.InvokeAsync<bool>("confirm", message))
+        {
+            return;
+        }
+
+        var result = await Applications.WithdrawKeepConsentAsync(app.Id);
+        _error = result.Error;
+        if (result.IsSuccess)
+        {
+            _items = _items?.Select(a => a.Id == app.Id ? a with { KeepForFuture = false } : a).ToList();
+        }
     }
 }

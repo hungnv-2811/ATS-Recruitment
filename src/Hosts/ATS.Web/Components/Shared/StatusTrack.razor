@@ -1,18 +1,17 @@
-@* Tien trinh ho so cho ung vien (UV-5). Chi xem, khong bam duoc. *@
+@* Thanh tien trinh ●───●───○───○ cho ung vien (UV-5). Chi xem, khong bam duoc. *@
 
-@if (Status == "Rejected")
-{
-    <StatusPill Status="@Status" />
-}
-else
-{
-    <ol class="status-track" aria-label="Trạng thái: @Labels.ApplicationStatus(Status)">
-        @for (var i = 0; i < Labels.ApplicationFlow.Length; i++)
+<span class="status-track" aria-label="Trạng thái: @Labels.ApplicationStatus(Status)">
+    @for (var i = 0; i < Labels.ApplicationFlow.Length; i++)
+    {
+        var reached = Status != "Rejected" && i <= CurrentIndex;
+        if (i > 0)
         {
-            <li class="@(i < CurrentIndex ? "done" : i == CurrentIndex ? "current" : "")">@Labels.ApplicationStatus(Labels.ApplicationFlow[i])</li>
+            <span class="track-line @(reached ? "on" : "")"></span>
         }
-    </ol>
-}
+        <span class="track-dot @(reached ? "on" : "")" title="@Labels.ApplicationStatus(Labels.ApplicationFlow[i])"></span>
+    }
+    <StatusPill Status="@Status" />
+</span>
 
 @code {
     [Parameter, EditorRequired]

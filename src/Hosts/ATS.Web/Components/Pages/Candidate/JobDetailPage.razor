@@ -1,0 +1,9 @@
+@page "/jobs/{JobId:guid}"
+
+@* @key: bam vao tin lien quan thi dung component MOI cho tin moi, khong giu lai trang thai cua tin cu. *@
+<JobDetail @key="JobId" JobId="JobId" />
+
+@code {
+    [Parameter]
+    public Guid JobId { get; set; }
+}

@@ -1,6 +1,6 @@
 # Tích hợp AI
 
-> Phần chung của cả nhóm. Cập nhật tuần 5–8.
+> TV4 phụ trách. Cập nhật tuần 5–8.
 
 Hệ thống có **2 năng lực AI**, cả hai đứng sau Port (xem `architecture.md` ADR-3):
 
@@ -72,7 +72,7 @@ Input: rawCv (text từ PDF/DOCX) + JobRequirement (JD)
 Output: ScreeningResult(Score, Summary, Strengths, Gaps, AdapterUsed)
 ```
 
-## 2. Prompt (chấm điểm v3, câu hỏi v2)
+## 2. Prompt (v2)
 
 > Từ 19/12/2026 (NFR-11, `ra-soat` S3): phiên bản `scoring-v2` / `questions-v2`. Khác v1 đúng 3 điểm — xem mục 2.3.
 > Văn bản mẫu dưới đây vẫn là v1 để đối chiếu; nguồn sự thật là `Infrastructure/Scoring/Prompts.cs`.
@@ -154,28 +154,6 @@ và CV giả được mốc `--- JD ---` (mốc xuất hiện 2 lần). v2:
 Đổi prompt nên đổi phiên bản: cache `scoring-v1` tự hết hiệu lực (phiên bản nằm trong `CacheKey`). Lớp này
 **giảm** rủi ro chứ không loại bỏ: đo tác động thật trên OpenAI bằng TN-AI3b (NFR-11: điểm không tăng ≥ 15).
 
-### 2.4. Chấm điểm v2 → v3: đối chiếu từng yêu cầu, có trích dẫn (23/12/2026)
-
-JSON trả về thêm `requirements: [{name, status, evidence}]`, `status` ∈ `met | unclear | not_found`.
-Danh sách yêu cầu do code đưa vào prompt (`RequirementMatcher.ItemsOf`), mô hình không tự đặt thêm.
-
-**Không tin trích dẫn của mô hình.** `RequirementMatcher.FromClaims` tìm đoạn trích trong CV đã ẩn danh:
-
-| Mô hình nói | Trích dẫn | Kết quả |
-|---|---|---|
-| met | có thật trong CV | Có, kèm đoạn trích |
-| met | không có thật, nhưng từ khoá có trong CV | Có, trích đoạn thật chứa từ khoá |
-| met | không có thật, từ khoá cũng không có | hạ xuống **Chưa rõ**, không trích |
-| bỏ sót yêu cầu | — | so từ khoá |
-
-Bảng chỉ gồm kỹ năng có trong danh mục ngành và số năm kinh nghiệm (`JobRequirementParser` đọc được); yêu cầu viết tự do như
-"giao tiếp tốt" không có dòng riêng.
-
-Kiểm này chỉ bảo đảm đoạn trích **có thật**, không bảo đảm nó **đủ chứng minh** yêu cầu — người đọc tự xét. Các tầng
-không phải OpenAI dùng thẳng so từ khoá. Kỹ năng ngoài danh mục mà không thấy trong CV thì ghi "Chưa rõ", không
-kết luận là thiếu. Chưa chạy với OpenAI thật (chưa có khoá); `MaxOutputTokenCount` tăng 600 → 1500 nên chi phí mỗi
-lần chấm mới tăng theo.
-
 ## 3. Ẩn danh (Anonymizer)
 
 `IAnonymizer` **và** `SimpleAnonymizer` đều nằm trong **`AiScreening.Domain`**, không phải
@@ -205,6 +183,40 @@ Sau khi gỡ PII, `SimpleAnonymizer` điền `AnonymizedCv.Skills` (danh mục ~
 trong `SkillCatalog`, có alias: `K8s`→Kubernetes, `Postgres`→PostgreSQL, `ReactJS`→React…, so
 khớp nguyên từ nên "Java" không khớp "JavaScript") và `ExperienceKeywords` ("5 năm kinh nghiệm",
 "senior"…). Bộ test PII ở `ATS.AiScreening.Tests/AnonymizerPiiTests.cs`.
+
+### Lượt quét thứ hai: thay ở mọi vị trí (bổ sung 24/12/2026)
+
+Regex theo nhãn chỉ che đúng chỗ có nhãn; ứng viên viết lại tên trong mô tả thì lọt. Nên trước khi chạy regex,
+`PiiSweep` thu giá trị đã nhận ra trên **văn bản gốc**, chạy regex xong thì thay mọi lần xuất hiện còn lại.
+Áp dụng cho cả CV tải lên và CV tạo trên trang.
+
+| Nguồn giá trị | Thu được |
+|---|---|
+| Hồ sơ chủ CV (`CandidatePii`: họ tên, email, điện thoại, địa chỉ) | qua `IRecruitmentQueries` → `IRecruitmentReader`, chỉ để gỡ, không gửi AI |
+| Nhãn trong CV | `Họ và tên:`, `Full name:`, `Tên:`/`Name:` đầu dòng, `Địa chỉ:`, `Điện thoại:`/`Phone:`, `Ngày sinh:`/`DOB:` |
+| Heuristic sẵn có | dòng đầu, `anh/chị/Mr. …`, `tôi là …`, số nhà + đường, phường/quận/tỉnh |
+
+- So khớp không phân biệt hoa thường, không dấu, kiểu đặt dấu cũ/mới (`Hoà`/`Hòa`), đảo họ–tên, viết liền
+  (`nguyenvanan`). Từ có dấu **khác** thì không khớp (`vấn an` không phải `Văn An`).
+- Dạng rút gọn (`Văn An`, `Nguyễn An`) chỉ thay khi viết hoa; tên gọi một mình chỉ thay sau "tôi là", "I am"….
+- Điện thoại: số có `+mã nước` (8 chữ số trở lên), số Việt Nam, số có nhãn; cùng số viết thiếu mã nước cũng bị thay.
+- Ngày sinh đã biết bị thay ở các cách viết `dd/mm/yyyy`, `yyyy-mm-dd`, "ngày … tháng … năm …".
+- Không thay: khoảng thời gian (`05.2019 - 08.2021`, `01 2019 - 2020`), số năm kinh nghiệm, kỹ năng trong danh mục,
+  tỉnh/thành đứng cuối địa chỉ, tiêu đề/chức danh ở dòng đầu.
+
+**Giới hạn còn lại — ẩn danh bằng luật không bảo đảm hết.** Đây là lưới lọc theo mẫu, không hiểu nghĩa:
+
+- Tên **người khác** trong mô tả mà không có xưng hô/nhãn ("làm cùng Lê Văn B"), biệt danh, tên gọi đứng một mình.
+- Tên ứng viên khi CV không có nhãn, không ở dòng đầu **và** khác tên trên tài khoản.
+- Địa chỉ viết tự do không nhãn, không có số nhà/đường/phường; nhãn không có dấu `:` hay `-` (bảng hai cột).
+- Số điện thoại nước ngoài không có `+` và không có nhãn; số viết bằng chữ hoặc chèn ký tự lạ.
+- Ngày sinh không nhãn viết dạng chữ tiếng Anh ("March 12, 1998"); tên trường không có từ khoá; tên tài khoản,
+  handle không trùng phần trước `@` của email; chữ nằm trong ảnh.
+- Che nhầm có thể xảy ra khi CV viết **hoàn toàn không dấu** ("Tu Van An Ninh" với tên Văn An), hoặc địa chỉ
+  trùng tên công ty/địa danh trong kinh nghiệm (chủ ý: địa chỉ bị thay ở mọi nơi).
+
+Muốn chặt hơn thì cần `LlmPiiRedactor` (phase 2 dưới đây) hoặc mô hình nhận dạng thực thể, và đo trên tập kiểm
+tra NFR-04. Điểm đã cache trước ngày này không tính lại; văn bản ẩn danh đổi nên khoá cache mới đổi theo.
 
 ### Phase 2 — ẩn danh bằng LLM mà không phá bảo đảm compile-time
 
@@ -433,16 +445,14 @@ adapter được dùng, latency p95.
 | Timeout preview | `AiScoringPipeline` dùng chung ngân sách `Ai:PreviewTimeoutSeconds` cho OpenAI + Embedding, ép bằng `WaitAsync` (cắt được cả adapter không tôn trọng token) | Người gọi huỷ (ct) thì ném lỗi huỷ, **không** rơi xuống |
 | `AiProvider` | `Fake` → chỉ `FakeAiScoringAdapter` (điểm tất định 40–95 từ SHA-256 nội dung) + câu hỏi Template. Khác `Fake` → pipeline; thiếu `OpenAI:ApiKey`/`OPENAI_API_KEY` → chỉ còn Keyword | `ModelVersion` trong CacheKey: `fake-v1` hoặc `OpenAI:Model` |
 | Hạn mức | Ngày tính theo **UTC**, reset 00:00 UTC (`resetsAt` trong `QuotaDto` và body 429). Postgres: `INSERT … ON CONFLICT … DO UPDATE … WHERE count < limit RETURNING` (vượt trần = không trả dòng). Provider khác (EF InMemory trong test): đọc-sửa-ghi qua entity | |
-| Tiến độ lô | `IScreeningJobRepository.RecordResultAsync(jobId, applicationId, succeeded)`: một câu SQL chèn `screening_job_items` rồi cộng bộ đếm **chỉ khi** dòng đó mới, tự `Done` khi đủ | Lô 0 đơn `Done` ngay khi tạo |
+| Tiến độ lô | `IScreeningJobRepository.UpdateProgressAsync(id, done, failed)` nhận **số cộng thêm**; trên DB quan hệ là một `UPDATE … SET done_count = done_count + n` nguyên tử, tự `Done` khi đủ | Lô 0 đơn `Done` ngay khi tạo |
 | Cache id | Thêm `IAiScoreCacheRepository.FindIdAsync` để `ai_scores.cache_id` trỏ về dòng cache | Bổ sung, không đổi chữ ký cũ |
 | Câu hỏi đã lưu | Entity `InterviewQuestionEntry` (bảng `interview_questions`, `order_index`) — tên khác value object `InterviewQuestion` của port | PUT thay **toàn bộ** bộ câu hỏi trong một `SaveChanges` |
 | Template câu hỏi | 10 câu: 6 technical (ưu tiên kỹ năng JD mà CV có nhắc), 2 behavioral, 2 situational | Fallback khi OpenAI lỗi/hết giờ (`Ai:QuestionTimeoutSeconds`, 45s) |
-| Hàng đợi | Redis Streams `ats:aiscreening:stream`, nhóm `workers` (QĐ-D7): `XREADGROUP` → xử lý → `XACK`. Việc chưa xác nhận quá `Ai:QueueReclaimSeconds` (120) được Worker khác lấy lại bằng `XAUTOCLAIM`; giao quá 5 lần thì ghi `Failed`. `Redis:ConnectionString` trống → `InMemoryScreeningQueue` (**chỉ một process** — Worker không thấy) | Giao **ít nhất một lần**: handler bỏ qua hồ sơ lô đã ghi kết quả |
-| Ngắt mạch | `CircuitBreaker` quanh tầng OpenAI/Embedding: `Ai:BreakerFailures` (3) lần lỗi liên tiếp thì bỏ qua tầng đó `Ai:BreakerOpenSeconds` (60) giây, rồi cho một lần thử | Lô không trả giá 30 giây cho từng CV khi OpenAI treo (NFR-07) |
+| Hàng đợi | Redis LIST `ats:aiscreening:queue`: `LPUSH` / `RPOP` (StackExchange.Redis không hỗ trợ lệnh chặn BRPOP), kết nối lười, `AbortOnConnectFail=false`. `Redis:ConnectionString` trống → `InMemoryScreeningQueue` (**chỉ một process** — Worker không thấy) | |
 | Trigger sau nộp đơn | `ScreeningTriggerAdapter` ghi `AiScore Pending` rồi enqueue `ScreeningTask(appId, Guid.Empty)`; lỗi Redis/DB **không** ném ngược về Recruitment | Điểm ở lại Pending, HR chạy lô sau vẫn chấm được |
 | `ai_scores` | Thêm cột `failure_reason` (lý do Failed, không chứa nội dung CV) và `updated_at` | TV1 đưa vào migration tích hợp |
 
 Cấu hình: `AiProvider`, `OpenAI:ApiKey`, `OpenAI:Model`, `OpenAI:EmbeddingModel`, `Ai:PreviewLimitPerDay` (20),
 `Ai:BatchLimitPerDay` (5), `Ai:PreviewTimeoutSeconds` (30), `Ai:QuestionTimeoutSeconds` (45),
-`Ai:MaxApplicationsPerBatch` (500), `Ai:BreakerFailures` (3), `Ai:BreakerOpenSeconds` (60),
-`Ai:QueueReclaimSeconds` (120), `Redis:ConnectionString`, `Retention:RejectedDays` (30), `Retention:ConsentMonths` (12).
+`Ai:MaxApplicationsPerBatch` (500), `Redis:ConnectionString`.
