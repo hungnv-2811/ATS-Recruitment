@@ -10,7 +10,10 @@
 else
 {
     <span class="score-badge @SourceClass" title="@Tooltip">
-        <span class="score-value">@Score</span>
+        @if (!SourceOnly)
+        {
+            <span class="score-value">@Score</span>
+        }
         <span class="score-source">@Symbol @SourceLabel</span>
         @if (IsRescoring)
         {
@@ -44,6 +47,10 @@ else
     [Parameter]
     public bool ShowHint { get; set; }
 
+    /// <summary>Con so da hien o cho khac (ScoreMeter) — chi hien nguon.</summary>
+    [Parameter]
+    public bool SourceOnly { get; set; }
+
     private bool IsKeyword => AdapterUsed == "Keyword";
 
     private bool IsProvisional => AdapterUsed is "Keyword" or "Embedding";
@@ -60,7 +67,9 @@ else
 
     private string SourceLabel => SourceName(AdapterUsed);
 
-    private string SourceClass => AdapterUsed switch
+    private string SourceClass => CssClass(AdapterUsed);
+
+    public static string CssClass(string? adapter) => adapter switch
     {
         "OpenAI" => "score-ai",
         "Embedding" => "score-semantic",

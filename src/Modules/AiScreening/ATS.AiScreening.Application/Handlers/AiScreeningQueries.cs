@@ -12,6 +12,7 @@ public sealed class AiScreeningQueries
     private readonly IAiScoreRepository _scores;
     private readonly IScreeningJobRepository _jobs;
     private readonly IAiUsageQuota _quota;
+    private readonly IScoringLogRepository _log;
     private readonly TimeProvider _clock;
 
     public AiScreeningQueries(
@@ -19,12 +20,14 @@ public sealed class AiScreeningQueries
         IAiScoreRepository scores,
         IScreeningJobRepository jobs,
         IAiUsageQuota quota,
+        IScoringLogRepository log,
         TimeProvider clock)
     {
         _recruitment = recruitment;
         _scores = scores;
         _jobs = jobs;
         _quota = quota;
+        _log = log;
         _clock = clock;
     }
 
@@ -87,5 +90,36 @@ public sealed class AiScreeningQueries
         return latest is null
             ? Result.Failure<ScreeningJobDto>(Error.NotFound("Tin nay chua chay sang loc lan nao."))
             : ScreeningJobDto.From(latest);
+    }
+
+    /// <summary>
+    /// FR-19: nhat ky cham cua mot tin. Chi HR chu tin va Admin (QĐ-D6). Khong tra id ung vien: luot xem
+    /// truoc cua nguoi CHUA nop don khong phai viec cua HR.
+    /// </summary>
+    public async Task<Result<ScoringLogPage>> ListScoringLogAsync(
+        Guid userId,
+        string? role,
+        Guid jobId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var posting = await _recruitment.GetJobAsync(jobId, ct).ConfigureAwait(false);
+        if (posting is null)
+        {
+            return Result.Failure<ScoringLogPage>(Error.NotFound("Khong tim thay tin tuyen dung."));
+        }
+
+        var allowed = CallerRoles.Is(role, CallerRoles.Admin)
+                      || (CallerRoles.Is(role, CallerRoles.Hr) && posting.HrOwnerUserId == userId);
+        if (!allowed)
+        {
+            return Result.Failure<ScoringLogPage>(Error.Forbidden("Chi HR so huu tin va quan tri vien xem duoc nhat ky cham."));
+        }
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var (items, total) = await _log.ListByJobAsync(jobId, page, pageSize, ct).ConfigureAwait(false);
+        return new ScoringLogPage([.. items.Select(ScoringLogDto.From)], total, page, pageSize);
     }
 }

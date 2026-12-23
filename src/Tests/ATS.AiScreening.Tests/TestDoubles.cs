@@ -81,6 +81,9 @@ internal sealed class FakeRecruitmentReader : IRecruitmentReader
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
         => Task.FromResult(InterviewToApplication.TryGetValue(interviewId, out var id) ? id : (Guid?)null);
 
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
+        => Task.FromResult(Applications.Where(a => a.Value == (jobId, cvId)).Select(a => (Guid?)a.Key).FirstOrDefault());
+
     public Task<IReadOnlyList<Guid>> ListApplicationIdsByJobAsync(Guid jobId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<Guid>>(Applications.Where(a => a.Value.JobId == jobId).Select(a => a.Key).ToArray());
 }
@@ -135,6 +138,8 @@ internal sealed class InMemoryCacheRepository : IAiScoreCacheRepository
     public int Hits { get; private set; }
 
     public int Count => _rows.Count;
+
+    public void Clear() => _rows.Clear();
 
     public Task<CachedScore?> GetAsync(CacheKey key, CancellationToken ct = default)
     {
@@ -205,6 +210,11 @@ internal sealed class InMemoryScoreRepository : IAiScoreRepository
     public Task<IReadOnlyList<AiScore>> ListByApplicationsAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<AiScore>>(Rows.Values.Where(r => applicationIds.Contains(r.ApplicationId)).ToArray());
 
+    public Task<IReadOnlyList<ScoreKey>> ListKeysAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<ScoreKey>>([.. Rows.Values
+            .Where(r => applicationIds.Contains(r.ApplicationId) && r.Score is not null)
+            .Select(r => new ScoreKey(r.ApplicationId, r.Score!.Value, r.AdapterUsed))]);
+
     public Task<AiScore?> GetByCacheKeyAsync(string cacheKey, CancellationToken ct = default)
         => Task.FromResult<AiScore?>(null);
 
@@ -233,10 +243,42 @@ internal sealed class InMemoryJobRepository : IScreeningJobRepository
         return Task.CompletedTask;
     }
 
-    public Task UpdateProgressAsync(Guid id, int done, int failed, CancellationToken ct = default)
+    private readonly HashSet<(Guid, Guid)> _recorded = [];
+
+    public Task RecordResultAsync(Guid id, Guid applicationId, bool succeeded, CancellationToken ct = default)
     {
         ProgressCalls++;
-        Rows[id].RecordProgress(done, failed, DateTimeOffset.UtcNow);
+        if (_recorded.Add((id, applicationId)))
+        {
+            Rows[id].RecordProgress(succeeded ? 1 : 0, succeeded ? 0 : 1, DateTimeOffset.UtcNow);
+        }
+
         return Task.CompletedTask;
     }
+
+    public Task<bool> IsRecordedAsync(Guid id, Guid applicationId, CancellationToken ct = default)
+        => Task.FromResult(_recorded.Contains((id, applicationId)));
+}
+
+internal sealed class InMemoryScoringLog : IScoringLogRepository
+{
+    public List<ScoringLogEntry> Rows { get; } = [];
+
+    public void Add(ScoringLogEntry entry) => Rows.Add(entry);
+
+    public Task SaveAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+    public Task AnonymizeForCandidateAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
+    public Task<(IReadOnlyList<ScoringLogEntry> Items, int Total)> ListByJobAsync(Guid jobId, int page, int pageSize, CancellationToken ct = default)
+        => throw new NotSupportedException();
+}
+
+/// <summary>Dong ho chinh tay — thu ngat mach ma khong phai cho that.</summary>
+internal sealed class ManualClock : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = new(2026, 12, 23, 8, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => Now;
 }

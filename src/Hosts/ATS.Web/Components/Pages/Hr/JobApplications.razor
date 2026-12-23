@@ -7,53 +7,53 @@
 <PageTitle>Ứng viên · ATS</PageTitle>
 
 <PageGuard State="Guard">
-    <a href="hr/jobs">← Tin của tôi</a>
+    <a class="back" href="hr/jobs">← Tin của tôi</a>
     <div class="page-head">
-        <h1>@(_job?.Title ?? "Ứng viên") <span class="muted">· @(_items?.Count ?? 0) hồ sơ</span></h1>
+        <div>
+            <h1>@(_job?.Title ?? "Ứng viên")</h1>
+            @if (_job is not null)
+            {
+                <span class="muted">@_job.Location · @_job.ApplicationCount hồ sơ</span>
+            }
+        </div>
+        <a class="btn" href="hr/jobs/@JobId/scoring-log">Nhật ký chấm</a>
     </div>
 
     <div class="toolbar">
-        <button type="button" class="btn btn-primary" disabled="@(_starting || _progress?.IsRunning == true || _items is null || _items.Count == 0)" @onclick="StartScreeningAsync">
+        <div class="tabs" role="group" aria-label="Lọc theo trạng thái">
+            @foreach (var status in Labels.ApplicationFlow.Append("Rejected").Prepend(string.Empty))
+            {
+                <button type="button" class="tab @(_status == status ? "active" : "")" aria-pressed="@(_status == status ? "true" : "false")" @onclick="() => FilterAsync(status)">
+                    @(status.Length == 0 ? "Tất cả" : Labels.ApplicationStatus(status))
+                </button>
+            }
+        </div>
+
+        <button type="button" class="btn btn-primary" disabled="@(_starting || _progress?.IsRunning == true || _job is not { ApplicationCount: > 0 })" @onclick="StartScreeningAsync">
             @if (_starting)
             {
                 <Spinner />
             }
-            Chạy sàng lọc AI cho @UnscoredCount hồ sơ chưa chấm
+            Chạy sàng lọc AI
         </button>
-
-        <label class="inline">
-            Lọc
-            <select value="@_status" @onchange="OnStatusChanged">
-                <option value="">Tất cả</option>
-                @foreach (var status in Labels.ApplicationFlow.Append("Rejected"))
-                {
-                    <option value="@status">@Labels.ApplicationStatus(status)</option>
-                }
-            </select>
-        </label>
     </div>
 
     <ScreeningProgress @ref="_progress" JobId="JobId" OnProgress="LoadApplicationsAsync" />
 
     <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
 
-    @if (_items is null)
+    @if (_page is null)
     {
         <Spinner Text="Đang tải hồ sơ…" />
     }
-    else if (_items.Count == 0)
+    else if (_page.Items.Count == 0)
     {
-        <EmptyState Title="Chưa có hồ sơ nào" />
+        <EmptyState Title="@(_status.Length == 0 ? "Chưa có hồ sơ nào" : "Không có hồ sơ ở trạng thái này")" />
     }
     else
     {
-        @if (MixedSources)
-        {
-            <div class="alert alert-warning">⚠ Bảng này trộn điểm từ nhiều nguồn khác nhau — xem nhãn từng dòng trước khi so sánh.</div>
-        }
-
         @* Ho so chua cham / loi VAN nam trong bang, van mo duoc, van chuyen trang thai duoc (RB9).
-           API da sap xep diem giam dan, khong diem xuong cuoi. *@
+           API sap theo tang nguon truoc roi moi toi diem: diem khac tang khong so duoc voi nhau. *@
         <table class="table">
             <thead>
                 <tr>
@@ -64,25 +64,38 @@
                     <th>Nộp</th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (var app in _items)
-                {
-                    <tr>
-                        <td><ScoreBadge Score="app.AiScore" AdapterUsed="@app.AiAdapterUsed" ScreeningStatus="@app.ScreeningStatus" /></td>
-                        <td><a href="hr/applications/@app.Id">@app.CandidateName</a></td>
-                        <td>@app.CvName</td>
-                        <td><StatusPill Status="@app.Status" /></td>
-                        <td>@Labels.Date(app.AppliedAt)</td>
-                    </tr>
-                }
-            </tbody>
+            @foreach (var group in _page.Items.GroupBy(GroupName))
+            {
+                <tbody>
+                    <tr class="group-row"><th colspan="5" scope="rowgroup">@group.Key</th></tr>
+                    @foreach (var app in group)
+                    {
+                        <tr>
+                            <td><ScoreBadge Score="app.AiScore" AdapterUsed="@app.AiAdapterUsed" ScreeningStatus="@app.ScreeningStatus" /></td>
+                            <td>
+                                <span class="person">
+                                    <span class="avatar" aria-hidden="true">@(app.IsAnonymized ? "–" : Labels.Initials(app.CandidateName))</span>
+                                    <a href="hr/applications/@app.Id">@app.CandidateName</a>
+                                </span>
+                            </td>
+                            <td>@app.CvName</td>
+                            <td><StatusPill Status="@app.Status" /></td>
+                            <td>@Labels.Date(app.AppliedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            }
         </table>
+        <Pager Page="_pageNumber" PageSize="PageSize" Total="_page.Total" OnChange="GoToAsync" />
     }
 </PageGuard>
 
 @code {
     private JobDto? _job;
-    private List<RankedApplicationDto>? _items;
+    private const int PageSize = 50;
+
+    private PagedResult<RankedApplicationDto>? _page;
+    private int _pageNumber = 1;
     private ScreeningProgress? _progress;
     private string _status = string.Empty;
     private bool _starting;
@@ -93,10 +106,15 @@
 
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Hr];
 
-    private int UnscoredCount => _items?.Count(a => a.AiScore is null) ?? 0;
-
-    private bool MixedSources => _items is not null
-        && _items.Where(a => a.AiScore is not null).Select(a => a.AiAdapterUsed).Distinct().Count() > 1;
+    private static string GroupName(RankedApplicationDto app) => app.AiScore is null
+        ? "Chưa có điểm"
+        : app.AiAdapterUsed switch
+        {
+            "OpenAI" => "Điểm AI",
+            "Embedding" => "Điểm ngữ nghĩa (tạm thời)",
+            "Keyword" => "Điểm từ khoá (tạm thời, nên đọc CV)",
+            _ => $"Điểm {ScoreBadge.SourceName(app.AiAdapterUsed).ToLowerInvariant()}",
+        };
 
     protected override async Task OnAuthorizedAsync()
     {
@@ -108,15 +126,21 @@
 
     private async Task LoadApplicationsAsync()
     {
-        var result = await Applications.ListForJobAsync(JobId, _status);
-        _items = result.Value ?? [];
+        var result = await Applications.ListForJobAsync(JobId, _status, _pageNumber, PageSize);
+        _page = result.Value ?? new PagedResult<RankedApplicationDto>([], 0, 1, PageSize);
         _error ??= result.Error;
     }
 
-    private async Task OnStatusChanged(ChangeEventArgs e)
+    private Task GoToAsync(int page)
     {
-        _status = e.Value?.ToString() ?? string.Empty;
-        await LoadApplicationsAsync();
+        _pageNumber = page;
+        return LoadApplicationsAsync();
+    }
+
+    private Task FilterAsync(string status)
+    {
+        _status = status;
+        return GoToAsync(1);
     }
 
     private async Task StartScreeningAsync()

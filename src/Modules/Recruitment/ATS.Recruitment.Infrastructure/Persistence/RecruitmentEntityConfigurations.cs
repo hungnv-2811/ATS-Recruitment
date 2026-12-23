@@ -97,6 +97,8 @@ internal sealed class ApplicationConfiguration : IEntityTypeConfiguration<JobApp
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(a => a.HrNote).HasMaxLength(JobApplication.HrNoteMaxLength);
         builder.Ignore(a => a.IsFinal);
+        builder.Ignore(a => a.ConsentsToKeep);
+        builder.Ignore(a => a.IsAnonymized);
 
         // Don khong bao gio bi xoa vat ly (rang buoc 5) → Restrict tren moi FK.
         builder.HasOne<Job>().WithMany().HasForeignKey(a => a.JobId).OnDelete(DeleteBehavior.Restrict);
@@ -106,6 +108,9 @@ internal sealed class ApplicationConfiguration : IEntityTypeConfiguration<JobApp
         builder.HasIndex(a => new { a.JobId, a.Status });
         builder.HasIndex(a => a.CandidateId);
         builder.HasIndex(a => a.CvId);
+
+        // UC-13 quet hang ngay: chi cac don Tu choi chua an danh.
+        builder.HasIndex(a => a.RejectedAt).HasFilter("rejected_at IS NOT NULL AND anonymized_at IS NULL");
 
         // Moi ung vien nop MOT don cho moi tin.
         builder.HasIndex(a => new { a.JobId, a.CandidateId }).IsUnique();

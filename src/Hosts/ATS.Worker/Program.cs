@@ -1,4 +1,4 @@
-﻿using ATS.AiScreening.Infrastructure;
+using ATS.AiScreening.Infrastructure;
 using ATS.Identity.Infrastructure;
 using ATS.Persistence;
 using ATS.Recruitment.Infrastructure;
@@ -36,6 +36,9 @@ builder.Services.AddAiScreeningModule(builder.Configuration);      // TV4: queue
 builder.Services.Configure<ScreeningWorkerOptions>(
     builder.Configuration.GetSection(ScreeningWorkerOptions.SectionName));
 builder.Services.AddHostedService<ScreeningWorker>();
+builder.Services.Configure<RetentionWorkerOptions>(
+    builder.Configuration.GetSection(RetentionWorkerOptions.SectionName));
+builder.Services.AddHostedService<RetentionWorker>();              // UC-13: chay hang ngay
 
 var host = builder.Build();
 

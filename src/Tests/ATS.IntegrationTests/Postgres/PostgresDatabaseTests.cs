@@ -1,11 +1,17 @@
+using System.Diagnostics;
+using ATS.AiScreening.Domain;
+using ATS.AiScreening.Domain.Entities;
 using ATS.AiScreening.Domain.Ports;
+using ATS.Identity.Domain;
 using ATS.Persistence;
 using ATS.Persistence.Reporting;
 using ATS.Recruitment.Application.Contracts;
+using ATS.Recruitment.Domain;
 using ATS.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using Xunit.Abstractions;
 using JobApplication = ATS.Recruitment.Domain.Application;
 
 namespace ATS.IntegrationTests.Postgres;
@@ -27,7 +33,13 @@ public sealed class PostgresDatabaseTests : IClassFixture<PostgresFixture>
 
     private readonly PostgresFixture _pg;
 
-    public PostgresDatabaseTests(PostgresFixture pg) => _pg = pg;
+    private readonly ITestOutputHelper _output;
+
+    public PostgresDatabaseTests(PostgresFixture pg, ITestOutputHelper output)
+    {
+        _pg = pg;
+        _output = output;
+    }
 
     [Fact]
     public async Task Migration_ap_du_va_model_khong_con_thay_doi_chua_co_migration()
@@ -47,7 +59,7 @@ public sealed class PostgresDatabaseTests : IClassFixture<PostgresFixture>
 
         var tables = await _pg.ScalarAsync(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('identity','recruitment','aiscreening')");
-        Assert.Equal(14, tables);
+        Assert.Equal(16, tables);
     }
 
     [Fact]
@@ -168,6 +180,140 @@ public sealed class PostgresDatabaseTests : IClassFixture<PostgresFixture>
         Assert.All(results.Where(r => r.IsFailure), r => Assert.Equal("conflict", r.Error.Code));
         Assert.Equal(1, await _pg.ScalarAsync(
             $"SELECT count(*) FROM recruitment.applications WHERE job_id = '{jobId}' AND candidate_id = (SELECT id FROM recruitment.candidates WHERE user_id = '{userId}')"));
+    }
+
+    [Fact]
+    public async Task Tien_do_lo_ghi_song_song_va_giao_lai_khong_dem_lap()
+    {
+        if (!_pg.IsAvailable)
+        {
+            return;
+        }
+
+        var job = (await _pg.RowsAsync("SELECT id, hr_owner_id FROM recruitment.jobs LIMIT 1"))[0];
+        var batch = ScreeningJob.Start((Guid)job[0], (Guid)job[1], 20, DateTimeOffset.UtcNow);
+        await using (var scope = _pg.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IScreeningJobRepository>().AddAsync(batch);
+        }
+
+        // 20 ho so, moi ho so duoc giao 3 lan, tat ca dong thoi.
+        var applications = Enumerable.Range(0, 20).Select(_ => Guid.NewGuid()).ToArray();
+        await Task.WhenAll(applications.Concat(applications).Concat(applications).Select(async (id, i) =>
+        {
+            await using var scope = _pg.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IScreeningJobRepository>().RecordResultAsync(batch.Id, id, succeeded: i % 20 != 0);
+        }));
+
+        await using var check = _pg.Services.CreateAsyncScope();
+        var saved = await check.ServiceProvider.GetRequiredService<IScreeningJobRepository>().GetByIdAsync(batch.Id);
+        Assert.Equal((19, 1), (saved!.DoneCount, saved.FailedCount));
+        Assert.Equal(ScreeningJobStatus.Done, saved.Status);
+        Assert.NotNull(saved.FinishedAt);
+    }
+
+    [Fact]
+    public async Task Bao_cao_MT1_phan_loai_dung_theo_khung_72_gio()
+    {
+        if (!_pg.IsAvailable)
+        {
+            return;
+        }
+
+        // Tin rieng cua mot HR rieng: 4 ung vien, moi nguoi mot ket cuc.
+        static User NewUser(Role role) => User.Create($"mt1-{Guid.NewGuid():N}@test.local", "x", role, "MT1", DateTimeOffset.UtcNow);
+        var hrUser = NewUser(Role.Hr);
+        var hrId = hrUser.Id;
+        var job = Job.Create(hrId, "Tin MT1", "mo ta", "C#", "Ha Noi", EmploymentType.FullTime, publish: true, DateTimeOffset.UtcNow).Value;
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _pg.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AtsDbContext>();
+            db.AddRange(hrUser, job);
+
+            void Preview(Guid user, Guid cv, DateTimeOffset at) => db.Add(ScoringLogEntry.Create(
+                new ScoringContext(ScoringKind.Preview, user, job.Id, cv, new string('b', 64)),
+                new ScreeningResult(new Score(50), "s", [], [], "Fake"), false, "m", "p", at));
+
+            (Guid User, Candidate C, Cv A, Cv B) Person()
+            {
+                var account = NewUser(Role.Candidate);
+                var user = account.Id;
+                var c = Candidate.Create(user, "Ung vien MT1", now);
+                var a = Cv.Create(c.Id, "A", "a.pdf", "pdf", 1, "C#", now);
+                var b = Cv.Create(c.Id, "B", "b.pdf", "pdf", 1, "C#", now);
+                db.AddRange(account, c, a, b);
+                return (user, c, a, b);
+            }
+
+            var p1 = Person(); // nop dung CV vua xem
+            Preview(p1.User, p1.A.Id, now.AddHours(-100));
+            db.Add(JobApplication.Submit(job.Id, p1.C.Id, p1.A.Id, now.AddHours(-90)));
+            Preview(p1.User, p1.A.Id, now.AddHours(-80)); // xem lai SAU khi nop → loai
+
+            var p2 = Person(); // nop CV khac
+            Preview(p2.User, p2.A.Id, now.AddHours(-100));
+            db.Add(JobApplication.Submit(job.Id, p2.C.Id, p2.B.Id, now.AddHours(-99)));
+
+            var p3 = Person(); // nop sau 72 gio = khong nop
+            Preview(p3.User, p3.A.Id, now.AddHours(-100));
+            db.Add(JobApplication.Submit(job.Id, p3.C.Id, p3.A.Id, now.AddHours(-10)));
+
+            var p4 = Person(); // moi xem 1 gio truoc, chua ket luan
+            Preview(p4.User, p4.A.Id, now.AddHours(-1));
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = _pg.Services.CreateAsyncScope();
+        var report = await check.ServiceProvider.GetRequiredService<IPreviewOutcomeReport>().GetAsync(hrId);
+
+        Assert.Equal(new PreviewOutcomeDto(72, Applied: 1, AppliedWithOtherCv: 1, NotApplied: 1, Pending: 1, Excluded: 1, 0.6667), report);
+    }
+
+    [Fact]
+    public async Task Danh_sach_xep_hang_5000_don_khong_keo_toan_van_CV()
+    {
+        if (!_pg.IsAvailable)
+        {
+            return;
+        }
+
+        var (hr, job) = (Guid.NewGuid(), Guid.NewGuid());
+        await _pg.ExecuteAsync($"""
+            INSERT INTO identity.users (id, email, password_hash, role, is_active, created_at, full_name)
+            VALUES ('{hr}', 'hr-5000@test.local', 'x', 'Hr', TRUE, now(), 'HR 5000');
+            INSERT INTO recruitment.jobs (id, hr_owner_id, title, description, requirements, location, employment_type, status, created_at)
+            VALUES ('{job}', '{hr}', 'Tin 5000', '', '', '', 'FullTime', 'Open', now());
+            CREATE TEMP TABLE t AS SELECT gen_random_uuid() c, gen_random_uuid() v, gen_random_uuid() a, gen_random_uuid() u, i FROM generate_series(1, 5000) i;
+            INSERT INTO identity.users (id, email, password_hash, role, is_active, created_at, full_name)
+              SELECT u, 'uv-5000-' || i || '@test.local', 'x', 'Candidate', TRUE, now(), 'UV' FROM t;
+            INSERT INTO recruitment.candidates (id, user_id, full_name, created_at) SELECT c, u, 'UV ' || i, now() FROM t;
+            INSERT INTO recruitment.cvs (id, candidate_id, name, file_path, file_type, file_size, extracted_text, is_default, uploaded_at)
+              SELECT v, c, 'CV ' || i, 'x', 'pdf', 1, repeat(md5(i::text), 250), TRUE, now() FROM t;
+            INSERT INTO recruitment.applications (id, job_id, candidate_id, cv_id, status, applied_at, updated_at)
+              SELECT a, '{job}', c, v, 'Applied', now(), now() FROM t;
+            INSERT INTO aiscreening.ai_scores (id, application_id, score, summary, strengths, gaps, screening_status, adapter_used, is_human_reviewed, updated_at)
+              SELECT gen_random_uuid(), a, i % 101, 'tom tat', '[]', '[]', 'Scored', CASE WHEN i % 2 = 0 THEN 'OpenAI' ELSE 'Keyword' END, FALSE, now() FROM t;
+            ANALYZE recruitment.applications; ANALYZE recruitment.cvs; ANALYZE recruitment.candidates; ANALYZE aiscreening.ai_scores;
+            """);
+
+        var times = new List<double>();
+        for (var i = 0; i < 15; i++)
+        {
+            await using var scope = _pg.Services.CreateAsyncScope();
+            var service = scope.ServiceProvider.GetRequiredService<IApplicationService>();
+            var watch = Stopwatch.StartNew();
+            var page = (await service.ListForJobAsync(hr, job, null, page: 1, pageSize: 50)).Value;
+            times.Add(watch.Elapsed.TotalMilliseconds);
+            Assert.Equal(5000, page.Total);
+            Assert.Equal(50, page.Items.Count);
+            Assert.All(page.Items, r => Assert.Equal(("OpenAI", 100), (r.AiAdapterUsed, r.AiScore >= 98 ? 100 : r.AiScore)));
+        }
+
+        times.Sort();
+        _output.WriteLine($"5.000 don, ca loi goi service: trung vi {times[7]:0.0} ms, nhanh nhat {times[0]:0.0} ms");
+        // Nguong NFR-09 (20 ms) tinh cho truy van; o day chi chan hoi quy lon de CI may yeu khong do gia.
+        Assert.True(times[7] < 200, $"trung vi {times[7]:0.0} ms");
     }
 
     private async Task<Dictionary<string, long>> CountAllAsync()

@@ -14,6 +14,11 @@ public sealed class ApplicationService : IApplicationService
     /// <summary>Gia tri ScreeningStatus khi AiScreening chua co ban ghi nao cho don (RB9).</summary>
     public const string PendingScreeningStatus = "Pending";
 
+    public const int MaxPageSize = 200;
+
+    /// <summary>Ten hien cho HR khi ho so da het thoi han luu tru (UC-13).</summary>
+    public const string AnonymizedCandidateName = "Hồ sơ đã ẩn danh";
+
     private readonly IApplicationRepository _applications;
     private readonly IJobRepository _jobs;
     private readonly ICandidateRepository _candidates;
@@ -87,7 +92,7 @@ public sealed class ApplicationService : IApplicationService
             return Result.Failure<ApplicationDto>(Error.Conflict("Ban da nop don vao tin nay."));
         }
 
-        var application = JobApplication.Submit(job.Id, candidate.Id, cv.Id, _clock.GetUtcNow());
+        var application = JobApplication.Submit(job.Id, candidate.Id, cv.Id, _clock.GetUtcNow(), request.KeepForFuture);
         await _applications.AddAsync(application, ct);
         try
         {
@@ -111,7 +116,7 @@ public sealed class ApplicationService : IApplicationService
             _logger.LogWarning(ex, "Khong yeu cau duoc cham AI cho don {ApplicationId}.", application.Id);
         }
 
-        return ToDto(application, job, cv, score: null);
+        return ToDto(application, job, cv.Name, score: null);
     }
 
     public async Task<Result<IReadOnlyList<ApplicationDto>>> ListMineAsync(Guid candidateUserId, CancellationToken ct = default)
@@ -129,24 +134,30 @@ public sealed class ApplicationService : IApplicationService
         }
 
         var jobs = (await _jobs.GetByIdsAsync(applications.Select(a => a.JobId).Distinct().ToList(), ct)).ToDictionary(j => j.Id);
-        var cvs = (await _cvs.GetByIdsAsync(applications.Select(a => a.CvId).Distinct().ToList(), ct)).ToDictionary(c => c.Id);
-        var scores = await ReadScoresAsync(applications, ct);
+        var cvNames = await _cvs.GetNamesByIdsAsync(applications.Select(a => a.CvId).Distinct().ToList(), ct);
+        var scores = await ReadScoresAsync(applications.Select(a => a.Id).ToList(), ct);
 
         IReadOnlyList<ApplicationDto> dtos = applications
             .OrderByDescending(a => a.AppliedAt)
-            .Select(a => ToDto(a, jobs.GetValueOrDefault(a.JobId), cvs.GetValueOrDefault(a.CvId), scores.GetValueOrDefault(a.Id)))
+            .Select(a => ToDto(a, jobs.GetValueOrDefault(a.JobId), cvNames.GetValueOrDefault(a.CvId), scores.GetValueOrDefault(a.Id)))
             .ToList();
         return Result.Success(dtos);
     }
 
-    public async Task<Result<IReadOnlyList<RankedApplicationDto>>> ListForJobAsync(Guid hrUserId, Guid jobId, string? status, CancellationToken ct = default)
+    public async Task<Result<PagedResult<RankedApplicationDto>>> ListForJobAsync(
+        Guid hrUserId,
+        Guid jobId,
+        string? status,
+        int page = 1,
+        int pageSize = 50,
+        CancellationToken ct = default)
     {
         ApplicationStatus? statusFilter = null;
         if (!string.IsNullOrWhiteSpace(status))
         {
             if (!TryParseStatus(status, out var parsed))
             {
-                return Result.Failure<IReadOnlyList<RankedApplicationDto>>(StatusError);
+                return Result.Failure<PagedResult<RankedApplicationDto>>(StatusError);
             }
 
             statusFilter = parsed;
@@ -155,46 +166,55 @@ public sealed class ApplicationService : IApplicationService
         var job = await _jobs.GetByIdAsync(jobId, ct);
         if (job is null)
         {
-            return Result.Failure<IReadOnlyList<RankedApplicationDto>>(Error.NotFound("Khong tim thay tin tuyen dung."));
+            return Result.Failure<PagedResult<RankedApplicationDto>>(Error.NotFound("Khong tim thay tin tuyen dung."));
         }
 
         if (job.HrOwnerId != hrUserId)
         {
-            return Result.Failure<IReadOnlyList<RankedApplicationDto>>(Error.Forbidden("Ban khong so huu tin nay."));
+            return Result.Failure<PagedResult<RankedApplicationDto>>(Error.Forbidden("Ban khong so huu tin nay."));
         }
 
-        var applications = await _applications.ListByJobAsync(jobId, statusFilter, ct);
-        if (applications.Count == 0)
-        {
-            return Result.Success<IReadOnlyList<RankedApplicationDto>>([]);
-        }
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        var candidates = (await _candidates.GetByIdsAsync(applications.Select(a => a.CandidateId).Distinct().ToList(), ct)).ToDictionary(c => c.Id);
-        var cvs = (await _cvs.GetByIdsAsync(applications.Select(a => a.CvId).Distinct().ToList(), ct)).ToDictionary(c => c.Id);
-        var scores = await ReadScoresAsync(applications, ct);
-
-        // Diem giam dan, don chua cham / Failed (Score null) o CUOI nhung VAN hien (RB9).
-        IReadOnlyList<RankedApplicationDto> ranked = applications
-            .Select(a =>
-            {
-                var score = scores.GetValueOrDefault(a.Id);
-                return new RankedApplicationDto(
-                    a.Id,
-                    candidates.GetValueOrDefault(a.CandidateId)?.FullName ?? string.Empty,
-                    a.CvId,
-                    cvs.GetValueOrDefault(a.CvId)?.Name ?? string.Empty,
-                    a.Status.ToString(),
-                    a.AppliedAt,
-                    score?.Score,
-                    score?.Summary,
-                    score?.AdapterUsed,
-                    score?.ScreeningStatus ?? PendingScreeningStatus);
-            })
-            .OrderBy(r => r.AiScore is null)
-            .ThenByDescending(r => r.AiScore)
-            .ThenBy(r => r.AppliedAt)
+        // Xep hang tren KHOA nhe cua moi don (id, diem, bac), roi chi nap noi dung hien thi cua mot trang:
+        // 5.000 don khong keo toan van CV nao (NFR-09, ra-soat S4).
+        var keys = await _applications.ListKeysByJobAsync(jobId, statusFilter, ct);
+        var ranks = await ReadRankKeysAsync(keys.Select(k => k.Id).ToList(), ct);
+        var pageIds = keys
+            .OrderByDescending(k => ranks.GetValueOrDefault(k.Id)?.Tier ?? 0)
+            .ThenByDescending(k => ranks.GetValueOrDefault(k.Id)?.Score ?? -1)
+            .ThenBy(k => k.AppliedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(k => k.Id)
             .ToList();
-        return Result.Success(ranked);
+        if (pageIds.Count == 0)
+        {
+            return new PagedResult<RankedApplicationDto>([], keys.Count, page, pageSize);
+        }
+
+        var rows = (await _applications.GetRowsAsync(pageIds, ct)).ToDictionary(r => r.Id);
+        var scores = await ReadScoresAsync(pageIds, ct);
+        var items = pageIds
+            .Where(rows.ContainsKey)
+            .Select(id => ToRankedDto(rows[id], scores.GetValueOrDefault(id)))
+            .ToList();
+        return new PagedResult<RankedApplicationDto>(items, keys.Count, page, pageSize);
+    }
+
+    public async Task<Result> WithdrawKeepConsentAsync(Guid candidateUserId, Guid applicationId, CancellationToken ct = default)
+    {
+        var candidate = await _candidates.GetByUserIdAsync(candidateUserId, ct);
+        var application = await _applications.GetByIdAsync(applicationId, ct);
+        if (candidate is null || application is null || application.CandidateId != candidate.Id)
+        {
+            return Result.Failure(Errors.ApplicationNotFound);
+        }
+
+        application.WithdrawKeepConsent(_clock.GetUtcNow());
+        await _uow.SaveChangesAsync(ct);
+        return Result.Success();
     }
 
     public async Task<Result<ApplicationDetailDto>> GetDetailAsync(Guid callerUserId, Guid applicationId, CancellationToken ct = default)
@@ -206,19 +226,20 @@ public sealed class ApplicationService : IApplicationService
         }
 
         var (application, job, candidate, isHrOwner) = access.Value;
+        var hidden = isHrOwner && application.IsAnonymized;
         var cv = await _cvs.GetByIdAsync(application.CvId, ct);
-        var score = (await ReadScoresAsync([application], ct)).GetValueOrDefault(application.Id);
-        var email = await _userDirectory.GetEmailAsync(candidate.UserId, ct);
-        var lastActive = isHrOwner ? await CandidateLastActiveAtAsync(candidate.Id, ct) : null;
+        var score = (await ReadScoresAsync([application.Id], ct)).GetValueOrDefault(application.Id);
+        var email = hidden ? null : await _userDirectory.GetEmailAsync(candidate.UserId, ct);
+        var lastActive = isHrOwner && !hidden ? await CandidateLastActiveAtAsync(candidate.Id, ct) : null;
 
         return new ApplicationDetailDto(
             application.Id,
             job.Id,
             job.Title,
-            candidate.FullName,
+            hidden ? AnonymizedCandidateName : candidate.FullName,
             email,
             application.CvId,
-            cv?.Name ?? string.Empty,
+            hidden ? Cv.ErasedName : cv?.Name ?? string.Empty,
             application.Status.ToString(),
             isHrOwner ? application.HrNote : null,
             application.AppliedAt,
@@ -228,7 +249,8 @@ public sealed class ApplicationService : IApplicationService
             score?.AdapterUsed,
             score?.ScreeningStatus ?? PendingScreeningStatus,
             lastActive,
-            isHrOwner ? CandidateActivity.IsRecentlyActive(lastActive, _clock.GetUtcNow()) : null);
+            isHrOwner && !hidden ? CandidateActivity.IsRecentlyActive(lastActive, _clock.GetUtcNow()) : null,
+            application.IsAnonymized);
     }
 
     private async Task<DateTimeOffset?> CandidateLastActiveAtAsync(Guid candidateId, CancellationToken ct)
@@ -246,6 +268,11 @@ public sealed class ApplicationService : IApplicationService
         if (access.IsFailure)
         {
             return Result.Failure<CvFile>(access.Error);
+        }
+
+        if (access.Value is { IsHrOwner: true, Application.IsAnonymized: true })
+        {
+            return Result.Failure<CvFile>(Error.NotFound("Ho so da het thoi han luu tru va duoc an danh."));
         }
 
         var cv = await _cvs.GetByIdAsync(access.Value.Application.CvId, ct);
@@ -315,24 +342,51 @@ public sealed class ApplicationService : IApplicationService
         return cleaned.Length == 0 ? "cv" : cleaned;
     }
 
-    private static ApplicationDto ToDto(JobApplication a, Job? job, Cv? cv, ApplicationAiScore? score) => new(
+    private static ApplicationDto ToDto(JobApplication a, Job? job, string? cvName, ApplicationAiScore? score) => new(
         a.Id,
         a.JobId,
         job?.Title ?? string.Empty,
         a.CvId,
-        cv?.Name ?? string.Empty,
+        cvName ?? string.Empty,
         a.Status.ToString(),
         a.AppliedAt,
         score?.Score,
         score?.Summary,
         score?.AdapterUsed,
-        score?.ScreeningStatus ?? PendingScreeningStatus);
+        score?.ScreeningStatus ?? PendingScreeningStatus,
+        a.ConsentsToKeep);
 
-    private async Task<IReadOnlyDictionary<Guid, ApplicationAiScore>> ReadScoresAsync(IReadOnlyList<JobApplication> applications, CancellationToken ct)
+    private static RankedApplicationDto ToRankedDto(ApplicationRow row, ApplicationAiScore? score) => new(
+        row.Id,
+        row.IsAnonymized ? AnonymizedCandidateName : row.CandidateName,
+        row.CvId,
+        row.IsAnonymized ? Cv.ErasedName : row.CvName,
+        row.Status.ToString(),
+        row.AppliedAt,
+        score?.Score,
+        score?.Summary,
+        score?.AdapterUsed,
+        score?.ScreeningStatus ?? PendingScreeningStatus,
+        row.IsAnonymized);
+
+    private async Task<IReadOnlyDictionary<Guid, ApplicationRankKey>> ReadRankKeysAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
     {
         try
         {
-            return await _scores.GetScoresAsync(applications.Select(a => a.Id).ToList(), ct);
+            return await _scores.GetRankKeysAsync(ids, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Khong doc duoc diem AI de xep hang; xep theo thoi diem nop.");
+            return new Dictionary<Guid, ApplicationRankKey>();
+        }
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, ApplicationAiScore>> ReadScoresAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        try
+        {
+            return await _scores.GetScoresAsync(ids, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

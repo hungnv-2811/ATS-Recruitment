@@ -1,0 +1,7 @@
+
+== rank5000 ==
+  HTTP tron goi (25 lan, bo 5 lan khoi dong): trung vi 28.7 ms, p95 55.5 ms
+  lay khoa xep hang don          Execution Time: 3.102 ms
+  lay khoa diem                  Execution Time: 2.951 ms
+  lay 50 dong hien thi           Execution Time: 1.814 ms
+  (cach cu) keo ca toan van CV   Execution Time: 55.361 ms

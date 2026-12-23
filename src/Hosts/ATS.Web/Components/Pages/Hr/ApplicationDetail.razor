@@ -19,11 +19,15 @@
     }
     else
     {
-        <a href="hr/jobs/@_app.JobId/applications">← @_app.JobTitle</a>
+        <a class="back" href="hr/jobs/@_app.JobId/applications">← @_app.JobTitle</a>
         <div class="page-head">
-            <h1>@_app.CandidateName <span class="muted">· @_app.JobTitle</span></h1>
+            <h1>@_app.CandidateName</h1>
             <StatusPill Status="@_app.Status" />
         </div>
+        @if (_app.IsAnonymized)
+        {
+            <div class="alert alert-info">Hồ sơ đã quá hạn lưu trữ nên thông tin cá nhân và CV đã được xoá. Trạng thái và điểm được giữ để làm báo cáo.</div>
+        }
         @if (_app.CandidateLastActiveAt is { } lastActive)
         {
             @* NC-11: chi de HR lien he kip thoi — KHONG anh huong thu tu xep hang. *@
@@ -39,18 +43,25 @@
         <div class="split">
             <section class="panel">
                 <h2>CV gốc</h2>
-                <p class="muted small">
-                    Bản GỐC chưa ẩn danh (có tên, liên hệ) — chỉ HR xem. Bản gửi lên AI là bản đã ẩn danh (RB3).
-                </p>
-                <p>@_app.CvName @(string.IsNullOrEmpty(_app.CandidateEmail) ? "" : $"· {_app.CandidateEmail}")</p>
-                <div class="actions">
-                    <button type="button" class="btn" disabled="@_loadingCv" @onclick="DownloadCvAsync">Tải CV gốc</button>
-                    <button type="button" class="btn" disabled="@_loadingCv" @onclick="PreviewCvAsync">Xem PDF</button>
-                    @if (_loadingCv)
-                    {
-                        <Spinner />
-                    }
-                </div>
+                @if (_app.IsAnonymized)
+                {
+                    <p class="muted">CV không còn được lưu cho hồ sơ này.</p>
+                }
+                else
+                {
+                    <p class="muted small">
+                        Bản gốc có tên và liên hệ, chỉ bạn xem được. AI chỉ nhận bản đã ẩn danh.
+                    </p>
+                    <p>@_app.CvName @(string.IsNullOrEmpty(_app.CandidateEmail) ? "" : $"· {_app.CandidateEmail}")</p>
+                    <div class="actions">
+                        <button type="button" class="btn" disabled="@_loadingCv" @onclick="DownloadCvAsync">Tải CV gốc</button>
+                        <button type="button" class="btn" disabled="@_loadingCv" @onclick="PreviewCvAsync">Xem PDF</button>
+                        @if (_loadingCv)
+                        {
+                            <Spinner />
+                        }
+                    </div>
+                }
                 <iframe id="cv-preview" class="cv-frame @(_pdfUrl is null ? "hidden" : "")" title="CV gốc"></iframe>
             </section>
 
@@ -58,19 +69,10 @@
                 <h2>Đánh giá của AI</h2>
                 @if (_score is { Score: not null })
                 {
-                    <div class="fit-score">
-                        <span class="big-score">@_score.Score <small>/ 100</small></span>
-                        <ScoreBadge Score="_score.Score" AdapterUsed="@_score.AdapterUsed" ScreeningStatus="@_score.ScreeningStatus" ShowHint="true" />
-                    </div>
+                    <ScoreMeter Score="_score.Score.Value" AdapterUsed="@_score.AdapterUsed" ScreeningStatus="@_score.ScreeningStatus" />
                     <p>@_score.Summary</p>
-                    @if (_score.Strengths is { Count: > 0 })
-                    {
-                        <p><span class="text-success">✓</span> @string.Join(", ", _score.Strengths)</p>
-                    }
-                    @if (_score.Gaps is { Count: > 0 })
-                    {
-                        <p><span class="text-danger">✗</span> @string.Join(", ", _score.Gaps)</p>
-                    }
+                    <SkillList Title="Điểm mạnh" Items="_score.Strengths" />
+                    <SkillList Title="Còn thiếu" Kind="gap" Items="_score.Gaps" />
                     <p class="muted small">Chấm lúc @Labels.DateTime(_score.ScoredAt)</p>
                 }
                 else
@@ -78,11 +80,6 @@
                     <ScoreBadge Score="null" ScreeningStatus="@(_score?.ScreeningStatus ?? _app.ScreeningStatus)" />
                     <p class="muted">Thiếu điểm AI không chặn thao tác nào — bạn vẫn đọc CV và chuyển trạng thái bình thường.</p>
                 }
-
-                <label>
-                    Ghi chú riêng của HR
-                    <textarea rows="3" @bind="_note" placeholder="Lưu cùng lần chuyển trạng thái"></textarea>
-                </label>
             </section>
         </div>
 
@@ -94,13 +91,17 @@
             }
             else
             {
+                <label>
+                    Ghi chú riêng của HR
+                    <textarea rows="3" @bind="_note" placeholder="Lưu cùng lần chuyển trạng thái"></textarea>
+                </label>
                 <div class="actions">
                     @foreach (var next in Labels.NextStatuses(_app.Status).Where(s => s != "Rejected"))
                     {
-                        <button type="button" class="btn" disabled="@_saving" @onclick="() => ChangeStatusAsync(next)">→ @Labels.ApplicationStatus(next)</button>
+                        <button type="button" class="btn" disabled="@_saving" @onclick="() => ChangeStatusAsync(next)">Chuyển sang @Labels.ApplicationStatus(next)</button>
                     }
                     <a class="btn btn-primary" href="hr/applications/@_app.Id/interview">Hẹn phỏng vấn</a>
-                    <button type="button" class="btn btn-danger" disabled="@_saving" @onclick='() => ChangeStatusAsync("Rejected")'>Từ chối</button>
+                    <ConfirmButton Class="btn btn-danger-outline" Disabled="_saving" Question="Từ chối là trạng thái cuối, không quay lại được." ConfirmText="Từ chối" OnConfirm='() => ChangeStatusAsync("Rejected")'>Từ chối</ConfirmButton>
                 </div>
             }
         </section>

@@ -168,7 +168,7 @@ Cổng bị dự án khác chiếm thì đổi trong `docker/.env` (ví dụ `AP
 `docker-compose.yml`**. Xem [`CONTRIBUTING.md`](CONTRIBUTING.md) mục 7.
 
 Migration và dữ liệu demo tự chạy lúc API khởi động (`DB_AUTO_MIGRATE=true`,
-`DB_SEED_DEMO_DATA=true` trong `docker/.env`), nên sau `up -d` là có ngay 3 schema, 14 bảng và
+`DB_SEED_DEMO_DATA=true` trong `docker/.env`), nên sau `up -d` là có ngay 3 schema, 16 bảng và
 dữ liệu để demo — **không cần** `OPENAI_API_KEY`. Seed idempotent: khởi động lại không nhân đôi.
 
 ### Cho máy khác truy cập (Cloudflare Tunnel)

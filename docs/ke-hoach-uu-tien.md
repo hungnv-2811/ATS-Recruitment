@@ -34,6 +34,24 @@ Trong cùng một nhóm, việc **mở khoá việc khác** làm trước (ví d
 **Tổng ước lượng:** P1 ≈ 62 giờ · P2 ≈ 18 giờ · P3 ≈ 10,5 giờ. Chưa tính viết báo cáo, slide, video demo
 và xác nhận MT4 với giảng viên (QĐ-D8).
 
+## 2b. Tiến độ (cập nhật 23/12/2026)
+
+| # | Trạng thái | Bằng chứng / còn thiếu |
+|---|---|---|
+| 1 | Xong | `ScoringLogTests`, màn Nhật ký chấm |
+| 2 | Xong | `RedisStreamsQueueTests` (Redis thật), `ket-qua/q2-kill-worker-that.txt` |
+| 3 | Xong | Ô đồng ý khi tải CV (bắt buộc) và khi nộp (tuỳ chọn, không tích sẵn), rút được |
+| 4 | Xong | `RetentionTests`; chạy thật đã ẩn danh 2 hồ sơ quá 30 ngày của dữ liệu mẫu |
+| 5 | Xong | Test Postgres khung 72 giờ; số MT1 thật cần người dùng thật |
+| 6 | Xong | 38 phép thử chéo, 0 lọt |
+| 7 | **Một phần** | Có 250 mẫu và test CI; tập kiểm tra **độc lập** do TV2 soạn chưa có, số đo trên mẫu chưa gặp chưa đạt ngưỡng |
+| 8 | Xong | `ket-qua/net1-lo-100-openai-treo.txt` |
+| 9 | Xong | `ket-qua/db1-xep-hang-5000.txt` |
+| 10 | **Chưa đo** | Test `Category=AiSmoke` đã sẵn, cần khoá OpenAI |
+| 11 | Xong | QĐ-D5, dòng "Đã chọn" |
+| 12 | **Một phần** | Tầng Từ khoá đạt 1,00; OpenAI chưa đo (cần khoá) |
+| 13 | **Một phần** | Đã điền TV1, TV3; thiếu username của TV2 và TV4 |
+
 ## 3. Nếu không đủ thời gian
 
 | Cắt | Hệ quả | Ghi vào báo cáo ở đâu |

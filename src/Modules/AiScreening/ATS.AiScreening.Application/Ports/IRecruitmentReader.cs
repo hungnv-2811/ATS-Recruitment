@@ -17,6 +17,9 @@ public interface IRecruitmentReader
 
     Task<ApplicationInfo?> GetApplicationAsync(Guid applicationId, CancellationToken ct = default);
 
+    /// <summary>Don da nop bang dung CV nay vao dung tin nay; null neu chua nop.</summary>
+    Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default);
+
     Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default);
 
     Task<IReadOnlyList<Guid>> ListApplicationIdsByJobAsync(Guid jobId, CancellationToken ct = default);

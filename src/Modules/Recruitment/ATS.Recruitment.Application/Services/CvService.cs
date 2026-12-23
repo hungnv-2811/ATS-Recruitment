@@ -59,6 +59,11 @@ public sealed class CvService : ICvService
             return Result.Failure<CvDto>(Error.Validation($"Ten CV bat buoc, toi da {Cv.NameMaxLength} ky tu."));
         }
 
+        if (!command.Consent)
+        {
+            return Result.Failure<CvDto>(Error.Validation("Can dong y cho xu ly du lieu trong CV truoc khi tai len."));
+        }
+
         var fileType = Cv.NormalizeFileType(command.FileName);
         if (fileType is null)
         {
@@ -95,8 +100,9 @@ public sealed class CvService : ICvService
         buffer.Position = 0;
         var text = await ExtractTextAsync(buffer, fileType, ct);
 
+        var now = _clock.GetUtcNow();
         var existing = await _cvs.ListByCandidateAsync(candidate.Id, ct);
-        var cv = Cv.Create(candidate.Id, command.Name, path, fileType, (int)buffer.Length, text, _clock.GetUtcNow());
+        var cv = Cv.Create(candidate.Id, command.Name, path, fileType, (int)buffer.Length, text, now, consentedAt: now);
         if (!existing.Any(c => c.IsDefault))
         {
             cv.MarkDefault();

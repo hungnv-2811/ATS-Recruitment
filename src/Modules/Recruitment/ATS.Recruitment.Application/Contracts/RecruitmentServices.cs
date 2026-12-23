@@ -43,8 +43,20 @@ public interface IApplicationService
 
     Task<Result<IReadOnlyList<ApplicationDto>>> ListMineAsync(Guid candidateUserId, CancellationToken ct = default);
 
-    /// <summary>Xep diem AI giam dan, don chua cham o cuoi (RB9).</summary>
-    Task<Result<IReadOnlyList<RankedApplicationDto>>> ListForJobAsync(Guid hrUserId, Guid jobId, string? status, CancellationToken ct = default);
+    /// <summary>
+    /// Xep theo BAC tang cham (AI truoc, roi Ngu nghia, Tu khoa), trong moi bac theo diem giam dan; don chua
+    /// cham o cuoi nhung van hien (QĐ-C2 y 5, RB9).
+    /// </summary>
+    Task<Result<PagedResult<RankedApplicationDto>>> ListForJobAsync(
+        Guid hrUserId,
+        Guid jobId,
+        string? status,
+        int page = 1,
+        int pageSize = 50,
+        CancellationToken ct = default);
+
+    /// <summary>Ung vien rut dong y giu ho so (FR-23); goi lai la vo hai.</summary>
+    Task<Result> WithdrawKeepConsentAsync(Guid candidateUserId, Guid applicationId, CancellationToken ct = default);
 
     Task<Result<ApplicationDetailDto>> GetDetailAsync(Guid callerUserId, Guid applicationId, CancellationToken ct = default);
 
@@ -52,6 +64,15 @@ public interface IApplicationService
 
     Task<Result> ChangeStatusAsync(Guid hrUserId, Guid applicationId, ChangeStatusRequest request, CancellationToken ct = default);
 }
+
+/// <summary>UC-13 — Worker goi hang ngay.</summary>
+public interface IRetentionService
+{
+    /// <summary>An danh moi ho so Tu choi da het thoi han. Chay lai khong lam gi them (idempotent).</summary>
+    Task<RetentionResult> AnonymizeExpiredAsync(CancellationToken ct = default);
+}
+
+public sealed record RetentionResult(int ApplicationCount, int CvCount);
 
 public interface IInterviewService
 {

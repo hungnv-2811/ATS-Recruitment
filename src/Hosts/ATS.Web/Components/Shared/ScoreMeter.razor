@@ -1,0 +1,35 @@
+@* Diem lon + thang 0-100. Vach moc chi hien khi co nguong khuyen nghi. Nguon diem luon di kem. *@
+
+<div class="meter-block">
+    <div class="fit-score">
+        <span class="big-score">@Score<small>/100</small></span>
+        <ScoreBadge Score="Score" AdapterUsed="@AdapterUsed" ScreeningStatus="@ScreeningStatus" ShowHint="true" SourceOnly="true" />
+    </div>
+    <div class="meter @ScoreBadge.CssClass(AdapterUsed)" role="img" aria-label="@Description">
+        <span class="meter-fill" style="width: @Math.Clamp(Score, 0, 100)%"></span>
+        @if (Threshold is { } threshold)
+        {
+            <span class="meter-mark" style="left: @threshold%"></span>
+        }
+    </div>
+    @if (Threshold is { } mark)
+    {
+        <div class="meter-scale" aria-hidden="true"><span style="left: @mark%">khuyến nghị từ @mark</span></div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Score { get; set; }
+
+    [Parameter]
+    public string? AdapterUsed { get; set; }
+
+    [Parameter]
+    public string? ScreeningStatus { get; set; }
+
+    [Parameter]
+    public int? Threshold { get; set; }
+
+    private string Description => Threshold is { } t ? $"{Score} trên 100, mức khuyến nghị {t}" : $"{Score} trên 100";
+}

@@ -15,4 +15,15 @@ internal sealed class NoScoreReader : IApplicationScoreReader
         IReadOnlyCollection<Guid> applicationIds,
         CancellationToken ct = default)
         => Task.FromResult<IReadOnlyDictionary<Guid, ApplicationAiScore>>(new Dictionary<Guid, ApplicationAiScore>());
+
+    public Task<IReadOnlyDictionary<Guid, ApplicationRankKey>> GetRankKeysAsync(
+        IReadOnlyCollection<Guid> applicationIds,
+        CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyDictionary<Guid, ApplicationRankKey>>(new Dictionary<Guid, ApplicationRankKey>());
+}
+
+/// <summary>Khong co AiScreening thi khong co nhat ky cham nao de an danh.</summary>
+internal sealed class NoOpScoringLogEraser : ICandidateScoringLogEraser
+{
+    public Task AnonymizeAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default) => Task.CompletedTask;
 }

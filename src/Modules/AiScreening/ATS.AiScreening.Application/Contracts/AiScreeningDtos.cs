@@ -120,3 +120,32 @@ public sealed record InterviewQuestionDto(string Category, string Question, stri
 }
 
 public sealed record SaveQuestionsRequest(IReadOnlyList<InterviewQuestionDto> Questions);
+
+/// <summary>Mot dong nhat ky cham (FR-19). <c>CvHash</c> la ma bam CV da an danh, rut gon 12 ky tu.</summary>
+/// <param name="Kind">"Preview" | "Batch" | "AutoOnApply".</param>
+/// <param name="PreviousScore">Diem chinh thuc cu ma lan cham nay thay; null neu khong thay diem nao.</param>
+public sealed record ScoringLogDto(
+    Guid Id,
+    DateTimeOffset CreatedAt,
+    string Kind,
+    Guid? ApplicationId,
+    string CvHash,
+    bool CacheHit,
+    string AdapterUsed,
+    string ModelVersion,
+    string PromptVersion,
+    int Score,
+    bool AppliedToApplication,
+    int? PreviousScore,
+    string? PreviousAdapterUsed)
+{
+    public static ScoringLogDto From(ScoringLogEntry e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        return new ScoringLogDto(
+            e.Id, e.CreatedAt, e.Kind.ToString(), e.ApplicationId, e.CvHash[..Math.Min(12, e.CvHash.Length)], e.CacheHit,
+            e.AdapterUsed, e.ModelVersion, e.PromptVersion, e.Score, e.AppliedToApplication, e.PreviousScore, e.PreviousAdapterUsed);
+    }
+}
+
+public sealed record ScoringLogPage(IReadOnlyList<ScoringLogDto> Items, int Total, int Page, int PageSize);

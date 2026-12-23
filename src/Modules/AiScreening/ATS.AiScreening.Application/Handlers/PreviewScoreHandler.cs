@@ -1,6 +1,8 @@
 using ATS.AiScreening.Application.Contracts;
 using ATS.AiScreening.Application.Ports;
 using ATS.AiScreening.Application.Scoring;
+using ATS.AiScreening.Domain;
+using ATS.AiScreening.Domain.Entities;
 using ATS.AiScreening.Domain.Ports;
 using ATS.SharedKernel;
 
@@ -14,6 +16,9 @@ namespace ATS.AiScreening.Application.Handlers;
 /// Tra cache truoc tru luot: xem lai diem cu bao nhieu lan cung khong ton tien, nen khong tinh (RB2).
 /// Tran thoi gian <c>Ai:PreviewTimeoutSeconds</c> nam trong AiScoringPipeline: qua tran thi tang
 /// Keyword tra diem, ung vien khong bao gio nhan loi timeout.
+///
+/// QĐ-D5: neu ung vien DA nop don bang chinh CV nay thi ket qua xem truoc cap nhat luon diem chinh thuc cua
+/// don (theo QĐ-C2) — ung vien va HR doc cung mot con so, khong phai doi HR chay lai lo.
 /// </remarks>
 public sealed class PreviewScoreHandler
 {
@@ -21,17 +26,26 @@ public sealed class PreviewScoreHandler
     private readonly IAnonymizer _anonymizer;
     private readonly CachedScoringService _scoring;
     private readonly IAiUsageQuota _quota;
+    private readonly IAiScoreRepository _scores;
+    private readonly IScoringLogRepository _log;
+    private readonly TimeProvider _clock;
 
     public PreviewScoreHandler(
         IRecruitmentReader recruitment,
         IAnonymizer anonymizer,
         CachedScoringService scoring,
-        IAiUsageQuota quota)
+        IAiUsageQuota quota,
+        IAiScoreRepository scores,
+        IScoringLogRepository log,
+        TimeProvider clock)
     {
         _recruitment = recruitment;
         _anonymizer = anonymizer;
         _scoring = scoring;
         _quota = quota;
+        _scores = scores;
+        _log = log;
+        _clock = clock;
     }
 
     public async Task<Result<ScorePreviewResponse>> HandleAsync(
@@ -76,6 +90,8 @@ public sealed class PreviewScoreHandler
             outcome = await _scoring.ScoreAndCacheAsync(key, anonymized, jd, ct).ConfigureAwait(false);
         }
 
+        await RecordAsync(candidateUserId, request, anonymized, jd, outcome, ct).ConfigureAwait(false);
+
         var status = await _quota.GetStatusAsync(candidateUserId, ct).ConfigureAwait(false);
         var result = outcome.Result;
 
@@ -88,5 +104,38 @@ public sealed class PreviewScoreHandler
             outcome.CacheHit,
             status.PreviewRemainingToday,
             FitGuidance.Evaluate(result.Score.Value, anonymized, jd));
+    }
+
+    private async Task RecordAsync(
+        Guid candidateUserId,
+        ScorePreviewRequest request,
+        AnonymizedCv cv,
+        JobRequirement jd,
+        ScoringOutcome outcome,
+        CancellationToken ct)
+    {
+        var now = _clock.GetUtcNow();
+        var entry = ScoringLogEntry.Create(
+            new ScoringContext(ScoringKind.Preview, candidateUserId, request.JobId, request.CvId, CachedScoringService.CvHash(cv)),
+            outcome.Result,
+            outcome.CacheHit,
+            outcome.ModelVersion,
+            outcome.PromptVersion,
+            now);
+
+        var applicationId = await _recruitment.FindApplicationIdAsync(request.JobId, request.CvId, ct).ConfigureAwait(false);
+        var score = applicationId is { } id
+            ? await _scores.GetByApplicationAsync(id, ct).ConfigureAwait(false) ?? AiScore.CreatePending(id, now)
+            : null;
+
+        if (score is not null && OfficialScore.Apply(score, outcome, CachedScoringService.InputHash(cv, jd), entry, now))
+        {
+            _log.Add(entry);
+            await _scores.UpsertAsync(score, ct).ConfigureAwait(false); // luu diem + nhat ky cung luc
+            return;
+        }
+
+        _log.Add(entry);
+        await _log.SaveAsync(ct).ConfigureAwait(false);
     }
 }
