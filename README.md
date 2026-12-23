@@ -129,11 +129,8 @@ ATS-Recruitment/
 
 | File | Nội dung |
 |---|---|
-| [`docs/README.md`](docs/README.md) | Bản đồ tài liệu theo 5 giai đoạn, thứ tự đọc |
-| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt: lý do tồn tại, sản phẩm có sẵn, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
-| [`docs/khao-sat-doi-thu-chi-tiet.md`](docs/khao-sat-doi-thu-chi-tiet.md) | Từng đối thủ: tính năng, nguồn, cách tự kiểm chứng |
-| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-24, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
-| [`docs/thiet-ke-base.md`](docs/thiet-ke-base.md) | Thiết kế base: công nghệ, sơ đồ, luồng chấm điểm cốt lõi |
+| [`docs/khao-sat.md`](docs/khao-sat.md) | Khảo sát bản chốt 19/12/2026: lý do tồn tại, 8 sản phẩm, công nghệ của họ, khác biệt, pháp lý, phiếu người dùng, nguồn |
+| [`docs/phan-tich.md`](docs/phan-tich.md) | Phân tích yêu cầu: tác nhân, FR-01…FR-28, use case, trạng thái, NFR-01…NFR-14 có tiêu chí đo, RB1–RB10, truy vết |
 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc: ràng buộc, 4 quyết định lớn (ADR-1…4), đánh đổi |
 | [`docs/use-cases.md`](docs/use-cases.md) | Tác nhân, use case, sơ đồ, trạng thái |
 | [`docs/wireframes.md`](docs/wireframes.md) | Bố cục & hành vi từng màn hình, bản đồ màn hình → tuần |
@@ -168,7 +165,7 @@ Cổng bị dự án khác chiếm thì đổi trong `docker/.env` (ví dụ `AP
 `docker-compose.yml`**. Xem [`CONTRIBUTING.md`](CONTRIBUTING.md) mục 7.
 
 Migration và dữ liệu demo tự chạy lúc API khởi động (`DB_AUTO_MIGRATE=true`,
-`DB_SEED_DEMO_DATA=true` trong `docker/.env`), nên sau `up -d` là có ngay 3 schema, 14 bảng và
+`DB_SEED_DEMO_DATA=true` trong `docker/.env`), nên sau `up -d` là có ngay 3 schema, 16 bảng và
 dữ liệu để demo — **không cần** `OPENAI_API_KEY`. Seed idempotent: khởi động lại không nhân đôi.
 
 ### Cho máy khác truy cập (Cloudflare Tunnel)

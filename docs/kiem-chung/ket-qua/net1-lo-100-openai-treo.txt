@@ -1,0 +1,16 @@
+== batch100 ==
+Lo 100 CV: HTTP 202, OpenAI treo.
+  t=    0s  Queued | 0 | 0 | 100
+  t=   39s  Running | 1 | 0 | 100
+  t=   66s  Running | 2 | 0 | 100
+  t=   98s  Running | 3 | 0 | 100
+  t=  126s  Running | 4 | 0 | 100
+  t=  158s  Running | 5 | 0 | 100
+  t=  185s  Running | 6 | 0 | 100
+  t=  218s  Done | 100 | 0 | 100
+   Scored/Keyword=100
+KET QUA: 100 CV trong 3.6 phut (nguong MT2: 30 phut)
+
+Ghi chu: do tu trang thai NGUOI (vua khoi dong lai Worker). 6 CV dau cho het tran 30 giay: 3 lan cho tang
+OpenAI, 3 lan cho tang Embedding, roi ngat mach ca hai va 94 CV con lai chay thang o tang Tu khoa.
+Neu mach da mo san tu lo truoc thi 100 CV xong trong 6 giay (da do), khong dung con so do de bao cao.

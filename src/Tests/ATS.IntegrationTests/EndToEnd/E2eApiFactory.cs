@@ -72,10 +72,11 @@ public sealed class E2eApiFactory : WebApplicationFactory<Program>
     {
         var queue = Services.GetRequiredService<IScreeningQueue>();
         var processed = 0;
-        while (await queue.DequeueAsync() is { } task)
+        while (await queue.ReceiveAsync() is { } delivery)
         {
             await using var scope = Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IProcessScreeningHandler>().HandleAsync(task);
+            await scope.ServiceProvider.GetRequiredService<IProcessScreeningHandler>().HandleAsync(delivery.Task);
+            await queue.AckAsync(delivery);
             processed++;
         }
 
@@ -158,6 +159,7 @@ public static class DocxBuilder
         file.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         form.Add(file, "file", "cv.docx");
         form.Add(new StringContent(name), "name");
+        form.Add(new StringContent("true"), "consent");
         return form;
     }
 }

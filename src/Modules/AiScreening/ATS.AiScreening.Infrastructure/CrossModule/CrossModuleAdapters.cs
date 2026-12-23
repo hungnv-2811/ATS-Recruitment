@@ -31,6 +31,9 @@ public sealed class RecruitmentReaderAdapter : IRecruitmentReader
         return cv is null ? null : Map(cv);
     }
 
+    public async Task<IReadOnlyList<CvInfo>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => [.. (await _queries.ListCvsOfCandidateAsync(candidateUserId, ct).ConfigureAwait(false)).Select(Map)];
+
     public async Task<ApplicationInfo?> GetApplicationAsync(Guid applicationId, CancellationToken ct = default)
     {
         var app = await _queries.GetApplicationAsync(applicationId, ct).ConfigureAwait(false);
@@ -39,6 +42,9 @@ public sealed class RecruitmentReaderAdapter : IRecruitmentReader
 
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
         => _queries.GetApplicationIdOfInterviewAsync(interviewId, ct);
+
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
+        => _queries.FindApplicationIdAsync(jobId, cvId, ct);
 
     public Task<IReadOnlyList<Guid>> ListApplicationIdsByJobAsync(Guid jobId, CancellationToken ct = default)
         => _queries.ListApplicationIdsByJobAsync(jobId, ct);
@@ -65,7 +71,13 @@ public sealed class EmptyRecruitmentQueries : IRecruitmentQueries
     public Task<CvSnapshot?> GetCvAsync(Guid cvId, CancellationToken ct = default)
         => Task.FromResult<CvSnapshot?>(null);
 
+    public Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<CvSnapshot>>([]);
+
     public Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default)
+        => Task.FromResult<Guid?>(null);
+
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
         => Task.FromResult<Guid?>(null);
 
     public Task<IReadOnlyList<Guid>> ListApplicationIdsByJobAsync(Guid jobId, CancellationToken ct = default)
@@ -140,4 +152,23 @@ public sealed class ApplicationScoreReader : IApplicationScoreReader
             r => r.ApplicationId,
             r => new ApplicationAiScore(r.Score, r.Summary, r.AdapterUsed, r.ScreeningStatus.ToString()));
     }
+
+    public async Task<IReadOnlyDictionary<Guid, ApplicationRankKey>> GetRankKeysAsync(
+        IReadOnlyCollection<Guid> applicationIds,
+        CancellationToken ct = default)
+    {
+        var rows = await _scores.ListKeysAsync(applicationIds, ct).ConfigureAwait(false);
+        return rows.ToDictionary(r => r.ApplicationId, r => new ApplicationRankKey(r.Score, ScoreTier.Rank(r.AdapterUsed)));
+    }
+}
+
+/// <summary>UC-12: Recruitment bao "ung vien nay xoa du lieu" → an danh nhat ky cham cua ho (QĐ-D6).</summary>
+public sealed class CandidateScoringLogEraser : ICandidateScoringLogEraser
+{
+    private readonly IScoringLogRepository _log;
+
+    public CandidateScoringLogEraser(IScoringLogRepository log) => _log = log;
+
+    public Task AnonymizeAsync(Guid candidateUserId, IReadOnlyCollection<Guid> cvIds, CancellationToken ct = default)
+        => _log.AnonymizeForCandidateAsync(candidateUserId, cvIds, ct);
 }

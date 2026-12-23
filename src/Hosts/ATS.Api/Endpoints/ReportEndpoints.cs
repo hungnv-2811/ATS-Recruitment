@@ -20,7 +20,20 @@ public static class ReportEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        group.MapGet("/preview-outcomes", GetPreviewOutcomesAsync)
+            .WithName("GetPreviewOutcomes")
+            .Produces<PreviewOutcomeDto>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         return app;
+    }
+
+    /// <summary>MT1 (FR-20): xem truoc diem dan toi nop / nop CV khac / khong nop. Pham vi nhu dashboard.</summary>
+    private static async Task<IResult> GetPreviewOutcomesAsync(HttpContext http, IPreviewOutcomeReport report, CancellationToken ct)
+    {
+        Guid? scope = http.User.GetRole() == Roles.Admin ? null : http.User.GetUserId();
+        return Results.Ok(await report.GetAsync(scope, ct).ConfigureAwait(false));
     }
 
     /// <summary>HR: chi tin cua minh. Admin: toan he thong (contracts.md 8.3).</summary>

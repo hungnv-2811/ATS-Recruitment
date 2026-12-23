@@ -34,6 +34,15 @@ jobs:
           --health-cmd "pg_isready -U ats"
           --health-interval 5s
           --health-retries 10
+      # Redis THAT cho Category=Redis: giao lai viec khi Worker chet (NFR-08).
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-retries 10
 
     steps:
       - name: Lấy mã nguồn
@@ -69,4 +78,5 @@ jobs:
       - name: Test
         env:
           ATS_TEST_POSTGRES: "Host=localhost;Port=5432;Username=ats;Password=ci_password;Database=postgres"
+          ATS_TEST_REDIS: "localhost:6379"
         run: dotnet test --no-build --configuration Release --verbosity normal

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ATS.AiScreening.Domain.Entities;
 using ATS.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,19 +13,20 @@ namespace ATS.AiScreening.Infrastructure.Persistence.Configurations;
 // KHONG co FK sang recruitment.applications/interviews trong code: AiScreening khong tham chieu entity
 // cua Recruitment; rang buoc do (neu muon) them o migration tich hop.
 
-internal static class StringListColumn
+internal static class JsonListColumn
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General) { Converters = { new JsonStringEnumConverter() } };
 
-    /// <summary>Danh sach chuoi (strengths/gaps) luu thanh JSON trong mot cot text — khop ERD (cot `text`).</summary>
-    public static PropertyBuilder<IReadOnlyList<string>> AsJsonText(this PropertyBuilder<IReadOnlyList<string>> property)
+    /// <summary>Danh sach (strengths, gaps, requirement_checks) luu thanh JSON trong mot cot text — khop ERD.</summary>
+    public static PropertyBuilder<IReadOnlyList<T>> AsJsonText<T>(this PropertyBuilder<IReadOnlyList<T>> property)
+        where T : notnull
         => property
             .HasConversion(
                 v => JsonSerializer.Serialize(v, Json),
-                s => (IReadOnlyList<string>)(JsonSerializer.Deserialize<string[]>(s, Json) ?? Array.Empty<string>()),
-                new ValueComparer<IReadOnlyList<string>>(
+                s => (IReadOnlyList<T>)(JsonSerializer.Deserialize<T[]>(s, Json) ?? Array.Empty<T>()),
+                new ValueComparer<IReadOnlyList<T>>(
                     (a, b) => (a == null && b == null) || (a != null && b != null && a.SequenceEqual(b)),
-                    v => v.Aggregate(17, (h, s) => HashCode.Combine(h, s.GetHashCode(StringComparison.Ordinal))),
+                    v => v.Aggregate(17, (h, s) => HashCode.Combine(h, s.GetHashCode())),
                     v => v.ToArray()))
             .IsRequired();
 }
@@ -40,14 +42,16 @@ internal sealed class AiScoreConfiguration : IEntityTypeConfiguration<AiScore>
         // Mot don toi da mot diem; INCLUDE de truy van xep hang chi doc index (database-design muc 4).
         builder.HasIndex(x => x.ApplicationId)
             .IsUnique()
-            .IncludeProperties(x => new { x.Score, x.ScreeningStatus });
+            .IncludeProperties(x => new { x.Score, x.ScreeningStatus, x.AdapterUsed });
 
         builder.Property(x => x.ScreeningStatus).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.AdapterUsed).HasMaxLength(20);
         builder.Property(x => x.ModelVersion).HasMaxLength(100);
         builder.Property(x => x.FailureReason).HasMaxLength(500);
+        builder.Property(x => x.InputHash).HasMaxLength(64);
         builder.Property(x => x.Strengths).AsJsonText();
         builder.Property(x => x.Gaps).AsJsonText();
+        builder.Property(x => x.RequirementChecks).AsJsonText();
 
         builder.HasOne<AiScoreCacheEntry>()
             .WithMany()
@@ -73,6 +77,7 @@ internal sealed class AiScoreCacheEntryConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.PromptVersion).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Strengths).AsJsonText();
         builder.Property(x => x.Gaps).AsJsonText();
+        builder.Property(x => x.RequirementChecks).AsJsonText();
     }
 }
 
@@ -90,6 +95,41 @@ internal sealed class ScreeningJobConfiguration : IEntityTypeConfiguration<Scree
 
         // "Lo moi nhat cua tin X" — UI noi lai thanh tien do.
         builder.HasIndex(x => new { x.JobId, x.StartedAt });
+    }
+}
+
+internal sealed class ScreeningJobItemConfiguration : IEntityTypeConfiguration<ScreeningJobItem>
+{
+    public void Configure(EntityTypeBuilder<ScreeningJobItem> builder)
+    {
+        builder.ToTable("screening_job_items", AtsDbContext.AiScreeningSchema);
+
+        // Dich cua INSERT ... ON CONFLICT: moi ho so dem mot lan trong mot lo (NFR-08).
+        builder.HasKey(x => new { x.ScreeningJobId, x.ApplicationId });
+        builder.HasOne<ScreeningJob>().WithMany().HasForeignKey(x => x.ScreeningJobId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ScoringLogEntryConfiguration : IEntityTypeConfiguration<ScoringLogEntry>
+{
+    public void Configure(EntityTypeBuilder<ScoringLogEntry> builder)
+    {
+        builder.ToTable("scoring_logs", AtsDbContext.AiScreeningSchema);
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+
+        builder.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.CvHash).HasMaxLength(64).IsRequired();
+        builder.Property(x => x.AdapterUsed).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.ModelVersion).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.PromptVersion).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.PreviousAdapterUsed).HasMaxLength(20);
+
+        // Nhat ky mot tin (HR xem), an danh theo ung vien (UC-12), truy nguoc diem cua mot don (NFR-12).
+        builder.HasIndex(x => new { x.JobId, x.CreatedAt });
+        builder.HasIndex(x => x.UserId);
+        builder.HasIndex(x => x.CvId);
+        builder.HasIndex(x => x.ApplicationId);
     }
 }
 

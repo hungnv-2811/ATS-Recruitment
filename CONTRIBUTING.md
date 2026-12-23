@@ -68,9 +68,9 @@ Xem `docs/code-review.md` cho checklist chi tiết.
 
 - Cần **ít nhất 1 approval** trước khi merge
 - CI phải xanh (build + test + ArchitectureTests)
-- PR đụng ArchitectureTests → **TV4** review bắt buộc
+- PR đụng ArchitectureTests → **TV2** review bắt buộc
 - PR đụng migration → **TV1** review bắt buộc
-- PR đụng port AI → **TV4** review bắt buộc
+- PR đụng port AI → báo cả nhóm, cần 1 người khác tác giả review
 
 ## 5. Cấu trúc thư mục
 
@@ -210,6 +210,6 @@ lúc chạy.
 
 - Blocker > 4 giờ → tag cả nhóm
 - Câu hỏi kiến trúc → TV1
-- Câu hỏi AI → TV4
+- Câu hỏi AI → cả nhóm
 - Câu hỏi API/nghiệp vụ → TV2
 - Câu hỏi UI → TV3

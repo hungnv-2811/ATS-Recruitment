@@ -22,6 +22,26 @@ public static class Labels
         _ => status ?? "—",
     };
 
+    /// <summary>Ly do tu choi, theo thu tu hien trong o chon cua HR.</summary>
+    public static readonly string[] RejectionReasons =
+        ["MissingSkills", "InsufficientExperience", "PositionFilled", "LocationOrSchedule", "Other"];
+
+    public static string RejectionReason(string? reason) => reason switch
+    {
+        "MissingSkills" => "Kỹ năng chưa khớp với yêu cầu",
+        "InsufficientExperience" => "Kinh nghiệm chưa đủ",
+        "PositionFilled" => "Vị trí đã tuyển đủ người",
+        "LocationOrSchedule" => "Địa điểm hoặc thời gian chưa phù hợp",
+        _ => "Không nêu lý do cụ thể",
+    };
+
+    public static string RequirementStatus(string? status) => status switch
+    {
+        "Met" => "Có trong CV",
+        "Unclear" => "Chưa rõ",
+        _ => "Chưa thấy trong CV",
+    };
+
     public static string JobStatus(string? status) => status switch
     {
         "Draft" => "Nháp",
@@ -77,6 +97,53 @@ public static class Labels
         "situational" => "Tình huống",
         _ => category ?? "Khác",
     };
+
+    public static string ScoringKind(string? kind) => kind switch
+    {
+        "Preview" => "Ứng viên xem trước",
+        "Batch" => "Sàng lọc lô",
+        "AutoOnApply" => "Tự chấm khi nộp",
+        _ => kind ?? "—",
+    };
+
+    /// <summary>
+    /// Tach yeu cau dang "Kỹ năng bắt buộc: C#, .NET. Ưu tiên: Git." thanh tung nhom co tieu de. Van tu do
+    /// (khong phai danh sach) tra ve rong de man hinh hien nguyen van.
+    /// </summary>
+    public static IReadOnlyList<(string Title, IReadOnlyList<string> Skills)> RequirementGroups(string? requirements)
+    {
+        var groups = new List<(string, IReadOnlyList<string>)>();
+        foreach (var part in (requirements ?? string.Empty).Split([". ", "\n"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var colon = part.IndexOf(':', StringComparison.Ordinal);
+            var skills = part[(colon + 1)..].TrimEnd('.')
+                .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (skills.Any(s => s.Length > 40))
+            {
+                return [];
+            }
+
+            groups.Add((colon < 0 ? string.Empty : part[..colon].Trim(), skills));
+        }
+
+        return groups;
+    }
+
+    /// <summary>Vai ky nang dau tien cua tin, cho the viec lam o man danh sach.</summary>
+    public static IReadOnlyList<string> SkillChips(string? requirements, int max)
+        => RequirementGroups(requirements).SelectMany(g => g.Skills).Take(max).ToList();
+
+    /// <summary>"Nguyen Van An" → "NA": chu dau cua ho va ten.</summary>
+    public static string Initials(string? name)
+    {
+        var parts = (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant(),
+        };
+    }
 
     public static string Role(string? role) => role switch
     {

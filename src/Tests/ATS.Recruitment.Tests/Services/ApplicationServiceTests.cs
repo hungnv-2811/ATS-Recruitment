@@ -110,12 +110,33 @@ public sealed class ApplicationServiceTests : IDisposable
         _app.Scores.Scores[ids[1]] = new ApplicationAiScore(40, "Thieu kinh nghiem", "Keyword", "Scored");
         _app.Scores.Scores[ids[2]] = new ApplicationAiScore(85, "Phu hop", "OpenAI", "Scored");
 
-        var ranked = (await _app.Service<IApplicationService>().ListForJobAsync(hr.UserId, job.Id, null)).Value;
+        var ranked = (await _app.Service<IApplicationService>().ListForJobAsync(hr.UserId, job.Id, null)).Value.Items;
 
         Assert.Equal(new[] { "Diem Cao", "Diem Thap", "Chua Cham" }, ranked.Select(r => r.CandidateName));
         Assert.Equal("OpenAI", ranked[0].AiAdapterUsed);
         Assert.Equal("Pending", ranked[2].ScreeningStatus);
         Assert.Null(ranked[2].AiScore);
+    }
+
+    [Fact]
+    public async Task Xep_hang_gom_theo_bac_tang_cham_truoc_roi_moi_toi_diem_va_co_phan_trang()
+    {
+        var hr = await _app.RegisterAsync("hr@example.com", "HR");
+        var job = await _app.CreateJobAsync(hr.UserId);
+        foreach (var (name, score, adapter) in new[] { ("Tu Khoa 90", 90, "Keyword"), ("AI 50", 50, "OpenAI"), ("Ngu Nghia 70", 70, "Embedding"), ("AI 60", 60, "OpenAI") })
+        {
+            var c = await _app.RegisterAsync($"{name.Replace(' ', '.')}@example.com", fullName: name);
+            var app = await _app.ApplyAsync(c.UserId, job.Id, (await _app.UploadCvAsync(c.UserId)).Id);
+            _app.Scores.Scores[app.Id] = new ApplicationAiScore(score, null, adapter, "Scored");
+        }
+
+        var service = _app.Service<IApplicationService>();
+        var first = (await service.ListForJobAsync(hr.UserId, job.Id, null, page: 1, pageSize: 3)).Value;
+        var second = (await service.ListForJobAsync(hr.UserId, job.Id, null, page: 2, pageSize: 3)).Value;
+
+        Assert.Equal(4, first.Total);
+        Assert.Equal(["AI 60", "AI 50", "Ngu Nghia 70"], first.Items.Select(r => r.CandidateName));
+        Assert.Equal(["Tu Khoa 90"], second.Items.Select(r => r.CandidateName));
     }
 
     [Fact]
@@ -144,6 +165,98 @@ public sealed class ApplicationServiceTests : IDisposable
         var saved = await _app.Db().Set<JobApplication>().SingleAsync();
         Assert.Equal(ApplicationStatus.Screening, saved.Status);
         Assert.Equal("CV tot", saved.HrNote);
+    }
+
+    [Fact]
+    public async Task Tu_choi_kem_ly_do_thi_gui_email_va_ung_vien_thay_ly_do()
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+        var before = _app.Email.Sent.Count;
+
+        var result = await _app.Service<IApplicationService>().ChangeStatusAsync(
+            hr, app.Id, new ChangeStatusRequest("Rejected", "ghi chu noi bo", "PositionFilled", NotifyCandidate: true));
+
+        Assert.True(result.IsSuccess);
+        var mail = Assert.Single(_app.Email.Sent.Skip(before));
+        Assert.Equal("c@example.com", mail.ToAddress);
+        Assert.Contains("vị trí đã tuyển đủ người", mail.PlainTextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("ghi chu noi bo", mail.HtmlBody + mail.PlainTextBody, StringComparison.Ordinal);
+        Assert.Equal("PositionFilled", Assert.Single((await _app.Service<IApplicationService>().ListMineAsync(candidate)).Value).RejectionReason);
+        Assert.NotNull((await _app.Service<IApplicationService>().GetDetailAsync(hr, app.Id)).Value.ResultEmailSentAt);
+        Assert.Null((await _app.Service<IApplicationService>().GetDetailAsync(candidate, app.Id)).Value.ResultEmailSentAt);
+
+        var again = await _app.Service<IApplicationService>().SendResultEmailAsync(hr, app.Id);
+        Assert.Equal("conflict", again.Error.Code);
+    }
+
+    [Fact]
+    public async Task Email_ket_qua_loi_thi_trang_thai_van_luu_va_gui_lai_duoc()
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+        _app.Email.Fail = true;
+
+        var changed = await _app.Service<IApplicationService>().ChangeStatusAsync(
+            hr, app.Id, new ChangeStatusRequest("Rejected", null, "Other", NotifyCandidate: true));
+        var failed = await _app.Service<IApplicationService>().SendResultEmailAsync(hr, app.Id);
+        _app.Email.Fail = false;
+        var resent = await _app.Service<IApplicationService>().SendResultEmailAsync(hr, app.Id);
+
+        Assert.True(changed.IsSuccess);
+        Assert.Equal("external_service", failed.Error.Code);
+        Assert.True(resent.IsSuccess);
+        Assert.DoesNotContain("Lý do", _app.Email.Sent[^1].PlainTextBody, StringComparison.Ordinal);
+        Assert.Equal(ApplicationStatus.Rejected, (await _app.Db().Set<JobApplication>().SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Khong_yeu_cau_thi_khong_gui_email_va_nguoi_khac_khong_gui_duoc()
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+        var before = _app.Email.Sent.Count;
+
+        var early = await _app.Service<IApplicationService>().SendResultEmailAsync(hr, app.Id);
+        await _app.Service<IApplicationService>().ChangeStatusAsync(hr, app.Id, new ChangeStatusRequest("Rejected", null));
+        var otherHr = await _app.RegisterAsync("hr-khac@example.com", "HR");
+        var stranger = await _app.Service<IApplicationService>().SendResultEmailAsync(otherHr.UserId, app.Id);
+
+        Assert.Equal("validation", early.Error.Code);
+        Assert.Equal("forbidden", stranger.Error.Code);
+        Assert.Equal(before, _app.Email.Sent.Count);
+    }
+
+    [Theory]
+    [InlineData("Rejected", "KhongCo")]
+    [InlineData("Rejected", "0")]
+    [InlineData("Screening", "Other")]
+    public async Task Ly_do_tu_choi_sai_thi_bao_loi_va_khong_doi_trang_thai(string status, string reason)
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+
+        var result = await _app.Service<IApplicationService>().ChangeStatusAsync(hr, app.Id, new ChangeStatusRequest(status, null, reason));
+
+        Assert.Equal("validation", result.Error.Code);
+        Assert.Equal(ApplicationStatus.Applied, (await _app.Db().Set<JobApplication>().SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task HR_mo_ho_so_thi_ung_vien_thay_da_xem_va_chi_ghi_lan_dau()
+    {
+        var (hr, candidate, job, cv) = await SetupAsync();
+        var app = await _app.ApplyAsync(candidate, job.Id, cv.Id);
+
+        await _app.Service<IApplicationService>().GetDetailAsync(candidate, app.Id);
+        Assert.Null(Assert.Single((await _app.Service<IApplicationService>().ListMineAsync(candidate)).Value).ViewedAt);
+
+        var first = _app.Clock.GetUtcNow();
+        await _app.Service<IApplicationService>().GetDetailAsync(hr, app.Id);
+        _app.Clock.Advance(TimeSpan.FromDays(1));
+        await _app.Service<IApplicationService>().GetDetailAsync(hr, app.Id);
+
+        Assert.Equal(first, Assert.Single((await _app.Service<IApplicationService>().ListMineAsync(candidate)).Value).ViewedAt);
     }
 
     [Fact]

@@ -14,13 +14,12 @@ thuộc một giai đoạn và phải truy ngược được về giai đoạn t
 
 | Giai đoạn | Tài liệu | Nội dung |
 |---|---|---|
-| Khảo sát | `khao-sat.md` | Lý do tồn tại, sản phẩm có sẵn, công nghệ họ dùng, điểm khác biệt, pháp lý, phiếu khảo sát |
-| | `khao-sat-doi-thu-chi-tiet.md` | Từng đối thủ: tính năng, nguồn, cách tự kiểm chứng |
-| Phân tích | `phan-tich.md` | Tác nhân, FR, NFR, RB, truy vết, QĐ-C1…C3, QĐ-D1…D8, việc còn mở §3.11 |
-| | `use-cases.md` | Đặc tả use case, chuỗi trạng thái |
-| | `ra-soat.md` | *Đã được thay thế*; giữ bảng chỗ code đang nợ |
-| Thiết kế | `thiet-ke-base.md` | Công nghệ và nguồn tham khảo, 5 sơ đồ, giải thích `ScoreCvService` |
-| | `architecture.md` | Kiến trúc, các ADR |
+| Khảo sát | `khao-sat.md` | Chương 2: lý do tồn tại, 8 sản phẩm có sẵn, công nghệ họ dùng, điểm khác biệt, pháp lý, phiếu khảo sát |
+| | `project-brief.md` | Bối cảnh, OKR, USP, phạm vi |
+| Phân tích | `phan-tich.md` | Chương 3: tác nhân, FR-01…FR-28, NFR-01…NFR-14, RB1–RB10, truy vết, QĐ-C1…C3, QĐ-D1…D8 |
+| | `use-cases.md` | Đặc tả UC-01…UC-13, hai chuỗi trạng thái |
+| | `ra-soat.md` | *Đã được thay thế*; giữ bảng chỗ code đang nợ S1–S9 |
+| Thiết kế | `architecture.md` | Kiến trúc, các ADR |
 | | `database-design.md` | Schema theo module |
 | | `contracts.md` | Hợp đồng API |
 | | `ai-integration.md` | Pipeline 3 tầng, prompt, ẩn danh |

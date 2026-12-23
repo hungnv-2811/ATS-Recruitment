@@ -39,6 +39,8 @@ namespace ATS.AiScreening.Infrastructure;
 /// <item><c>OpenAI:Model</c> (gpt-4o-mini), <c>OpenAI:EmbeddingModel</c> (text-embedding-3-small).</item>
 /// <item><c>Ai:PreviewLimitPerDay</c> (20), <c>Ai:BatchLimitPerDay</c> (5), <c>Ai:PreviewTimeoutSeconds</c> (30),
 /// <c>Ai:MaxApplicationsPerBatch</c> (500), <c>Ai:QuestionTimeoutSeconds</c> (45).</item>
+/// <item><c>Ai:BreakerFailures</c> (3), <c>Ai:BreakerOpenSeconds</c> (60): ngat mach khi OpenAI treo (NFR-07).</item>
+/// <item><c>Ai:QueueReclaimSeconds</c> (120): viec chua xac nhan qua lau hon muc nay thi giao lai (QĐ-D7).</item>
 /// <item><c>Redis:ConnectionString</c>: trong = hang doi trong bo nho (chi mot process).</item>
 /// </list>
 /// Khong dang ky gi mo socket luc khoi dong: Redis va OpenAI deu ket noi LUOI o lan goi dau.
@@ -119,7 +121,10 @@ public static class AiScreeningModule
                     aiTiers,
                     sp.GetRequiredService<KeywordScoringAdapter>(),
                     TimeSpan.FromSeconds(options.PreviewTimeoutSeconds),
-                    sp.GetRequiredService<ILogger<AiScoringPipeline>>());
+                    sp.GetRequiredService<ILogger<AiScoringPipeline>>(),
+                    Math.Max(1, configuration.GetValue("Ai:BreakerFailures", AiScoringPipeline.DefaultBreakerFailures)),
+                    TimeSpan.FromSeconds(Math.Max(1, configuration.GetValue("Ai:BreakerOpenSeconds", 60))),
+                    sp.GetRequiredService<TimeProvider>());
             });
 
             services.AddSingleton<IInterviewQuestionGenerator>(sp => new InterviewQuestionPipeline(
@@ -137,7 +142,10 @@ public static class AiScreeningModule
         }
         else
         {
-            services.AddSingleton<IScreeningQueue>(_ => new RedisScreeningQueue(redis));
+            var reclaimAfter = TimeSpan.FromSeconds(Math.Max(
+                options.PreviewTimeoutSeconds * 2,
+                configuration.GetValue("Ai:QueueReclaimSeconds", (int)RedisScreeningQueue.DefaultReclaimAfter.TotalSeconds)));
+            services.AddSingleton<IScreeningQueue>(_ => new RedisScreeningQueue(redis, reclaimAfter));
         }
 
         // --- Persistence (AtsDbContext do Composition Root dang ky qua AddAtsPersistence) ---
@@ -146,6 +154,7 @@ public static class AiScreeningModule
         services.AddScoped<IInterviewQuestionRepository, EfInterviewQuestionRepository>();
         services.AddScoped<IAiScoreCacheRepository, EfAiScoreCacheRepository>();
         services.AddScoped<IAiUsageQuota, EfAiUsageQuota>();
+        services.AddScoped<IScoringLogRepository, EfScoringLogRepository>();
 
         // --- Application ---
         services.AddScoped<CachedScoringService>();
@@ -165,6 +174,7 @@ public static class AiScreeningModule
         // AddScoped thuong (KHONG TryAdd): dang ky sau cung nen ghi de NoOp cua Recruitment.
         services.AddScoped<IApplicationScreeningTrigger, ScreeningTriggerAdapter>();
         services.AddScoped<IApplicationScoreReader, ApplicationScoreReader>();
+        services.AddScoped<ICandidateScoringLogEraser, CandidateScoringLogEraser>();
 
         return services;
     }

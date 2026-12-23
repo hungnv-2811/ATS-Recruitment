@@ -15,7 +15,7 @@ public sealed class Cv : Entity<Guid>
     {
     }
 
-    private Cv(Guid id, Guid candidateId, string name, string filePath, string fileType, int fileSize, string extractedText, DateTimeOffset uploadedAt)
+    private Cv(Guid id, Guid candidateId, string name, string filePath, string fileType, int fileSize, string extractedText, DateTimeOffset uploadedAt, DateTimeOffset? consentedAt)
         : base(id)
     {
         CandidateId = candidateId;
@@ -25,6 +25,7 @@ public sealed class Cv : Entity<Guid>
         FileSize = fileSize;
         ExtractedText = extractedText;
         UploadedAt = uploadedAt;
+        ConsentedAt = consentedAt;
     }
 
     public Guid CandidateId { get; private set; }
@@ -47,14 +48,17 @@ public sealed class Cv : Entity<Guid>
 
     public DateTimeOffset UploadedAt { get; private set; }
 
+    /// <summary>Luc ung vien dong y cho xu ly CV nay (FR-23). Null voi CV tai len truoc khi co buoc dong y.</summary>
+    public DateTimeOffset? ConsentedAt { get; private set; }
+
     public bool HasText => !string.IsNullOrWhiteSpace(ExtractedText);
 
-    public static Cv Create(Guid candidateId, string name, string filePath, string fileType, int fileSize, string? extractedText, DateTimeOffset now)
+    public static Cv Create(Guid candidateId, string name, string filePath, string fileType, int fileSize, string? extractedText, DateTimeOffset now, DateTimeOffset? consentedAt = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileType);
-        return new Cv(Guid.CreateVersion7(), candidateId, name.Trim(), filePath, fileType, fileSize, extractedText ?? string.Empty, now);
+        return new Cv(Guid.CreateVersion7(), candidateId, name.Trim(), filePath, fileType, fileSize, extractedText ?? string.Empty, now, consentedAt);
     }
 
     /// <summary>"cv.PDF" → "pdf"; null neu khong phai pdf/docx.</summary>

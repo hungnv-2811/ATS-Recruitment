@@ -58,7 +58,7 @@ public sealed class CvApi(ApiClient api)
 
     public Task<ApiResult<List<CvDto>>> ListAsync() => api.GetAsync<List<CvDto>>("api/me/cvs");
 
-    public async Task<ApiResult<CvDto>> UploadAsync(IBrowserFile file, string name, CancellationToken ct = default)
+    public async Task<ApiResult<CvDto>> UploadAsync(IBrowserFile file, string name, bool consent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(file);
 
@@ -68,6 +68,7 @@ public sealed class CvApi(ApiClient api)
             string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
         content.Add(stream, "file", file.Name);
         content.Add(new StringContent(name), "name");
+        content.Add(new StringContent(consent ? "true" : "false"), "consent");
 
         return await api.PostContentAsync<CvDto>("api/me/cvs", content, ct);
     }
@@ -118,22 +119,29 @@ public sealed class JobApi(ApiClient api)
 
 public sealed class ApplicationApi(ApiClient api)
 {
-    public Task<ApiResult<ApplicationDto>> ApplyAsync(Guid jobId, Guid cvId)
-        => api.PostAsync<ApplicationDto>("api/applications", new ApplyRequest(jobId, cvId));
+    public Task<ApiResult<ApplicationDto>> ApplyAsync(Guid jobId, Guid cvId, bool keepForFuture)
+        => api.PostAsync<ApplicationDto>("api/applications", new ApplyRequest(jobId, cvId, keepForFuture));
+
+    /// <summary>FR-23: rut dong y giu ho so 12 thang.</summary>
+    public Task<ApiResult> WithdrawKeepConsentAsync(Guid id) => api.DeleteAsync($"api/applications/{id}/keep-consent");
 
     public Task<ApiResult<List<ApplicationDto>>> ListMineAsync()
         => api.GetAsync<List<ApplicationDto>>("api/me/applications");
 
-    public Task<ApiResult<List<RankedApplicationDto>>> ListForJobAsync(Guid jobId, string? status)
-        => api.GetAsync<List<RankedApplicationDto>>(string.IsNullOrEmpty(status)
-            ? $"api/jobs/{jobId}/applications"
-            : $"api/jobs/{jobId}/applications?status={Uri.EscapeDataString(status)}");
+    public Task<ApiResult<PagedResult<RankedApplicationDto>>> ListForJobAsync(Guid jobId, string? status, int page, int pageSize)
+    {
+        var url = string.Create(CultureInfo.InvariantCulture, $"api/jobs/{jobId}/applications?page={page}&pageSize={pageSize}");
+        return api.GetAsync<PagedResult<RankedApplicationDto>>(
+            string.IsNullOrEmpty(status) ? url : $"{url}&status={Uri.EscapeDataString(status)}");
+    }
 
     public Task<ApiResult<ApplicationDetailDto>> GetAsync(Guid id)
         => api.GetAsync<ApplicationDetailDto>($"api/applications/{id}");
 
-    public Task<ApiResult> ChangeStatusAsync(Guid id, string status, string? note)
-        => api.PatchAsync($"api/applications/{id}/status", new ChangeStatusRequest(status, note));
+    public Task<ApiResult> ChangeStatusAsync(Guid id, ChangeStatusRequest request)
+        => api.PatchAsync($"api/applications/{id}/status", request);
+
+    public Task<ApiResult> SendResultEmailAsync(Guid id) => api.PostAsync($"api/applications/{id}/send-result", null);
 
     public Task<ApiResult<DownloadedFile>> DownloadCvAsync(Guid id)
         => api.DownloadAsync($"api/applications/{id}/cv-file");
@@ -173,6 +181,11 @@ public sealed class AiApi(ApiClient api)
     public Task<ApiResult<ScreeningJobDto>> GetLatestScreeningJobAsync(Guid jobId)
         => api.GetAsync<ScreeningJobDto>($"api/jobs/{jobId}/screening-jobs/latest");
 
+    /// <summary>FR-19: nhat ky moi lan cham cua mot tin (chi HR chu tin, Admin).</summary>
+    public Task<ApiResult<PagedResult<ScoringLogDto>>> GetScoringLogAsync(Guid jobId, int page, int pageSize)
+        => api.GetAsync<PagedResult<ScoringLogDto>>(string.Create(
+            CultureInfo.InvariantCulture, $"api/jobs/{jobId}/scoring-log?page={page}&pageSize={pageSize}"));
+
     public Task<ApiResult<AiScoreDto>> GetScoreAsync(Guid applicationId)
         => api.GetAsync<AiScoreDto>($"api/applications/{applicationId}/ai-score");
 
@@ -189,6 +202,9 @@ public sealed class AiApi(ApiClient api)
 public sealed class ReportApi(ApiClient api)
 {
     public Task<ApiResult<DashboardDto>> GetDashboardAsync() => api.GetAsync<DashboardDto>("api/reports/dashboard");
+
+    public Task<ApiResult<PreviewOutcomeDto>> GetPreviewOutcomesAsync()
+        => api.GetAsync<PreviewOutcomeDto>("api/reports/preview-outcomes");
 }
 
 public sealed class AdminApi(ApiClient api)

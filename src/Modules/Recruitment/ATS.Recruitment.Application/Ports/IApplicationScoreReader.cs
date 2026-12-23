@@ -15,7 +15,18 @@ public interface IApplicationScoreReader
     Task<IReadOnlyDictionary<Guid, ApplicationAiScore>> GetScoresAsync(
         IReadOnlyCollection<Guid> applicationIds,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Chi khoa xep hang cua cac don DA co diem — nhe, goi cho ca nghin don (NFR-09). Phan hien thi
+    /// (tom tat, nhan nguon) chi lay cho trang dang xem bang <see cref="GetScoresAsync"/>.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, ApplicationRankKey>> GetRankKeysAsync(
+        IReadOnlyCollection<Guid> applicationIds,
+        CancellationToken ct = default);
 }
+
+/// <param name="Tier">Bac cua tang cham, cao hon = tin cay hon. Diem khac bac KHONG so voi nhau (QĐ-C2 y 5).</param>
+public sealed record ApplicationRankKey(int Score, int Tier);
 
 /// <param name="Score">0–100, null khi chua cham hoac Failed.</param>
 /// <param name="AdapterUsed">"OpenAI" | "Embedding" | "Keyword" | "Fake" — BAT BUOC hien canh diem.</param>

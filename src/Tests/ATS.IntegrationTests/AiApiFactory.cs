@@ -153,6 +153,14 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
         }
     }
 
+    public Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_applications.Where(a => a.Value == (jobId, cvId)).Select(a => (Guid?)a.Key).FirstOrDefault());
+        }
+    }
+
     public Task<JobSnapshot?> GetJobAsync(Guid jobId, CancellationToken ct = default)
     {
         lock (_gate)
@@ -166,6 +174,14 @@ public sealed class StubRecruitmentQueries : IRecruitmentQueries
         lock (_gate)
         {
             return Task.FromResult(_cvs.GetValueOrDefault(cvId));
+        }
+    }
+
+    public Task<IReadOnlyList<CvSnapshot>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<CvSnapshot>>(_cvs.Values.Where(c => c.CandidateUserId == candidateUserId).ToArray());
         }
     }
 

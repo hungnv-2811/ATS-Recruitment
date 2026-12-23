@@ -111,8 +111,8 @@ public static class DatabaseSeeder
         foreach (var cv in d.Cvs)
         {
             await database.ExecuteSqlAsync($"""
-                INSERT INTO recruitment.cvs (id, candidate_id, name, file_path, file_type, file_size, extracted_text, is_default, uploaded_at)
-                VALUES ({cv.Id}, {cv.CandidateId}, {cv.Name}, {cv.FileName}, 'pdf', {cv.Pdf.Length}, {cv.Text}, {cv.IsDefault}, {d.Now.AddDays(-45)})
+                INSERT INTO recruitment.cvs (id, candidate_id, name, file_path, file_type, file_size, extracted_text, is_default, uploaded_at, consented_at)
+                VALUES ({cv.Id}, {cv.CandidateId}, {cv.Name}, {cv.FileName}, 'pdf', {cv.Pdf.Length}, {cv.Text}, {cv.IsDefault}, {d.Now.AddDays(-45)}, {d.Now.AddDays(-45)})
                 ON CONFLICT DO NOTHING
                 """, ct).ConfigureAwait(false);
         }
@@ -129,8 +129,8 @@ public static class DatabaseSeeder
         foreach (var a in d.Applications)
         {
             await database.ExecuteSqlAsync($"""
-                INSERT INTO recruitment.applications (id, job_id, candidate_id, cv_id, status, hr_note, applied_at, updated_at)
-                VALUES ({a.Id}, {a.JobId}, {a.CandidateId}, {a.CvId}, {a.Status}, {a.HrNote}, {a.AppliedAt}, {a.UpdatedAt})
+                INSERT INTO recruitment.applications (id, job_id, candidate_id, cv_id, status, hr_note, applied_at, updated_at, rejected_at)
+                VALUES ({a.Id}, {a.JobId}, {a.CandidateId}, {a.CvId}, {a.Status}, {a.HrNote}, {a.AppliedAt}, {a.UpdatedAt}, {(a.Status == "Rejected" ? a.UpdatedAt : (DateTimeOffset?)null)})
                 ON CONFLICT DO NOTHING
                 """, ct).ConfigureAwait(false);
         }

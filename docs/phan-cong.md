@@ -19,7 +19,7 @@
 | 11 | 30/11 – 06/12 | Khảo sát bổ sung | Khảo sát sản phẩm tương tự và công nghệ | Khảo sát pháp lý, soạn phiếu HR | Phân tích người dùng, soạn phiếu ứng viên |
 | 12 | 07/12 – 13/12 | Chức năng sau khảo sát | Đổi ngành nghề bằng cấu hình (Industry Pack) | Xoá tài khoản và dữ liệu cá nhân (UC-12) | Hướng dẫn đọc điểm, hoạt động gần nhất của ứng viên |
 | 13 | 14/12 – 20/12 | Phân tích và kiểm chứng | Yêu cầu FR/NFR, quyết định thiết kế, kế hoạch ưu tiên | Chống chèn lệnh vào prompt; thí nghiệm kiểm chứng | Bộ tài liệu UC-05, tiêu chí đánh giá code |
-| 14 | 21/12 – 27/12 | Hoàn thiện | Khảo sát đối thủ chi tiết, thiết kế nền, gộp tài liệu; review PR của Tuấn Anh *(chờ PR)* | Lý do từ chối và email, mốc đã xem, bảng từng yêu cầu, gợi ý CV khác (FR-25 đến FR-28) *(chờ PR)* | 13 mục ưu tiên, giao diện mới, chạy thử trên hệ thống thật |
+| 14 | 21/12 – 27/12 | Hoàn thiện | Khảo sát đối thủ chi tiết, thiết kế nền, gộp tài liệu; review PR của Tuấn Anh | Lý do từ chối và email, mốc đã xem, bảng từng yêu cầu, gợi ý CV khác (FR-25 đến FR-28) | 13 mục ưu tiên, giao diện mới, chạy thử trên hệ thống thật |
 | 15 | 28/12 – 03/01 | Đo đạc và báo cáo | Đo chống chèn lệnh và công bằng trên OpenAI thật (NFR-11, NFR-05) *(chưa làm)* | Tự soạn 50 mẫu CV để đo ẩn danh (NFR-04) *(chưa làm)* | Thu phiếu khảo sát người dùng, hoàn thiện báo cáo *(chưa làm)* |
 
 Việc không ghi chú là đã có trong `main`.

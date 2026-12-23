@@ -15,6 +15,7 @@ namespace ATS.AiScreening.Application.Handlers;
 /// <remarks>
 /// Khong bao gio nem loi ra ngoai vi ly do nghiep vu: mot CV hong khong duoc lam chet ca lo.
 /// Loi → AiScore <c>Failed</c> + <c>FailedCount++</c>. HR van chuyen trang thai don duoc (RB9).
+/// Hang doi giao it nhat mot lan nen viec co the DEN LAI: ho so da duoc dem trong lo thi bo qua.
 /// <see cref="ScreeningTask.ScreeningJobId"/> rong = cham le ngay sau khi nop don, khong co lo nao de cong.
 /// </remarks>
 public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
@@ -24,6 +25,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
     private readonly CachedScoringService _scoring;
     private readonly IAiScoreRepository _scores;
     private readonly IScreeningJobRepository _jobs;
+    private readonly IScoringLogRepository _log;
     private readonly TimeProvider _clock;
     private readonly ILogger<ProcessScreeningHandler> _logger;
 
@@ -33,6 +35,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         CachedScoringService scoring,
         IAiScoreRepository scores,
         IScreeningJobRepository jobs,
+        IScoringLogRepository log,
         TimeProvider clock,
         ILogger<ProcessScreeningHandler> logger)
     {
@@ -41,6 +44,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         _scoring = scoring;
         _scores = scores;
         _jobs = jobs;
+        _log = log;
         _clock = clock;
         _logger = logger;
     }
@@ -50,12 +54,19 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         ArgumentNullException.ThrowIfNull(task);
 
         var hasBatch = task.ScreeningJobId != Guid.Empty;
+        ScreeningJob? batch = null;
         if (hasBatch)
         {
-            var batch = await _jobs.GetByIdAsync(task.ScreeningJobId, ct).ConfigureAwait(false);
+            batch = await _jobs.GetByIdAsync(task.ScreeningJobId, ct).ConfigureAwait(false);
             if (batch is { Status: ScreeningJobStatus.Cancelled })
             {
                 LogSkippedCancelled(_logger, task.ApplicationId, task.ScreeningJobId);
+                return;
+            }
+
+            if (await _jobs.IsRecordedAsync(task.ScreeningJobId, task.ApplicationId, ct).ConfigureAwait(false))
+            {
+                LogSkippedDuplicate(_logger, task.ApplicationId, task.ScreeningJobId);
                 return;
             }
         }
@@ -68,7 +79,7 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         string? failure;
         try
         {
-            failure = await ScoreAsync(task.ApplicationId, score, ct).ConfigureAwait(false);
+            failure = await ScoreAsync(task, score, batch, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -87,18 +98,30 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
 
         if (hasBatch)
         {
-            await _jobs.UpdateProgressAsync(
-                task.ScreeningJobId,
-                done: failure is null ? 1 : 0,
-                failed: failure is null ? 0 : 1,
-                ct).ConfigureAwait(false);
+            await _jobs.RecordResultAsync(task.ScreeningJobId, task.ApplicationId, failure is null, ct).ConfigureAwait(false);
+        }
+    }
+
+    public async Task GiveUpAsync(ScreeningTask task, string reason, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+
+        var now = _clock.GetUtcNow();
+        var score = await _scores.GetByApplicationAsync(task.ApplicationId, ct).ConfigureAwait(false)
+                    ?? AiScore.CreatePending(task.ApplicationId, now);
+        score.MarkRetryFailed(reason, now);
+        await _scores.UpsertAsync(score, ct).ConfigureAwait(false);
+
+        if (task.ScreeningJobId != Guid.Empty)
+        {
+            await _jobs.RecordResultAsync(task.ScreeningJobId, task.ApplicationId, succeeded: false, ct).ConfigureAwait(false);
         }
     }
 
     /// <returns>null neu cham xong; nguoc lai ly do that bai (khong chua noi dung CV).</returns>
-    private async Task<string?> ScoreAsync(Guid applicationId, AiScore score, CancellationToken ct)
+    private async Task<string?> ScoreAsync(ScreeningTask task, AiScore score, ScreeningJob? batch, CancellationToken ct)
     {
-        var application = await _recruitment.GetApplicationAsync(applicationId, ct).ConfigureAwait(false);
+        var application = await _recruitment.GetApplicationAsync(task.ApplicationId, ct).ConfigureAwait(false);
         if (application is null)
         {
             return "Khong tim thay don ung tuyen.";
@@ -113,12 +136,32 @@ public sealed partial class ProcessScreeningHandler : IProcessScreeningHandler
         var jd = JobRequirementParser.Parse(application.Job);
         var outcome = await _scoring.ScoreAsync(anonymized, jd, ct).ConfigureAwait(false);
 
-        score.MarkScored(outcome.Result, outcome.ModelVersion, outcome.CacheId, _clock.GetUtcNow());
+        var now = _clock.GetUtcNow();
+        var entry = ScoringLogEntry.Create(
+            new ScoringContext(
+                batch is null ? ScoringKind.AutoOnApply : ScoringKind.Batch,
+                batch?.StartedByHrId,
+                application.Job.JobId,
+                application.Cv.CvId,
+                CachedScoringService.CvHash(anonymized),
+                task.ApplicationId,
+                batch?.Id),
+            outcome.Result,
+            outcome.CacheHit,
+            outcome.ModelVersion,
+            outcome.PromptVersion,
+            now);
+
+        OfficialScore.Apply(score, outcome, CachedScoringService.InputHash(anonymized, jd), entry, now);
+        _log.Add(entry); // luu cung transaction voi diem o UpsertAsync ngay sau day (NFR-12)
         return null;
     }
 
     [LoggerMessage(EventId = 4110, Level = LogLevel.Warning, Message = "Cham diem don {ApplicationId} that bai")]
     private static partial void LogScoringFailed(ILogger logger, Exception ex, Guid applicationId);
+
+    [LoggerMessage(EventId = 4112, Level = LogLevel.Information, Message = "Bo qua don {ApplicationId}: da duoc dem trong lo {ScreeningJobId} (viec giao lai)")]
+    private static partial void LogSkippedDuplicate(ILogger logger, Guid applicationId, Guid screeningJobId);
 
     [LoggerMessage(EventId = 4111, Level = LogLevel.Information, Message = "Bo qua don {ApplicationId}: lo {ScreeningJobId} da bi huy")]
     private static partial void LogSkippedCancelled(ILogger logger, Guid applicationId, Guid screeningJobId);

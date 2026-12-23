@@ -109,8 +109,11 @@ internal sealed class CvRepository : ICvRepository
     public Task<Cv?> GetByIdAsync(Guid id, CancellationToken ct = default)
         => _db.Set<Cv>().FirstOrDefaultAsync(c => c.Id == id, ct);
 
-    public async Task<IReadOnlyList<Cv>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
-        => await _db.Set<Cv>().AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(ct);
+    public async Task<IReadOnlyDictionary<Guid, string>> GetNamesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+        => await _db.Set<Cv>()
+            .Where(c => ids.Contains(c.Id))
+            .Select(c => new { c.Id, c.Name })
+            .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
 
     public async Task<IReadOnlyList<Cv>> ListByCandidateAsync(Guid candidateId, CancellationToken ct = default)
         => await _db.Set<Cv>()
@@ -140,7 +143,7 @@ internal sealed class ApplicationRepository : IApplicationRepository
     public async Task<IReadOnlyList<JobApplication>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
         => await _db.Set<JobApplication>().AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<JobApplication>> ListByJobAsync(Guid jobId, ApplicationStatus? status = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ApplicationKey>> ListKeysByJobAsync(Guid jobId, ApplicationStatus? status = null, CancellationToken ct = default)
     {
         var query = _db.Set<JobApplication>().AsNoTracking().Where(a => a.JobId == jobId);
         if (status is { } s)
@@ -148,8 +151,26 @@ internal sealed class ApplicationRepository : IApplicationRepository
             query = query.Where(a => a.Status == s);
         }
 
-        return await query.OrderBy(a => a.AppliedAt).ToListAsync(ct);
+        return await query.Select(a => new ApplicationKey(a.Id, a.AppliedAt)).ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<ApplicationRow>> GetRowsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+        => await (
+                from a in _db.Set<JobApplication>().AsNoTracking()
+                join c in _db.Set<Candidate>() on a.CandidateId equals c.Id
+                join v in _db.Set<Cv>() on a.CvId equals v.Id
+                where ids.Contains(a.Id)
+                select new ApplicationRow(a.Id, c.FullName, a.CvId, v.Name, a.Status, a.AppliedAt, a.AnonymizedAt != null))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<JobApplication>> ListRejectedBeforeAsync(DateTimeOffset rejectedBefore, CancellationToken ct = default)
+        => await _db.Set<JobApplication>()
+            .Where(a => a.Status == ApplicationStatus.Rejected && a.AnonymizedAt == null && a.RejectedAt <= rejectedBefore)
+            .OrderBy(a => a.RejectedAt)
+            .ToListAsync(ct);
+
+    public Task<bool> AnyActiveUsingCvAsync(Guid cvId, IReadOnlyCollection<Guid> excludedIds, CancellationToken ct = default)
+        => _db.Set<JobApplication>().AnyAsync(a => a.CvId == cvId && a.AnonymizedAt == null && !excludedIds.Contains(a.Id), ct);
 
     public async Task<IReadOnlyList<JobApplication>> ListByCandidateAsync(Guid candidateId, CancellationToken ct = default)
         => await _db.Set<JobApplication>().AsNoTracking()
@@ -197,6 +218,7 @@ internal sealed class InterviewRepository : IInterviewRepository
                 where j.HrOwnerId == hrOwnerId
                       && i.Status == InterviewStatus.Scheduled
                       && i.ScheduledAt >= since
+                      && a.AnonymizedAt == null
                 orderby i.ScheduledAt
                 select i)
             .ToListAsync(ct);
