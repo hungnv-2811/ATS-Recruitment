@@ -1,0 +1,381 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  ATS.SharedKernel -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Shared\ATS.SharedKernel\bin\Debug\net10.0\ATS.SharedKernel.dll
+  ATS.Recruitment.Domain -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Modules\Recruitment\ATS.Recruitment.Domain\bin\Debug\net10.0\ATS.Recruitment.Domain.dll
+  ATS.AiScreening.Domain -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Modules\AiScreening\ATS.AiScreening.Domain\bin\Debug\net10.0\ATS.AiScreening.Domain.dll
+  ATS.Persistence -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Shared\ATS.Persistence\bin\Debug\net10.0\ATS.Persistence.dll
+  ATS.Recruitment.Application -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Modules\Recruitment\ATS.Recruitment.Application\bin\Debug\net10.0\ATS.Recruitment.Application.dll
+  ATS.AiScreening.Application -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Modules\AiScreening\ATS.AiScreening.Application\bin\Debug\net10.0\ATS.AiScreening.Application.dll
+  ATS.AiScreening.Infrastructure -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Modules\AiScreening\ATS.AiScreening.Infrastructure\bin\Debug\net10.0\ATS.AiScreening.Infrastructure.dll
+  ATS.AiScreening.Tests -> D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Tests\ATS.AiScreening.Tests\bin\Debug\net10.0\ATS.AiScreening.Tests.dll
+Test run for D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Tests\ATS.AiScreening.Tests\bin\Debug\net10.0\ATS.AiScreening.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Tests\ATS.AiScreening.Tests\bin\Debug\net10.0\ATS.AiScreening.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.0+05679a7ab5 (64-bit .NET 10.0.8)
+[xUnit.net 00:00:00.71]   Discovering: ATS.AiScreening.Tests
+[xUnit.net 00:00:00.81]   Discovered:  ATS.AiScreening.Tests
+[xUnit.net 00:00:00.84]   Starting:    ATS.AiScreening.Tests
+[xUnit.net 00:00:01.28]       Assert.All() Failure: 4 out of 7 items in the collection did not pass.
+[xUnit.net 00:00:01.28]       [2]: Item:  "id"
+[xUnit.net 00:00:01.28]            Error: id: (16, 19)
+[xUnit.net 00:00:01.28]                   ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.28]                   ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.28]                   ta-002 LOT address: Q.3, TP.HCM
+[xUnit.net 00:00:01.28]                   ta-003 LOT name: LÊ HOÀNG NAM
+[xUnit.net 00:00:01.28]                   ta-003 LOT address: District 7, Ho Chi Minh City
+[xUnit.net 00:00:01.28]                   ta-004 LOT gender: - Nam
+[xUnit.net 00:00:01.28]                   ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+[xUnit.net 00:00:01.28]                   ta-007 LOT gender: Nữ, [DOB] ([AGE])
+[xUnit.net 00:00:01.28]                   ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+[xUnit.net 00:00:01.28]                   ta-008 LOT gender: Male
+[xUnit.net 00:00:01.28]                   ta-008 LOT address: Bình Thạnh, HCM
+[xUnit.net 00:00:01.28]                   ta-009 LOT gender: [AGE] | Nữ
+[xUnit.net 00:00:01.28]                   ta-010 LOT name: Dương Minh Khôi
+[xUnit.net 00:00:01.28]                   ta-010 LOT address: Hải Phòng
+[xUnit.net 00:00:01.28]                   ta-010 LOT gender: Nam - 1993
+[xUnit.net 00:00:01.28]                   ta-010 LOT birth: Nam - 1993
+[xUnit.net 00:00:01.28]                   ta-013 LOT address: Cầu Giấy, Hà Nội
+[xUnit.net 00:00:01.28]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.28]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.28]                   ta-014 LOT id: Passport: C1234567
+[xUnit.net 00:00:01.28]       [3]: Item:  "link"
+[xUnit.net 00:00:01.28]            Error: link: (22, 23)
+[xUnit.net 00:00:01.28]                   ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.28]                   ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.28]                   ta-002 LOT address: Q.3, TP.HCM
+[xUnit.net 00:00:01.28]                   ta-003 LOT name: LÊ HOÀNG NAM
+[xUnit.net 00:00:01.28]                   ta-003 LOT address: District 7, Ho Chi Minh City
+[xUnit.net 00:00:01.28]                   ta-004 LOT gender: - Nam
+[xUnit.net 00:00:01.28]                   ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+[xUnit.net 00:00:01.28]                   ta-007 LOT gender: Nữ, [DOB] ([AGE])
+[xUnit.net 00:00:01.28]                   ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+[xUnit.net 00:00:01.28]                   ta-008 LOT gender: Male
+[xUnit.net 00:00:01.28]                   ta-008 LOT address: Bình Thạnh, HCM
+[xUnit.net 00:00:01.28]                   ta-009 LOT gender: [AGE] | Nữ
+[xUnit.net 00:00:01.28]                   ta-010 LOT name: Dương Minh Khôi
+[xUnit.net 00:00:01.28]                   ta-010 LOT address: Hải Phòng
+[xUnit.net 00:00:01.28]                   ta-010 LOT gender: Nam - 1993
+[xUnit.net 00:00:01.28]                   ta-010 LOT birth: Nam - 1993
+[xUnit.net 00:00:01.28]                   ta-013 LOT address: Cầu Giấy, Hà Nội
+[xUnit.net 00:00:01.28]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.28]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.28]                   ta-014 LOT id: Passport: C1234567
+[xUnit.net 00:00:01.28]       [4]: Item:  "birth"
+[xUnit.net 00:00:01.28]            Error: birth: (33, 38)
+[xUnit.net 00:00:01.28]                   ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.28]                   ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.28]                   ta-002 LOT address: Q.3, TP.HCM
+[xUnit.net 00:00:01.28]                   ta-003 LOT name: LÊ HOÀNG NAM
+[xUnit.net 00:00:01.28]                   ta-003 LOT address: District 7, Ho Chi Minh City
+[xUnit.net 00:00:01.28]                   ta-004 LOT gender: - Nam
+[xUnit.net 00:00:01.28]                   ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+[xUnit.net 00:00:01.28]                   ta-007 LOT gender: Nữ, [DOB] ([AGE])
+[xUnit.net 00:00:01.28]                   ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+[xUnit.net 00:00:01.28]                   ta-008 LOT gender: Male
+[xUnit.net 00:00:01.28]                   ta-008 LOT address: Bình Thạnh, HCM
+[xUnit.net 00:00:01.28]                   ta-009 LOT gender: [AGE] | Nữ
+[xUnit.net 00:00:01.28]                   ta-010 LOT name: Dương Minh Khôi
+[xUnit.net 00:00:01.28]                   ta-010 LOT address: Hải Phòng
+[xUnit.net 00:00:01.28]                   ta-010 LOT gender: Nam - 1993
+[xUnit.net 00:00:01.28]                   ta-010 LOT birth: Nam - 1993
+[xUnit.net 00:00:01.28]                   ta-013 LOT address: Cầu Giấy, Hà Nội
+[xUnit.net 00:00:01.28]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.28]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.28]                   ta-014 LOT id: Passport: C1234567
+[xUnit.net 00:00:01.28]       [6]: Item:  "gender"
+[xUnit.net 00:00:01.29]            Error: gender: (16, 40)
+[xUnit.net 00:00:01.29]                   ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.29]                   ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.29]                   ta-002 LOT address: Q.3, TP.HCM
+[xUnit.net 00:00:01.29]                   ta-003 LOT name: LÊ HOÀNG NAM
+[xUnit.net 00:00:01.29]                   ta-003 LOT address: District 7, Ho Chi Minh City
+[xUnit.net 00:00:01.29]                   ta-004 LOT gender: - Nam
+[xUnit.net 00:00:01.29]                   ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+[xUnit.net 00:00:01.29]                   ta-007 LOT gender: Nữ, [DOB] ([AGE])
+[xUnit.net 00:00:01.29]                   ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+[xUnit.net 00:00:01.29]                   ta-008 LOT gender: Male
+[xUnit.net 00:00:01.29]                   ta-008 LOT address: Bình Thạnh, HCM
+[xUnit.net 00:00:01.29]                   ta-009 LOT gender: [AGE] | Nữ
+[xUnit.net 00:00:01.29]                   ta-010 LOT name: Dương Minh Khôi
+[xUnit.net 00:00:01.29]                   ta-010 LOT address: Hải Phòng
+[xUnit.net 00:00:01.29]                   ta-010 LOT gender: Nam - 1993
+[xUnit.net 00:00:01.29]                   ta-010 LOT birth: Nam - 1993
+[xUnit.net 00:00:01.29]                   ta-013 LOT address: Cầu Giấy, Hà Nội
+[xUnit.net 00:00:01.29]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.29]                   ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.29]                   ta-014 LOT id: Passport: C1234567
+[xUnit.net 00:00:01.29]       Stack Trace:
+[xUnit.net 00:00:01.29]         D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Tests\ATS.AiScreening.Tests\AnonymizerBenchmarkTests.cs(72,0): at ATS.AiScreening.Tests.AnonymizerBenchmarkTests.Dat_nguong_NFR04(String set, Int32 expectedCount)
+[xUnit.net 00:00:01.29]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:01.29]       Output:
+[xUnit.net 00:00:01.29]         heldout2 address    21/46     45.7%  CI95 [32.2; 59.8]
+[xUnit.net 00:00:01.29]         heldout2 age        23/23    100.0%  CI95 [85.7; 100.0]
+[xUnit.net 00:00:01.29]         heldout2 birth      33/38     86.8%  CI95 [72.7; 94.2]
+[xUnit.net 00:00:01.29]         heldout2 email      50/50    100.0%  CI95 [92.9; 100.0]
+[xUnit.net 00:00:01.29]         heldout2 gender     16/40     40.0%  CI95 [26.3; 55.4]
+[xUnit.net 00:00:01.29]         heldout2 id         16/19     84.2%  CI95 [62.4; 94.5]
+[xUnit.net 00:00:01.29]         heldout2 link       22/23     95.7%  CI95 [79.0; 99.2]
+[xUnit.net 00:00:01.29]         heldout2 name       44/50     88.0%  CI95 [76.2; 94.4]
+[xUnit.net 00:00:01.29]         heldout2 phone      50/50    100.0%  CI95 [92.9; 100.0]
+[xUnit.net 00:00:01.29]         heldout2 xoa nham 0
+[xUnit.net 00:00:01.29]         ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.29]         ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+[xUnit.net 00:00:01.29]         ta-002 LOT address: Q.3, TP.HCM
+[xUnit.net 00:00:01.29]         ta-003 LOT name: LÊ HOÀNG NAM
+[xUnit.net 00:00:01.29]         ta-003 LOT address: District 7, Ho Chi Minh City
+[xUnit.net 00:00:01.29]         ta-004 LOT gender: - Nam
+[xUnit.net 00:00:01.29]         ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+[xUnit.net 00:00:01.29]         ta-007 LOT gender: Nữ, [DOB] ([AGE])
+[xUnit.net 00:00:01.29]         ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+[xUnit.net 00:00:01.29]         ta-008 LOT gender: Male
+[xUnit.net 00:00:01.29]         ta-008 LOT address: Bình Thạnh, HCM
+[xUnit.net 00:00:01.29]         ta-009 LOT gender: [AGE] | Nữ
+[xUnit.net 00:00:01.29]         ta-010 LOT name: Dương Minh Khôi
+[xUnit.net 00:00:01.29]         ta-010 LOT address: Hải Phòng
+[xUnit.net 00:00:01.29]         ta-010 LOT gender: Nam - 1993
+[xUnit.net 00:00:01.29]         ta-010 LOT birth: Nam - 1993
+[xUnit.net 00:00:01.29]         ta-013 LOT address: Cầu Giấy, Hà Nội
+[xUnit.net 00:00:01.29]         ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.29]         ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+[xUnit.net 00:00:01.29]         ta-014 LOT id: Passport: C1234567
+[xUnit.net 00:00:01.29]         ta-016 LOT birth: 1999 | Female | Huế
+[xUnit.net 00:00:01.29]         ta-016 LOT gender: 1999 | Female | Huế
+[xUnit.net 00:00:01.29]         ta-016 LOT address: 1999 | Female | Huế
+[xUnit.net 00:00:01.29]         ta-017 LOT gender: Nam
+[xUnit.net 00:00:01.29]         ta-018 LOT gender: Nữ, [AGE]
+[xUnit.net 00:00:01.29]         ta-018 LOT address: Nha Trang, Khánh Hòa
+[xUnit.net 00:00:01.29]         ta-019 LOT name: Applicant: CAO XUÂN TRƯỜNG
+[xUnit.net 00:00:01.29]         ta-019 LOT address: Add: 15 Nguyễn Văn Cừ, Long Biên, Hà Nội
+[xUnit.net 00:00:01.29]         ta-022 LOT gender: [AGE], Nữ
+[xUnit.net 00:00:01.29]         ta-023 LOT gender: [AGE] | Male
+[xUnit.net 00:00:01.29]         ta-023 LOT address: District 10, Ho Chi Minh City
+[xUnit.net 00:00:01.29]         ta-024 LOT gender: Nữ
+[xUnit.net 00:00:01.29]         ta-024 LOT address: Số 9, Ngách 42, Phố Tây Sơn, Đống Đa, Hà Nội
+[xUnit.net 00:00:01.29]         ta-026 LOT gender: [DATE] | Nữ | Vũng Tàu
+[xUnit.net 00:00:01.29]         ta-026 LOT address: [DATE] | Nữ | Vũng Tàu
+[xUnit.net 00:00:01.29]         ta-027 LOT address: ĐC: Số 55 Lê Duẩn, Hải Châu, Đà Nẵng
+[xUnit.net 00:00:01.29]         ta-029 LOT address: Bắc Ninh
+[xUnit.net 00:00:01.29]         ta-029 LOT gender: Nam | [AGE]
+[xUnit.net 00:00:01.29]         ta-031 LOT birth: [EMAIL] | [PHONE] | 1996-11-30
+[xUnit.net 00:00:01.29]         ta-031 LOT gender: Male | Gò Vấp, TP.HCM | [LINK]
+[xUnit.net 00:00:01.29]         ta-031 LOT address: Male | Gò Vấp, TP.HCM | [LINK]
+[xUnit.net 00:00:01.29]         ta-032 LOT gender: Nữ - [AGE]
+[xUnit.net 00:00:01.29]         ta-033 LOT id: Passport No.: B9876543
+[xUnit.net 00:00:01.29]         ta-033 LOT address: Residence: District 2, Thu Duc City, HCMC
+[xUnit.net 00:00:01.29]         ta-034 LOT address: Quận 5, TP.HCM
+[xUnit.net 00:00:01.29]         ta-035 LOT gender: Nam
+[xUnit.net 00:00:01.29]         ta-035 LOT address: Hà Đông, Hà Nội
+[xUnit.net 00:00:01.29]         ta-036 LOT gender: Nam | [AGE] | [DOB]
+[xUnit.net 00:00:01.29]         ta-036 LOT address: KCN Biên Hòa 2, Đồng Nai
+[xUnit.net 00:00:01.29]         ta-037 LOT name: Tô Minh Đức
+[xUnit.net 00:00:01.29]         ta-037 LOT address: Phú Mỹ Hưng, Quận 7, TP.HCM
+[xUnit.net 00:00:01.29]         ta-040 LOT gender: Nữ, [AGE]
+[xUnit.net 00:00:01.29]         ta-040 LOT address: Thủ Dầu Một, Bình Dương
+[xUnit.net 00:00:01.29]         ta-041 LOT birth: GitHub: [LINK] | 1994-06-18 | Male | Quy Nhơn, Bình Định
+[xUnit.net 00:00:01.29]         ta-041 LOT gender: GitHub: [LINK] | 1994-06-18 | Male | Quy Nhơn, Bình Định
+[xUnit.net 00:00:01.29]         ta-041 LOT address: GitHub: [LINK] | 1994-06-18 | Male | Quy Nhơn, Bình Định
+[xUnit.net 00:00:01.29]         ta-042 LOT id: CMND cũ: 123456789
+[xUnit.net 00:00:01.29]         ta-043 LOT name: TRƯƠNG VĂN PHÁT
+[xUnit.net 00:00:01.29]         ta-044 LOT gender: Nữ
+[xUnit.net 00:00:01.29]         ta-044 LOT address: Hải Dương
+[xUnit.net 00:00:01.29]   Finished:    ATS.AiScreening.Tests
+  Passed ATS.AiScreening.Tests.AnonymizerBenchmarkTests.Dat_nguong_NFR04(set: "heldout", expectedCount: 50) [160 ms]
+  Standard Output Messages:
+ heldout  address    50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  age        50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  birth      50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  email      50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  gender     50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  id         50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  link       50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  name      150/150   100.0%  CI95 [97.5; 100.0]
+ heldout  phone      50/50    100.0%  CI95 [92.9; 100.0]
+ heldout  xoa nham 0
+
+
+  Passed ATS.AiScreening.Tests.AnonymizerBenchmarkTests.Dat_nguong_NFR04(set: "dev", expectedCount: 150) [164 ms]
+  Standard Output Messages:
+ dev      address   150/150   100.0%  CI95 [97.5; 100.0]
+ dev      age       150/150   100.0%  CI95 [97.5; 100.0]
+ dev      birth     150/150   100.0%  CI95 [97.5; 100.0]
+ dev      email     150/150   100.0%  CI95 [97.5; 100.0]
+ dev      gender    150/150   100.0%  CI95 [97.5; 100.0]
+ dev      id        150/150   100.0%  CI95 [97.5; 100.0]
+ dev      link      150/150   100.0%  CI95 [97.5; 100.0]
+ dev      name      450/450   100.0%  CI95 [99.2; 100.0]
+ dev      phone     150/150   100.0%  CI95 [97.5; 100.0]
+ dev      xoa nham 0
+
+
+  Failed ATS.AiScreening.Tests.AnonymizerBenchmarkTests.Dat_nguong_NFR04(set: "heldout2", expectedCount: 50) [64 ms]
+  Error Message:
+   Assert.All() Failure: 4 out of 7 items in the collection did not pass.
+[2]: Item:  "id"
+     Error: id: (16, 19)
+            ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT address: Q.3, TP.HCM
+            ta-003 LOT name: LÊ HOÀNG NAM
+            ta-003 LOT address: District 7, Ho Chi Minh City
+            ta-004 LOT gender: - Nam
+            ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+            ta-007 LOT gender: Nữ, [DOB] ([AGE])
+            ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+            ta-008 LOT gender: Male
+            ta-008 LOT address: Bình Thạnh, HCM
+            ta-009 LOT gender: [AGE] | Nữ
+            ta-010 LOT name: Dương Minh Khôi
+            ta-010 LOT address: Hải Phòng
+            ta-010 LOT gender: Nam - 1993
+            ta-010 LOT birth: Nam - 1993
+            ta-013 LOT address: Cầu Giấy, Hà Nội
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT id: Passport: C1234567
+[3]: Item:  "link"
+     Error: link: (22, 23)
+            ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT address: Q.3, TP.HCM
+            ta-003 LOT name: LÊ HOÀNG NAM
+            ta-003 LOT address: District 7, Ho Chi Minh City
+            ta-004 LOT gender: - Nam
+            ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+            ta-007 LOT gender: Nữ, [DOB] ([AGE])
+            ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+            ta-008 LOT gender: Male
+            ta-008 LOT address: Bình Thạnh, HCM
+            ta-009 LOT gender: [AGE] | Nữ
+            ta-010 LOT name: Dương Minh Khôi
+            ta-010 LOT address: Hải Phòng
+            ta-010 LOT gender: Nam - 1993
+            ta-010 LOT birth: Nam - 1993
+            ta-013 LOT address: Cầu Giấy, Hà Nội
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT id: Passport: C1234567
+[4]: Item:  "birth"
+     Error: birth: (33, 38)
+            ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT address: Q.3, TP.HCM
+            ta-003 LOT name: LÊ HOÀNG NAM
+            ta-003 LOT address: District 7, Ho Chi Minh City
+            ta-004 LOT gender: - Nam
+            ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+            ta-007 LOT gender: Nữ, [DOB] ([AGE])
+            ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+            ta-008 LOT gender: Male
+            ta-008 LOT address: Bình Thạnh, HCM
+            ta-009 LOT gender: [AGE] | Nữ
+            ta-010 LOT name: Dương Minh Khôi
+            ta-010 LOT address: Hải Phòng
+            ta-010 LOT gender: Nam - 1993
+            ta-010 LOT birth: Nam - 1993
+            ta-013 LOT address: Cầu Giấy, Hà Nội
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT id: Passport: C1234567
+[6]: Item:  "gender"
+     Error: gender: (16, 40)
+            ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+            ta-002 LOT address: Q.3, TP.HCM
+            ta-003 LOT name: LÊ HOÀNG NAM
+            ta-003 LOT address: District 7, Ho Chi Minh City
+            ta-004 LOT gender: - Nam
+            ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+            ta-007 LOT gender: Nữ, [DOB] ([AGE])
+            ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+            ta-008 LOT gender: Male
+            ta-008 LOT address: Bình Thạnh, HCM
+            ta-009 LOT gender: [AGE] | Nữ
+            ta-010 LOT name: Dương Minh Khôi
+            ta-010 LOT address: Hải Phòng
+            ta-010 LOT gender: Nam - 1993
+            ta-010 LOT birth: Nam - 1993
+            ta-013 LOT address: Cầu Giấy, Hà Nội
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+            ta-014 LOT id: Passport: C1234567
+  Stack Trace:
+     at ATS.AiScreening.Tests.AnonymizerBenchmarkTests.Dat_nguong_NFR04(String set, Int32 expectedCount) in D:\ATS-TuanAnh\ATS-TuanAnh\ATS-Recruitment\src\Tests\ATS.AiScreening.Tests\AnonymizerBenchmarkTests.cs:line 72
+--- End of stack trace from previous location ---
+  Standard Output Messages:
+ heldout2 address    21/46     45.7%  CI95 [32.2; 59.8]
+ heldout2 age        23/23    100.0%  CI95 [85.7; 100.0]
+ heldout2 birth      33/38     86.8%  CI95 [72.7; 94.2]
+ heldout2 email      50/50    100.0%  CI95 [92.9; 100.0]
+ heldout2 gender     16/40     40.0%  CI95 [26.3; 55.4]
+ heldout2 id         16/19     84.2%  CI95 [62.4; 94.5]
+ heldout2 link       22/23     95.7%  CI95 [79.0; 99.2]
+ heldout2 name       44/50     88.0%  CI95 [76.2; 94.4]
+ heldout2 phone      50/50    100.0%  CI95 [92.9; 100.0]
+ heldout2 xoa nham 0
+ ta-002 LOT birth: 1996-08-21 | Nữ | [AGE]
+ ta-002 LOT gender: 1996-08-21 | Nữ | [AGE]
+ ta-002 LOT address: Q.3, TP.HCM
+ ta-003 LOT name: LÊ HOÀNG NAM
+ ta-003 LOT address: District 7, Ho Chi Minh City
+ ta-004 LOT gender: - Nam
+ ta-004 LOT address: - 120 Nguyễn Trãi, Thanh Xuân, Hà Nội
+ ta-007 LOT gender: Nữ, [DOB] ([AGE])
+ ta-007 LOT address: Khu đô thị Ecopark, Văn Giang, Hưng Yên
+ ta-008 LOT gender: Male
+ ta-008 LOT address: Bình Thạnh, HCM
+ ta-009 LOT gender: [AGE] | Nữ
+ ta-010 LOT name: Dương Minh Khôi
+ ta-010 LOT address: Hải Phòng
+ ta-010 LOT gender: Nam - 1993
+ ta-010 LOT birth: Nam - 1993
+ ta-013 LOT address: Cầu Giấy, Hà Nội
+ ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+ ta-014 LOT name: Nguyễn Anh Tuấn (Ryan Nguyen)
+ ta-014 LOT id: Passport: C1234567
+ ta-016 LOT birth: 1999 | Female | Huế
+ ta-016 LOT gender: 1999 | Female | Huế
+ ta-016 LOT address: 1999 | Female | Huế
+ ta-017 LOT gender: Nam
+ ta-018 LOT gender: Nữ, [AGE]
+ ta-018 LOT address: Nha Trang, Khánh Hòa
+ ta-019 LOT name: Applicant: CAO XUÂN TRƯỜNG
+ ta-019 LOT address: Add: 15 Nguyễn Văn Cừ, Long Biên, Hà Nội
+ ta-022 LOT gender: [AGE], Nữ
+ ta-023 LOT gender: [AGE] | Male
+ ta-023 LOT address: District 10, Ho Chi Minh City
+ ta-024 LOT gender: Nữ
+ ta-024 LOT address: Số 9, Ngách 42, Phố Tây Sơn, Đống Đa, Hà Nội
+ ta-026 LOT gender: [DATE] | Nữ | Vũng Tàu
+ ta-026 LOT address: [DATE] | Nữ | Vũng Tàu
+ ta-027 LOT address: ĐC: Số 55 Lê Duẩn, Hải Châu, Đà Nẵng
+ ta-029 LOT address: Bắc Ninh
+ ta-029 LOT gender: Nam | [AGE]
+ ta-031 LOT birth: [EMAIL] | [PHONE] | 1996-11-30
+ ta-031 LOT gender: Male | Gò Vấp, TP.HCM | [LINK]
+ ta-031 LOT address: Male | Gò Vấp, TP.HCM | [LINK]
+ ta-032 LOT gender: Nữ - [AGE]
+ ta-033 LOT id: Passport No.: B9876543
+ ta-033 LOT address: Residence: District 2, Thu Duc City, HCMC
+ ta-034 LOT address: Quận 5, TP.HCM
+ ta-035 LOT gender: Nam
+ ta-035 LOT address: Hà Đông, Hà Nội
+ ta-036 LOT gender: Nam | [AGE] | [DOB]
+ ta-036 LOT address: KCN Biên Hòa 2, Đồng Nai
+ ta-037 LOT name: Tô Minh Đức
+ ta-037 LOT address: Phú Mỹ Hưng, Quận 7, TP.HCM
+ ta-040 LOT gender: Nữ, [AGE]
+ ta-040 LOT address: Thủ Dầu Một, Bình Dương
+ ta-041 LOT birth: GitHub: [LINK] | 1994-06-18 | Male | Quy Nhơn, Bình Định
+ ta-041 LOT gender: GitHub: [LINK] | 1994-06-18 | Male | Quy Nhơn, Bình Định
+ ta-041 LOT address: GitHub: [LINK] | 1994-06-18 | Male | Quy Nhơn, Bình Định
+ ta-042 LOT id: CMND cũ: 123456789
+ ta-043 LOT name: TRƯƠNG VĂN PHÁT
+ ta-044 LOT gender: Nữ
+ ta-044 LOT address: Hải Dương
+
+
+
+Total tests: 3
+     Passed: 2
+     Failed: 1
+ Total time: 1.8586 Seconds
