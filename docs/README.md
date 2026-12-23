@@ -1,14 +1,14 @@
 # Tài liệu dự án — đọc theo giai đoạn
 
 Dự án đi qua 5 giai đoạn: **Khảo sát → Phân tích → Thiết kế → Cài đặt, triển khai → Kiểm thử**. Mỗi tài liệu
-thuộc một giai đoạn và phải truy ngược được về giai đoạn trước (`khao-sat.md` §2.0).
+thuộc một giai đoạn và phải truy ngược được về giai đoạn trước.
 
 ## Thứ tự đọc cho người mới
 
 1. `khao-sat.md` — vì sao sản phẩm tồn tại, đối thủ, luật.
-2. `phan-tich.md` — yêu cầu FR/NFR, ràng buộc, các quyết định QĐ-C và QĐ-D.
+2. `phan-tich.md` — yêu cầu FR/NFR, ràng buộc, các quyết định QĐ-C và QĐ-D, việc còn nợ (§3.11).
 3. `use-cases.md` — từng use case theo bước.
-4. `tieu-chi-danh-gia-code.md` — dùng khi đọc code.
+4. `thiet-ke-base.md` — công nghệ, sơ đồ, luồng chấm điểm cốt lõi.
 
 ## Bản đồ tài liệu
 
@@ -25,9 +25,7 @@ thuộc một giai đoạn và phải truy ngược được về giai đoạn t
 | | `ai-integration.md` | Pipeline 3 tầng, prompt, ẩn danh |
 | | `wireframes.md` | Màn hình |
 | | `thiet-ke/uc05-xem-truoc-diem.md` | Bổ dọc UC-05 từ màn hình xuống DB |
-| | `tieu-chi-danh-gia-code.md` | Chấm code hiện có theo từng yêu cầu: Giữ / Sửa / Viết mới |
-| Cài đặt, triển khai | `ke-hoach-uu-tien.md` | Thứ tự làm phần còn nợ |
-| | `team-assignment.md`, `weekly-plan.md`, `worklog/` | Phân công, kế hoạch tuần, nhật ký |
+| Cài đặt, triển khai | `phan-cong.md` | 3 thành viên, việc từng tuần |
 | | `code-review.md` | Quy ước review |
 | Kiểm thử | `kiem-chung/` | Thí nghiệm phá để hiểu và báo cáo kiểm chứng |
 

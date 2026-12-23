@@ -1,6 +1,6 @@
 # Tích hợp AI
 
-> TV4 phụ trách. Cập nhật tuần 5–8.
+> Phần chung của cả nhóm. Cập nhật tuần 5–8.
 
 Hệ thống có **2 năng lực AI**, cả hai đứng sau Port (xem `architecture.md` ADR-3):
 

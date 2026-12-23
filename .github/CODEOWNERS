@@ -1,16 +1,13 @@
 # CODEOWNERS — tự động gán reviewer theo MODULE (không phải layer).
 #
 # GitHub đọc file này khi có PR: ai sở hữu file bị chạm sẽ được gán làm reviewer.
-# Xem CONTRIBUTING.md mục 4 và docs/team-assignment.md.
+# Xem CONTRIBUTING.md mục 4 và docs/phan-cong.md.
 #
-#   TV1 Hoạt      — Kiến trúc & Data                          @thoathoang019-arch
-#   TV2 Tuấn Anh  — Backend Business (Recruitment + Identity)  CHƯA CÓ USERNAME
-#   TV3 Hùng      — Frontend                                   @hungnv-2811
-#   TV4 Tiền      — AI & Test                                  CHƯA CÓ USERNAME
+#   TV1 Hoạt      — Dữ liệu, hạ tầng, Worker                  @thoathoang019-arch
+#   TV2 Tuấn Anh  — Nghiệp vụ, API (Recruitment + Identity)    @Porsona
+#   TV3 Hùng      — Giao diện                                  @hungnv-2811
 #
-# !!! Chưa có username GitHub của TV2 và TV4, nên phần của hai bạn tạm gán cho TV1.
-#     Dòng nào có ghi "# TV2" hoặc "# TV4" phía trên thì thay khi biết username.
-#     Không điền username đoán: tài khoản đó có thể là của người khác.
+#   Phần AI (module AiScreening) và kiểm thử chia cho cả ba.
 #
 # Quy tắc khớp: dòng SAU ghi đè dòng TRƯỚC.
 
@@ -18,43 +15,31 @@
 *                                       @thoathoang019-arch
 
 # ── Shared kernel: đụng chạm rộng → cả nhóm review ──────────────────────
-# TV2, TV4
-/src/Shared/                            @thoathoang019-arch @hungnv-2811
+/src/Shared/                            @thoathoang019-arch @hungnv-2811 @Porsona
 
 # ── Module Recruitment ──────────────────────────────────────────────────
-# TV2
-/src/Modules/Recruitment/               @thoathoang019-arch
+/src/Modules/Recruitment/               @Porsona
 
 # ── Module Identity ─────────────────────────────────────────────────────
-# TV2
-/src/Modules/Identity/                  @thoathoang019-arch
+/src/Modules/Identity/                  @Porsona
 
-# ── Module AiScreening — mọi PR ở đây phải có TV4 approve ───────────────
-# TV4
-/src/Modules/AiScreening/               @thoathoang019-arch
+# ── Module AiScreening — phần chung, cả ba cùng review ────────────────
+/src/Modules/AiScreening/               @thoathoang019-arch @Porsona @hungnv-2811
 
 # ── Hosts ───────────────────────────────────────────────────────────────
-# TV2
-/src/Hosts/ATS.Api/                     @thoathoang019-arch
+/src/Hosts/ATS.Api/                     @Porsona
 /src/Hosts/ATS.Api/Endpoints/ReportEndpoints.cs @thoathoang019-arch
-# TV4
-/src/Hosts/ATS.Api/Endpoints/AiScreeningEndpoints.cs @thoathoang019-arch
+/src/Hosts/ATS.Api/Endpoints/AiScreeningEndpoints.cs @Porsona
 # Ha tang dung chung (email, file, trich CV) nam trong Recruitment.Infrastructure nhung do TV1 giu.
-# TV2
 /src/Modules/Recruitment/ATS.Recruitment.Infrastructure/Shared/ @thoathoang019-arch
-# TV4
 /src/Hosts/ATS.Worker/                  @thoathoang019-arch
 /src/Hosts/ATS.Web/                     @hungnv-2811
 
 # ── Tests ───────────────────────────────────────────────────────────────
-# TV4
-/src/Tests/ATS.ArchitectureTests/       @thoathoang019-arch
-# TV4
-/src/Tests/ATS.AiScreening.Tests/       @thoathoang019-arch
-# TV2
-/src/Tests/ATS.Recruitment.Tests/       @thoathoang019-arch
-# TV4
-/src/Tests/ATS.IntegrationTests/        @thoathoang019-arch
+/src/Tests/ATS.ArchitectureTests/       @Porsona
+/src/Tests/ATS.AiScreening.Tests/       @thoathoang019-arch @Porsona @hungnv-2811
+/src/Tests/ATS.Recruitment.Tests/       @Porsona
+/src/Tests/ATS.IntegrationTests/        @Porsona @hungnv-2811
 
 # ── Hạ tầng ─────────────────────────────────────────────────────────────
 /docker/                                @thoathoang019-arch
@@ -63,24 +48,20 @@
 # Hai file props này chi phối CẢ 18 project: đổi một dòng là cả solution đổi theo.
 # dotnet-tools.json ghim version dotnet-ef — lệch version là migration của người này
 # không chạy được trên máy người kia.
-# TV4
 /Directory.Build.props                  @thoathoang019-arch
-# TV4
 /Directory.Packages.props               @thoathoang019-arch
 /dotnet-tools.json                      @thoathoang019-arch
 
 # ── Tài liệu ────────────────────────────────────────────────────────────
 /docs/architecture.md                   @thoathoang019-arch
 /docs/database-design.md                @thoathoang019-arch
-# TV2
-/docs/contracts.md                      @thoathoang019-arch
-# TV2
-/docs/use-cases.md                      @thoathoang019-arch
+/docs/contracts.md                      @Porsona
+/docs/use-cases.md                      @Porsona
 /docs/wireframes.md                     @hungnv-2811
-# TV4
-/docs/ai-integration.md                 @thoathoang019-arch
-/docs/weekly-plan.md                    @thoathoang019-arch
-/docs/team-assignment.md                @thoathoang019-arch
-# TV4
+/docs/ai-integration.md                 @hungnv-2811
+/docs/khao-sat.md                       @thoathoang019-arch
+/docs/khao-sat-doi-thu-chi-tiet.md      @thoathoang019-arch
+/docs/phan-tich.md                      @thoathoang019-arch
+/docs/thiet-ke-base.md                  @thoathoang019-arch
+/docs/phan-cong.md                      @thoathoang019-arch
 /docs/code-review.md                    @thoathoang019-arch
-/docs/worklog/                          @thoathoang019-arch

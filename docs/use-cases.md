@@ -28,7 +28,7 @@
   ├── Xem danh sách tin tuyển dụng
   │     └── Tìm kiếm, lọc theo vị trí / kỹ năng
   ├── Xem chi tiết tin
-  ├── Ứng tuyển: chọn 1 trong các CV → nộp
+  ├── ⭐ Ứng tuyển: chọn 1 trong các CV → nộp
   │     └── AI chấm % phù hợp trước khi nộp (xem để cân nhắc) — UC-05
   ├── Xem lịch sử ứng tuyển
   │     └── Xem trạng thái, ngày HR đã xem hồ sơ, lý do nếu bị từ chối (UC-14)

@@ -1,9 +1,10 @@
 # Rà soát: mục tiêu ↔ code — giữ hay sửa
 
-> **Đã được thay thế (20/12/2026).** Bốn câu Q1–Q4 ở mục 4 đã chốt ở `khao-sat.md` §2.2
-> (Q1 = a cả hai phía, Q2 = a theo hệ thống, Q3 = a nhật ký xem trước điểm) và `phan-tich.md` §3.9,
-> §3.10. File này giữ lại để tra bảng **S1–S9** (chỗ code đang nợ); mục 4 không còn mở.
-
+> **SUPERSEDED (20/12/2026)** — bốn câu hỏi Q1–Q4 ở mục 4 đã được chốt ở `khao-sat.md` §2.2
+> (Q1=a cả hai phía, Q2=a theo hệ thống, Q3=a nhật ký xem trước điểm) và `phan-tich.md` §3.9,
+> §3.10. File này giữ lại để tra lịch sử rà soát mã **S1–S9** (các chỗ code đang nợ); phần
+> "4 quyết định nhóm phải chốt" không còn mở.
+>
 > Bản 1 · 19/12/2026 · Nhóm 3. Đối chiếu `docs/project-brief.md` (mục tiêu, OKR, USP), `docs/use-cases.md`
 > với code trên nhánh `main` và kết quả `docs/kiem-chung/`. Mỗi dòng phải có bằng chứng; "trông ổn" không tính.
 
@@ -49,7 +50,7 @@ Mục tiêu đo được giữ nguyên 4 OKR của brief, nhưng **OKR 1 và OKR
 | S6 | Nhồi 1 dòng kỹ năng: điểm 67 → 100, không cảnh báo | TN-AI2 | P3 | Tín hiệu "kỹ năng không có ngữ cảnh" |
 | S7 | **OKR 1 không đo được**: không có log nào nối "preview tin X" với "có nộp tin X không" | đọc schema: `ai_usage_quotas` chỉ đếm theo ngày | P2 | Bảng `preview_events(user, job, score, at)` hoặc đổi OKR (quyết định Q3). **Đã sửa** (FR-19, FR-20) |
 | S8 | **OKR 4 chưa đạt được**: Industry Pack chọn theo cả hệ thống (`Ai:Industry`), không theo tin | `AiScreeningModule.cs:65` | P2 | Tuỳ quyết định Q2 |
-| S9 | CODEOWNERS dùng username giả → GitHub bỏ qua cả file | `.github/CODEOWNERS` | P3 | Điền username thật. **Một phần**: còn thiếu TV2, TV4 |
+| S9 | CODEOWNERS dùng username giả → GitHub bỏ qua cả file | `.github/CODEOWNERS` | P3 | Điền username thật. **Đã sửa** cho cả 3 thành viên |
 
 ## 4. Bốn quyết định nhóm phải chốt (chưa chốt thì chưa sửa S7, S8)
 

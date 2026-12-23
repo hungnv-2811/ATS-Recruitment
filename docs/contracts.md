@@ -527,7 +527,7 @@ không trích được chữ.
   sang `Rejected`; không nhảy cóc. Hẹn phỏng vấn tự đưa đơn `Applied`/`Screening` sang `Interview`.
 - Email mời phỏng vấn gửi **sau** khi lưu, **ngoài** transaction; lỗi SMTP → `EmailSent=false`, vẫn `201`.
 
-**AI — TV4**
+**AI**
 
 | Method | Route | Quyền | Request → Response |
 |---|---|---|---|
@@ -564,7 +564,7 @@ không trích được chữ.
 ### 8.4. Ghi chú hiện thực Identity + Recruitment (TV2, tuần 3–8)
 
 Route và **tên trường DTO ở 8.3 giữ nguyên**. Những chỗ dưới đây là phần 8.3 chưa nói rõ, hoặc
-lệch so với phác thảo ở mục 2.1/2.3 — đã ghi lại để người review và TV3/TV4 không phải đoán.
+lệch so với phác thảo ở mục 2.1/2.3 — đã ghi lại để người review và TV3 không phải đoán.
 
 **Port (lệch so với mục 2.1 / 2.3)**
 
