@@ -4,6 +4,7 @@ using System.Text.Json;
 using ATS.AiScreening.Application.Abstractions;
 using ATS.AiScreening.Domain.Ports;
 using ATS.Persistence;
+using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 using ATS.Recruitment.Infrastructure.Shared;
 using ATS.SharedKernel.Ports;
@@ -72,11 +73,10 @@ public sealed class E2eApiFactory : WebApplicationFactory<Program>
     {
         var queue = Services.GetRequiredService<IScreeningQueue>();
         var processed = 0;
-        while (await queue.ReceiveAsync() is { } delivery)
+        while (await queue.DequeueAsync() is { } task)
         {
             await using var scope = Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IProcessScreeningHandler>().HandleAsync(delivery.Task);
-            await queue.AckAsync(delivery);
+            await scope.ServiceProvider.GetRequiredService<IProcessScreeningHandler>().HandleAsync(task);
             processed++;
         }
 
@@ -159,7 +159,7 @@ public static class DocxBuilder
         file.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         form.Add(file, "file", "cv.docx");
         form.Add(new StringContent(name), "name");
-        form.Add(new StringContent("true"), "consent");
+        form.Add(new StringContent(ConsentNotice.CvProcessingVersion), "consentVersion");
         return form;
     }
 }

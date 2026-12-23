@@ -59,7 +59,7 @@ public sealed class PromptInjectionTests
     [Fact]
     public void Doi_prompt_thi_doi_phien_ban_de_cache_cu_het_hieu_luc()
     {
-        Assert.Equal("scoring-v3", Prompts.ScoringVersion);
+        Assert.Equal("scoring-v2", Prompts.ScoringVersion);
         Assert.Equal("questions-v2", Prompts.QuestionsVersion);
     }
 

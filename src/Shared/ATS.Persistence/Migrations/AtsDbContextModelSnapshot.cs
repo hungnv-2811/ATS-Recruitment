@@ -51,11 +51,6 @@ namespace ATS.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("gaps");
 
-                    b.Property<string>("InputHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("input_hash");
-
                     b.Property<bool>("IsHumanReviewed")
                         .HasColumnType("boolean")
                         .HasColumnName("is_human_reviewed");
@@ -64,11 +59,6 @@ namespace ATS.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("model_version");
-
-                    b.Property<string>("RequirementChecks")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("requirement_checks");
 
                     b.Property<int?>("Score")
                         .HasColumnType("integer")
@@ -104,7 +94,7 @@ namespace ATS.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_ai_scores_application_id");
 
-                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("ApplicationId"), new[] { "Score", "ScreeningStatus", "AdapterUsed" });
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("ApplicationId"), new[] { "Score", "ScreeningStatus" });
 
                     b.HasIndex("CacheId")
                         .HasDatabaseName("ix_ai_scores_cache_id");
@@ -158,11 +148,6 @@ namespace ATS.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("prompt_version");
-
-                    b.Property<string>("RequirementChecks")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("requirement_checks");
 
                     b.Property<int>("Score")
                         .HasColumnType("integer")
@@ -288,10 +273,6 @@ namespace ATS.Persistence.Migrations
                     b.Property<Guid?>("ApplicationId")
                         .HasColumnType("uuid")
                         .HasColumnName("application_id");
-
-                    b.Property<bool>("AppliedToApplication")
-                        .HasColumnType("boolean")
-                        .HasColumnName("applied_to_application");
 
                     b.Property<bool>("CacheHit")
                         .HasColumnType("boolean")
@@ -421,30 +402,6 @@ namespace ATS.Persistence.Migrations
                     b.ToTable("screening_jobs", "aiscreening");
                 });
 
-            modelBuilder.Entity("ATS.AiScreening.Domain.Entities.ScreeningJobItem", b =>
-                {
-                    b.Property<Guid>("ScreeningJobId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("screening_job_id");
-
-                    b.Property<Guid>("ApplicationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("application_id");
-
-                    b.Property<DateTimeOffset>("RecordedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("recorded_at");
-
-                    b.Property<bool>("Succeeded")
-                        .HasColumnType("boolean")
-                        .HasColumnName("succeeded");
-
-                    b.HasKey("ScreeningJobId", "ApplicationId")
-                        .HasName("pk_screening_job_items");
-
-                    b.ToTable("screening_job_items", "aiscreening");
-                });
-
             modelBuilder.Entity("ATS.Identity.Domain.PasswordResetToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -564,10 +521,6 @@ namespace ATS.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cv_id");
 
-                    b.Property<DateTimeOffset?>("FirstViewedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("first_viewed_at");
-
                     b.Property<string>("HrNote")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -581,6 +534,11 @@ namespace ATS.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("keep_consent_at");
 
+                    b.Property<string>("KeepConsentVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("keep_consent_version");
+
                     b.Property<DateTimeOffset?>("KeepConsentWithdrawnAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("keep_consent_withdrawn_at");
@@ -588,15 +546,6 @@ namespace ATS.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RejectedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rejected_at");
-
-                    b.Property<string>("RejectionReason")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("rejection_reason");
-
-                    b.Property<DateTimeOffset?>("ResultEmailSentAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("result_email_sent_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -616,10 +565,6 @@ namespace ATS.Persistence.Migrations
 
                     b.HasIndex("CvId")
                         .HasDatabaseName("ix_applications_cv_id");
-
-                    b.HasIndex("RejectedAt")
-                        .HasDatabaseName("ix_applications_rejected_at")
-                        .HasFilter("rejected_at IS NOT NULL AND anonymized_at IS NULL");
 
                     b.HasIndex("JobId", "CandidateId")
                         .IsUnique()
@@ -680,6 +625,11 @@ namespace ATS.Persistence.Migrations
                     b.Property<Guid>("CandidateId")
                         .HasColumnType("uuid")
                         .HasColumnName("candidate_id");
+
+                    b.Property<string>("ConsentVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("consent_version");
 
                     b.Property<DateTimeOffset?>("ConsentedAt")
                         .HasColumnType("timestamp with time zone")
@@ -771,6 +721,29 @@ namespace ATS.Persistence.Migrations
                         .HasDatabaseName("ix_evaluations_interview_id");
 
                     b.ToTable("evaluations", "recruitment");
+                });
+
+            modelBuilder.Entity("ATS.Recruitment.Domain.FollowedHr", b =>
+                {
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<Guid>("HrProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hr_profile_id");
+
+                    b.Property<DateTimeOffset>("FollowedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("followed_at");
+
+                    b.HasKey("CandidateId", "HrProfileId")
+                        .HasName("pk_followed_hrs");
+
+                    b.HasIndex("HrProfileId")
+                        .HasDatabaseName("ix_followed_hrs_hr_profile_id");
+
+                    b.ToTable("followed_hrs", "recruitment");
                 });
 
             modelBuilder.Entity("ATS.Recruitment.Domain.HrProfile", b =>
@@ -868,6 +841,10 @@ namespace ATS.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Benefits")
+                        .HasColumnType("text")
+                        .HasColumnName("benefits");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -875,6 +852,10 @@ namespace ATS.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("Deadline")
+                        .HasColumnType("date")
+                        .HasColumnName("deadline");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -890,6 +871,11 @@ namespace ATS.Persistence.Migrations
                     b.Property<Guid>("HrOwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("hr_owner_id");
+
+                    b.Property<string>("ImagePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_path");
 
                     b.Property<string>("Location")
                         .IsRequired()
@@ -930,6 +916,29 @@ namespace ATS.Persistence.Migrations
                     b.ToTable("jobs", "recruitment");
                 });
 
+            modelBuilder.Entity("ATS.Recruitment.Domain.SavedJob", b =>
+                {
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("CandidateId", "JobId")
+                        .HasName("pk_saved_jobs");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_saved_jobs_job_id");
+
+                    b.ToTable("saved_jobs", "recruitment");
+                });
+
             modelBuilder.Entity("ATS.AiScreening.Domain.Entities.AiScore", b =>
                 {
                     b.HasOne("ATS.AiScreening.Domain.Entities.AiScoreCacheEntry", null)
@@ -937,16 +946,6 @@ namespace ATS.Persistence.Migrations
                         .HasForeignKey("CacheId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_ai_scores_ai_score_cache_cache_id");
-                });
-
-            modelBuilder.Entity("ATS.AiScreening.Domain.Entities.ScreeningJobItem", b =>
-                {
-                    b.HasOne("ATS.AiScreening.Domain.Entities.ScreeningJob", null)
-                        .WithMany()
-                        .HasForeignKey("ScreeningJobId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_screening_job_items_screening_jobs_screening_job_id");
                 });
 
             modelBuilder.Entity("ATS.Identity.Domain.PasswordResetToken", b =>
@@ -1003,6 +1002,23 @@ namespace ATS.Persistence.Migrations
                         .HasConstraintName("fk_evaluations_interview_interview_id");
                 });
 
+            modelBuilder.Entity("ATS.Recruitment.Domain.FollowedHr", b =>
+                {
+                    b.HasOne("ATS.Recruitment.Domain.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_followed_hrs_candidates_candidate_id");
+
+                    b.HasOne("ATS.Recruitment.Domain.HrProfile", null)
+                        .WithMany()
+                        .HasForeignKey("HrProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_followed_hrs_hr_profile_hr_profile_id");
+                });
+
             modelBuilder.Entity("ATS.Recruitment.Domain.Interview", b =>
                 {
                     b.HasOne("ATS.Recruitment.Domain.Application", null)
@@ -1011,6 +1027,23 @@ namespace ATS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_interviews_applications_application_id");
+                });
+
+            modelBuilder.Entity("ATS.Recruitment.Domain.SavedJob", b =>
+                {
+                    b.HasOne("ATS.Recruitment.Domain.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_jobs_candidates_candidate_id");
+
+                    b.HasOne("ATS.Recruitment.Domain.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_jobs_jobs_job_id");
                 });
 #pragma warning restore 612, 618
         }

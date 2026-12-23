@@ -1,3 +1,5 @@
+using ATS.AiScreening.Domain;
+
 namespace ATS.AiScreening.Application.Ports;
 
 /// <summary>
@@ -15,13 +17,7 @@ public interface IRecruitmentReader
 
     Task<CvInfo?> GetCvAsync(Guid cvId, CancellationToken ct = default);
 
-    /// <summary>Moi CV cua mot ung vien, moi nhat truoc.</summary>
-    Task<IReadOnlyList<CvInfo>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default);
-
     Task<ApplicationInfo?> GetApplicationAsync(Guid applicationId, CancellationToken ct = default);
-
-    /// <summary>Don da nop bang dung CV nay vao dung tin nay; null neu chua nop.</summary>
-    Task<Guid?> FindApplicationIdAsync(Guid jobId, Guid cvId, CancellationToken ct = default);
 
     Task<Guid?> GetApplicationIdOfInterviewAsync(Guid interviewId, CancellationToken ct = default);
 
@@ -36,18 +32,23 @@ public sealed record JobInfo(
     string Title,
     string Description,
     string Requirements,
-    string Status)
+    string Status,
+    bool IsExpired = false)
 {
-    public bool IsOpen => string.Equals(Status, "Open", StringComparison.OrdinalIgnoreCase);
+    public bool IsAcceptingApplications => !IsExpired && string.Equals(Status, "Open", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <param name="CandidateUserId">Id trong identity.users cua ung vien so huu CV.</param>
 /// <param name="ExtractedText">CV THO (con PII). Rong khi khong trich duoc chu tu file.</param>
+/// <param name="Owner">Thong tin chu CV tu ho so, chi de dua vao IAnonymizer.</param>
+/// <param name="AiAllowed">false = khong duoc cham (chua dong y FR-23 hoac don da an danh); ExtractedText rong.</param>
 public sealed record CvInfo(
     Guid CvId,
     Guid CandidateUserId,
     string Name,
-    string ExtractedText);
+    string ExtractedText,
+    CandidatePii? Owner = null,
+    bool AiAllowed = true);
 
 public sealed record ApplicationInfo(
     Guid ApplicationId,

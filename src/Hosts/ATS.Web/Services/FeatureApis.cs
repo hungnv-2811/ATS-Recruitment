@@ -58,7 +58,7 @@ public sealed class CvApi(ApiClient api)
 
     public Task<ApiResult<List<CvDto>>> ListAsync() => api.GetAsync<List<CvDto>>("api/me/cvs");
 
-    public async Task<ApiResult<CvDto>> UploadAsync(IBrowserFile file, string name, bool consent, CancellationToken ct = default)
+    public async Task<ApiResult<CvDto>> UploadAsync(IBrowserFile file, string name, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(file);
 
@@ -68,14 +68,21 @@ public sealed class CvApi(ApiClient api)
             string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
         content.Add(stream, "file", file.Name);
         content.Add(new StringContent(name), "name");
-        content.Add(new StringContent(consent ? "true" : "false"), "consent");
+        content.Add(new StringContent(ConsentText.CvProcessingVersion), "consentVersion");
 
         return await api.PostContentAsync<CvDto>("api/me/cvs", content, ct);
     }
 
+    public Task<ApiResult<CvDto>> CreateAsync(CvBuilderForm form) => api.PostAsync<CvDto>("api/me/cvs/form", form);
+
+    public Task<ApiResult> ConsentAsync(Guid id)
+        => api.PostAsync($"api/me/cvs/{id}/consent", new { consentVersion = ConsentText.CvProcessingVersion });
+
     public Task<ApiResult> DeleteAsync(Guid id) => api.DeleteAsync($"api/me/cvs/{id}");
 
     public Task<ApiResult> SetDefaultAsync(Guid id) => api.PatchAsync($"api/me/cvs/{id}/default", null);
+
+    public Task<ApiResult<DownloadedFile>> DownloadAsync(Guid id) => api.DownloadAsync($"api/me/cvs/{id}/file");
 }
 
 public sealed class JobApi(ApiClient api)
@@ -98,6 +105,64 @@ public sealed class JobApi(ApiClient api)
     public Task<ApiResult<JobDto>> GetAsync(Guid id) => api.GetAsync<JobDto>($"api/jobs/{id}");
 
     public Task<ApiResult<List<JobDto>>> ListMineAsync() => api.GetAsync<List<JobDto>>("api/hr/jobs");
+
+    public Task<ApiResult<List<JobDto>>> RelatedAsync(Guid id) => api.GetAsync<List<JobDto>>($"api/jobs/{id}/related?take=5");
+
+    public Task<ApiResult<List<SavedJobDto>>> ListSavedAsync() => api.GetAsync<List<SavedJobDto>>("api/me/saved-jobs");
+
+    public Task<ApiResult> SaveAsync(Guid jobId) => api.PutAsync($"api/me/saved-jobs/{jobId}", null);
+
+    public Task<ApiResult> UnsaveAsync(Guid jobId) => api.DeleteAsync($"api/me/saved-jobs/{jobId}");
+
+    public Task<ApiResult<JobHrDto>> GetHrAsync(Guid jobId) => api.GetAsync<JobHrDto>($"api/jobs/{jobId}/hr");
+
+    public Task<ApiResult<List<FollowedHrDto>>> ListFollowedHrsAsync()
+        => api.GetAsync<List<FollowedHrDto>>("api/me/followed-hrs");
+
+    public Task<ApiResult<PagedResult<FollowedHrJobDto>>> ListFollowedHrJobsAsync(int page, int pageSize)
+        => api.GetAsync<PagedResult<FollowedHrJobDto>>(string.Create(
+            CultureInfo.InvariantCulture, $"api/me/followed-hrs/jobs?page={page}&pageSize={pageSize}"));
+
+    public Task<ApiResult> FollowHrAsync(Guid hrId) => api.PutAsync($"api/me/followed-hrs/{hrId}", null);
+
+    public Task<ApiResult> UnfollowHrAsync(Guid hrId) => api.DeleteAsync($"api/me/followed-hrs/{hrId}");
+
+    /// <summary>Gioi han 2 MB — trung voi API.</summary>
+    public const long MaxImageBytes = 2 * 1024 * 1024;
+
+    public async Task<ApiResult> UploadImageAsync(Guid jobId, IBrowserFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        using var content = new MultipartFormDataContent();
+        content.Add(new StreamContent(file.OpenReadStream(MaxImageBytes)), "file", file.Name);
+        return await api.PutContentAsync($"api/jobs/{jobId}/image", content);
+    }
+
+    public Task<ApiResult> RemoveImageAsync(Guid jobId) => api.DeleteAsync($"api/jobs/{jobId}/image");
+
+    /// <summary>
+    /// Dia chi anh cho the img. Tin Open di qua proxy cong khai cua Web; tin khac thi trinh duyet khong gui
+    /// duoc JWT, nen tai bang token cua phien roi nhung thang (data:). Null = khong co anh / khong duoc xem.
+    /// </summary>
+    public async Task<string?> ImageSrcAsync(JobDto job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+
+        if (job.ImageVersion is not { } version)
+        {
+            return null;
+        }
+
+        if (job.Status == "Open")
+        {
+            return Labels.JobImageUrl(job.Id, version);
+        }
+
+        return (await api.DownloadAsync($"api/jobs/{job.Id}/image")).Value is { } file
+            ? $"data:{file.ContentType};base64,{Convert.ToBase64String(file.Content)}"
+            : null;
+    }
 
     public Task<ApiResult<JobDto>> CreateAsync(CreateJobRequest request) => api.PostAsync<JobDto>("api/jobs", request);
 
@@ -122,26 +187,21 @@ public sealed class ApplicationApi(ApiClient api)
     public Task<ApiResult<ApplicationDto>> ApplyAsync(Guid jobId, Guid cvId, bool keepForFuture)
         => api.PostAsync<ApplicationDto>("api/applications", new ApplyRequest(jobId, cvId, keepForFuture));
 
-    /// <summary>FR-23: rut dong y giu ho so 12 thang.</summary>
     public Task<ApiResult> WithdrawKeepConsentAsync(Guid id) => api.DeleteAsync($"api/applications/{id}/keep-consent");
 
     public Task<ApiResult<List<ApplicationDto>>> ListMineAsync()
         => api.GetAsync<List<ApplicationDto>>("api/me/applications");
 
-    public Task<ApiResult<PagedResult<RankedApplicationDto>>> ListForJobAsync(Guid jobId, string? status, int page, int pageSize)
-    {
-        var url = string.Create(CultureInfo.InvariantCulture, $"api/jobs/{jobId}/applications?page={page}&pageSize={pageSize}");
-        return api.GetAsync<PagedResult<RankedApplicationDto>>(
-            string.IsNullOrEmpty(status) ? url : $"{url}&status={Uri.EscapeDataString(status)}");
-    }
+    public Task<ApiResult<List<RankedApplicationDto>>> ListForJobAsync(Guid jobId, string? status)
+        => api.GetAsync<List<RankedApplicationDto>>(string.IsNullOrEmpty(status)
+            ? $"api/jobs/{jobId}/applications"
+            : $"api/jobs/{jobId}/applications?status={Uri.EscapeDataString(status)}");
 
     public Task<ApiResult<ApplicationDetailDto>> GetAsync(Guid id)
         => api.GetAsync<ApplicationDetailDto>($"api/applications/{id}");
 
-    public Task<ApiResult> ChangeStatusAsync(Guid id, ChangeStatusRequest request)
-        => api.PatchAsync($"api/applications/{id}/status", request);
-
-    public Task<ApiResult> SendResultEmailAsync(Guid id) => api.PostAsync($"api/applications/{id}/send-result", null);
+    public Task<ApiResult> ChangeStatusAsync(Guid id, string status, string? note)
+        => api.PatchAsync($"api/applications/{id}/status", new ChangeStatusRequest(status, note));
 
     public Task<ApiResult<DownloadedFile>> DownloadCvAsync(Guid id)
         => api.DownloadAsync($"api/applications/{id}/cv-file");
@@ -181,11 +241,6 @@ public sealed class AiApi(ApiClient api)
     public Task<ApiResult<ScreeningJobDto>> GetLatestScreeningJobAsync(Guid jobId)
         => api.GetAsync<ScreeningJobDto>($"api/jobs/{jobId}/screening-jobs/latest");
 
-    /// <summary>FR-19: nhat ky moi lan cham cua mot tin (chi HR chu tin, Admin).</summary>
-    public Task<ApiResult<PagedResult<ScoringLogDto>>> GetScoringLogAsync(Guid jobId, int page, int pageSize)
-        => api.GetAsync<PagedResult<ScoringLogDto>>(string.Create(
-            CultureInfo.InvariantCulture, $"api/jobs/{jobId}/scoring-log?page={page}&pageSize={pageSize}"));
-
     public Task<ApiResult<AiScoreDto>> GetScoreAsync(Guid applicationId)
         => api.GetAsync<AiScoreDto>($"api/applications/{applicationId}/ai-score");
 
@@ -202,9 +257,6 @@ public sealed class AiApi(ApiClient api)
 public sealed class ReportApi(ApiClient api)
 {
     public Task<ApiResult<DashboardDto>> GetDashboardAsync() => api.GetAsync<DashboardDto>("api/reports/dashboard");
-
-    public Task<ApiResult<PreviewOutcomeDto>> GetPreviewOutcomesAsync()
-        => api.GetAsync<PreviewOutcomeDto>("api/reports/preview-outcomes");
 }
 
 public sealed class AdminApi(ApiClient api)

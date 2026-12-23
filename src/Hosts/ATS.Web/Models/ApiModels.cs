@@ -38,7 +38,8 @@ public sealed record CvDto(
     int FileSizeKb,
     bool IsDefault,
     DateTimeOffset UploadedAt,
-    bool HasText);
+    bool HasText,
+    bool HasConsent);
 
 // ---- Job ----
 public sealed record JobDto(
@@ -51,9 +52,31 @@ public sealed record JobDto(
     string Status,
     DateTimeOffset? PostedAt,
     DateTimeOffset? ClosedAt,
-    int ApplicationCount);
+    int ApplicationCount,
+    string? Benefits,
+    DateOnly? Deadline,
+    bool IsExpired,
+    string? ImageVersion = null);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
+
+public sealed record SavedJobDto(
+    Guid JobId,
+    string Title,
+    string Location,
+    string EmploymentType,
+    string Status,
+    DateOnly? Deadline,
+    bool IsExpired,
+    bool CanView,
+    DateTimeOffset SavedAt,
+    string? ImageVersion = null);
+
+public sealed record JobHrDto(Guid HrId, string FullName, bool IsFollowed);
+
+public sealed record FollowedHrDto(Guid HrId, string FullName, DateTimeOffset FollowedAt);
+
+public sealed record FollowedHrJobDto(Guid HrId, JobDto Job);
 
 public sealed record CreateJobRequest(
     string Title,
@@ -61,14 +84,19 @@ public sealed record CreateJobRequest(
     string Requirements,
     string Location,
     string EmploymentType,
-    bool Publish);
+    bool Publish,
+    string? Benefits,
+    DateOnly? Deadline);
 
 public sealed record UpdateJobRequest(
     string? Title,
     string? Description,
     string? Requirements,
     string? Location,
-    string? EmploymentType);
+    string? EmploymentType,
+    string? Benefits,
+    DateOnly? Deadline,
+    bool ClearDeadline);
 
 // ---- Ung tuyen ----
 public sealed record ApplyRequest(Guid JobId, Guid CvId, bool KeepForFuture);
@@ -85,9 +113,7 @@ public sealed record ApplicationDto(
     string? AiSummary,
     string? AiAdapterUsed,
     string? ScreeningStatus,
-    bool KeepForFuture = false,
-    DateTimeOffset? ViewedAt = null,
-    string? RejectionReason = null);
+    bool KeepForFuture = false);
 
 public sealed record RankedApplicationDto(
     Guid Id,
@@ -99,8 +125,7 @@ public sealed record RankedApplicationDto(
     int? AiScore,
     string? AiSummary,
     string? AiAdapterUsed,
-    string? ScreeningStatus,
-    bool IsAnonymized = false);
+    string? ScreeningStatus);
 
 public sealed record ApplicationDetailDto(
     Guid Id,
@@ -120,11 +145,9 @@ public sealed record ApplicationDetailDto(
     string? ScreeningStatus,
     DateTimeOffset? CandidateLastActiveAt = null,
     bool? CandidateRecentlyActive = null,
-    bool IsAnonymized = false,
-    string? RejectionReason = null,
-    DateTimeOffset? ResultEmailSentAt = null);
+    bool IsAnonymized = false);
 
-public sealed record ChangeStatusRequest(string Status, string? Note, string? RejectionReason, bool NotifyCandidate);
+public sealed record ChangeStatusRequest(string Status, string? Note);
 
 // ---- Phong van ----
 public sealed record ScheduleInterviewRequest(
@@ -169,14 +192,7 @@ public sealed record ScorePreviewResponse(
     string AdapterUsed,
     bool CacheHit,
     int PreviewRemainingToday,
-    FitGuidanceDto? Guidance,
-    IReadOnlyList<RequirementCheckDto>? Requirements = null,
-    IReadOnlyList<OtherCvMatchDto>? OtherCvMatches = null);
-
-/// <param name="Status">"Met" | "Unclear" | "NotFound".</param>
-public sealed record RequirementCheckDto(string Requirement, bool IsRequired, string Status, string? Evidence);
-
-public sealed record OtherCvMatchDto(Guid CvId, string CvName, IReadOnlyList<string> Skills);
+    FitGuidanceDto? Guidance);
 
 /// <param name="Level">"Strong" | "Partial" | "Low".</param>
 public sealed record FitGuidanceDto(
@@ -216,39 +232,13 @@ public sealed record AiScoreDto(
     IReadOnlyList<string>? Gaps,
     string? AdapterUsed,
     string? ScreeningStatus,
-    DateTimeOffset? ScoredAt,
-    IReadOnlyList<RequirementCheckDto>? Requirements = null);
+    DateTimeOffset? ScoredAt);
 
 public sealed record InterviewQuestionDto(string Category, string Question, string Source);
 
 public sealed record SaveQuestionsRequest(IReadOnlyList<InterviewQuestionDto> Questions);
 
-/// <param name="Kind">"Preview" | "Batch" | "AutoOnApply".</param>
-public sealed record ScoringLogDto(
-    Guid Id,
-    DateTimeOffset CreatedAt,
-    string Kind,
-    Guid? ApplicationId,
-    string CvHash,
-    bool CacheHit,
-    string AdapterUsed,
-    string ModelVersion,
-    string PromptVersion,
-    int Score,
-    bool AppliedToApplication,
-    int? PreviousScore,
-    string? PreviousAdapterUsed);
-
 // ---- Bao cao ----
-public sealed record PreviewOutcomeDto(
-    int WindowHours,
-    int Applied,
-    int AppliedWithOtherCv,
-    int NotApplied,
-    int Pending,
-    int Excluded,
-    double? ChangedDecisionRate);
-
 public sealed record TopJobDto(Guid JobId, string Title, int ApplicationCount);
 
 public sealed record AiStatsDto(

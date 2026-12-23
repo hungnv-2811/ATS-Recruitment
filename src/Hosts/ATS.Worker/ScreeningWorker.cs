@@ -1,4 +1,4 @@
-using ATS.AiScreening.Application.Abstractions;
+﻿using ATS.AiScreening.Application.Abstractions;
 using ATS.AiScreening.Domain.Ports;
 using Microsoft.Extensions.Options;
 
@@ -11,12 +11,6 @@ public sealed class ScreeningWorkerOptions
 
     /// <summary>Cho bao lau khi hang doi rong / chua cau hinh / vua loi, truoc khi hoi lai.</summary>
     public TimeSpan IdleDelay { get; set; } = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// Mot viec duoc giao toi da bao nhieu lan. Qua muc do thi danh dau "khong cham duoc" va bo — khong de
-    /// mot viec hong lam lo treo mai.
-    /// </summary>
-    public int MaxAttempts { get; set; } = 5;
 }
 
 /// <summary>
@@ -37,9 +31,8 @@ public sealed class ScreeningWorkerOptions
 /// (nhanh feature chua merge) worker van khoi dong, chi ghi log "chua cau hinh" va cho.
 /// </para>
 /// <para>
-/// Loi cua mot viec KHONG giet worker: ghi log, KHONG xac nhan (ack) — hang doi giao lai sau, toi da
-/// <see cref="ScreeningWorkerOptions.MaxAttempts"/> lan. Worker chet giua chung cung vay: viec chua ack
-/// khong mat (NFR-08). Loi cham diem thuong da duoc handler ghi Failed va KHONG nem ra toi day.
+/// Loi cua mot viec KHONG giet worker: ghi log roi lam viec tiep theo. Danh dau Failed
+/// cho don ung tuyen la viec cua handler (TV4), khong phai cua vong lap nay.
 /// </para>
 /// </remarks>
 public sealed class ScreeningWorker : BackgroundService
@@ -47,7 +40,6 @@ public sealed class ScreeningWorker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ScreeningWorker> _logger;
     private readonly TimeSpan _idleDelay;
-    private readonly int _maxAttempts;
     private bool _warnedNotConfigured;
 
     public ScreeningWorker(
@@ -61,7 +53,6 @@ public sealed class ScreeningWorker : BackgroundService
         _idleDelay = options.Value.IdleDelay > TimeSpan.Zero
             ? options.Value.IdleDelay
             : TimeSpan.FromSeconds(5);
-        _maxAttempts = Math.Max(1, options.Value.MaxAttempts);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -128,34 +119,15 @@ public sealed class ScreeningWorker : BackgroundService
 
             _warnedNotConfigured = false;
 
-            var delivery = await queue.ReceiveAsync(ct).ConfigureAwait(false);
-            if (delivery is null)
+            var task = await queue.DequeueAsync(ct).ConfigureAwait(false);
+            if (task is null)
             {
                 return false;
             }
 
-            var task = delivery.Task;
             try
             {
-                if (delivery.Attempt > _maxAttempts)
-                {
-                    await handler.GiveUpAsync(task, "Hệ thống không xử lý được hồ sơ này sau nhiều lần thử.", ct).ConfigureAwait(false);
-                    await queue.AckAsync(delivery, ct).ConfigureAwait(false);
-                    _logger.LogError(
-                        "Bo viec sang loc sau {Attempts} lan: application {ApplicationId}, lo {ScreeningJobId}.",
-                        _maxAttempts, task.ApplicationId, task.ScreeningJobId);
-                    return true;
-                }
-
-                if (delivery.Attempt > 1)
-                {
-                    _logger.LogWarning(
-                        "Nhan lai viec sang loc bi bo do (lan {Attempt}): application {ApplicationId}, lo {ScreeningJobId}.",
-                        delivery.Attempt, task.ApplicationId, task.ScreeningJobId);
-                }
-
                 await handler.HandleAsync(task, ct).ConfigureAwait(false);
-                await queue.AckAsync(delivery, ct).ConfigureAwait(false);
                 _logger.LogInformation(
                     "Da xu ly viec sang loc: application {ApplicationId}, lo {ScreeningJobId}.",
                     task.ApplicationId, task.ScreeningJobId);
@@ -168,7 +140,7 @@ public sealed class ScreeningWorker : BackgroundService
             {
                 _logger.LogError(
                     ex,
-                    "Xu ly viec sang loc that bai: application {ApplicationId}, lo {ScreeningJobId}. Se giao lai sau.",
+                    "Xu ly viec sang loc that bai: application {ApplicationId}, lo {ScreeningJobId}. Bo qua, lam viec tiep.",
                     task.ApplicationId, task.ScreeningJobId);
             }
 

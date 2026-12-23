@@ -22,7 +22,6 @@ public sealed class AiScoreCacheEntry : Entity<Guid>
         Summary = result.Summary;
         Strengths = result.Strengths.ToArray();
         Gaps = result.Gaps.ToArray();
-        RequirementChecks = result.Requirements.ToArray();
         AdapterUsed = result.AdapterUsed;
         ModelVersion = modelVersion;
         PromptVersion = promptVersion;
@@ -49,8 +48,6 @@ public sealed class AiScoreCacheEntry : Entity<Guid>
     public IReadOnlyList<string> Strengths { get; private set; } = [];
 
     public IReadOnlyList<string> Gaps { get; private set; } = [];
-
-    public IReadOnlyList<RequirementCheck> RequirementChecks { get; private set; } = [];
 
     public string AdapterUsed { get; private set; }
 
@@ -95,8 +92,5 @@ public sealed class AiScoreCacheEntry : Entity<Guid>
             AdapterUsed,
             ModelVersion,
             PromptVersion,
-            CreatedAt)
-        {
-            Requirements = RequirementChecks,
-        };
+            CreatedAt);
 }

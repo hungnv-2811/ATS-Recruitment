@@ -1,5 +1,6 @@
 using ATS.Api.Auth;
 using ATS.Persistence.Reporting;
+using ATS.Recruitment.Domain;
 
 namespace ATS.Api.Endpoints;
 
@@ -20,32 +21,20 @@ public static class ReportEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
-        group.MapGet("/preview-outcomes", GetPreviewOutcomesAsync)
-            .WithName("GetPreviewOutcomes")
-            .Produces<PreviewOutcomeDto>()
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
-
         return app;
-    }
-
-    /// <summary>MT1 (FR-20): xem truoc diem dan toi nop / nop CV khac / khong nop. Pham vi nhu dashboard.</summary>
-    private static async Task<IResult> GetPreviewOutcomesAsync(HttpContext http, IPreviewOutcomeReport report, CancellationToken ct)
-    {
-        Guid? scope = http.User.GetRole() == Roles.Admin ? null : http.User.GetUserId();
-        return Results.Ok(await report.GetAsync(scope, ct).ConfigureAwait(false));
     }
 
     /// <summary>HR: chi tin cua minh. Admin: toan he thong (contracts.md 8.3).</summary>
     private static async Task<IResult> GetDashboardAsync(
         HttpContext http,
         IDashboardReportService reports,
+        TimeProvider clock,
         CancellationToken ct)
     {
         var user = http.User;
         Guid? scope = user.GetRole() == Roles.Admin ? null : user.GetUserId();
 
-        var dashboard = await reports.GetDashboardAsync(scope, ct).ConfigureAwait(false);
+        var dashboard = await reports.GetDashboardAsync(scope, Job.VietnamDate(clock.GetUtcNow()), ct).ConfigureAwait(false);
         return Results.Ok(dashboard);
     }
 }

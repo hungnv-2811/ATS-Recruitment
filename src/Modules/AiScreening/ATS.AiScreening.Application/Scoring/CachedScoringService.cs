@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using ATS.AiScreening.Domain;
 using ATS.AiScreening.Domain.Ports;
-using ATS.AiScreening.Domain.Services;
 using Microsoft.Extensions.Logging;
 
 namespace ATS.AiScreening.Application.Scoring;
@@ -16,11 +15,12 @@ public sealed record ScoringOutcome(ScreeningResult Result, bool CacheHit, Guid?
 /// <remarks>
 /// Tach "tra cache" va "cham + ghi cache" thanh hai buoc de preview chen viec TRU LUOT vao giua:
 /// trung cache thi khong ton tien nen khong tru luot (RB2).
-/// CHI ghi cache diem tang AI. Diem Tu khoa va Ngu nghia la TAM THOI (QĐ-C2): cache lai thi moi lan cham
-/// sau deu trung cache va diem khong bao gio duoc nang len tang AI (trai QĐ-D5).
+/// Ket qua Keyword KHONG ghi cache: mien phi, va lan sau con co co hoi goi lai OpenAI.
 /// </remarks>
 public sealed partial class CachedScoringService
 {
+    public const string KeywordAdapter = "Keyword";
+
     private readonly IAiScoringService _scoring;
     private readonly IAiScoreCacheRepository _cache;
     private readonly AiScreeningOptions _options;
@@ -45,58 +45,33 @@ public sealed partial class CachedScoringService
         return CacheKey.From(cv.Text, JobRequirementParser.ToCacheText(jd), _options.ModelVersion, _options.PromptVersion);
     }
 
-    /// <summary>Ma bam CV da an danh — ghi vao nhat ky cham (FR-19). Khong phai ma bam cua file goc.</summary>
-    public static string CvHash(AnonymizedCv cv)
-    {
-        ArgumentNullException.ThrowIfNull(cv);
-        return CacheKey.From(cv.Text, string.Empty, "cv", "v1").Value;
-    }
-
-    /// <summary>Ma bam dau vao (CV + JD), KHONG gom mo hinh va prompt — de so hai lan cham co cung dau vao khong.</summary>
-    public static string InputHash(AnonymizedCv cv, JobRequirement jd)
-    {
-        ArgumentNullException.ThrowIfNull(cv);
-        ArgumentNullException.ThrowIfNull(jd);
-        return CacheKey.From(cv.Text, JobRequirementParser.ToCacheText(jd), "input", "v1").Value;
-    }
-
     /// <summary>Tra cache; trung thi kho tang hit_count. Khong goi AI.</summary>
     public async Task<ScoringOutcome?> TryGetCachedAsync(CacheKey key, CancellationToken ct = default)
     {
         var cached = await _cache.GetAsync(key, ct).ConfigureAwait(false);
-        if (cached is null || ScoreTier.IsProvisional(cached.AdapterUsed))
+        if (cached is null)
         {
-            // Dong Ngu nghia cu (ghi truoc khi doi quy tac): coi nhu truot de lan nay co co hoi len tang AI.
             return null;
         }
 
         var cacheId = await _cache.FindIdAsync(key, ct).ConfigureAwait(false);
         LogScoring(_logger, true, cached.AdapterUsed, 0, cached.Score.Value, key.Value, cached.ModelVersion, cached.PromptVersion);
 
-        var result = new ScreeningResult(cached.Score, cached.Summary, cached.Strengths, cached.Gaps, cached.AdapterUsed)
-        {
-            Requirements = cached.Requirements,
-        };
+        var result = new ScreeningResult(cached.Score, cached.Summary, cached.Strengths, cached.Gaps, cached.AdapterUsed);
         return new ScoringOutcome(result, CacheHit: true, cacheId, cached.ModelVersion, cached.PromptVersion);
     }
 
-    /// <summary>Goi pipeline AI (co fallback) roi ghi cache neu la diem tang AI.</summary>
+    /// <summary>Goi pipeline AI (co fallback) roi ghi cache neu khong phai Keyword.</summary>
     public async Task<ScoringOutcome> ScoreAndCacheAsync(CacheKey key, AnonymizedCv cv, JobRequirement jd, CancellationToken ct = default)
     {
         var watch = Stopwatch.StartNew();
         var result = await _scoring.ScoreAsync(cv, jd, ct).ConfigureAwait(false);
         watch.Stop();
 
-        if (result.Requirements.Count == 0)
-        {
-            // Chi tang OpenAI tu doi chieu; cac tang khac dung so khop tu khoa.
-            result = result with { Requirements = RequirementMatcher.Match(cv, jd) };
-        }
-
         LogScoring(_logger, false, result.AdapterUsed, watch.ElapsedMilliseconds, result.Score.Value, key.Value, _options.ModelVersion, _options.PromptVersion);
 
         Guid? cacheId = null;
-        if (ScoreTier.Rank(result.AdapterUsed) == ScoreTier.Ai)
+        if (!string.Equals(result.AdapterUsed, KeywordAdapter, StringComparison.Ordinal))
         {
             await _cache.SaveAsync(key, result, _options.ModelVersion, _options.PromptVersion, ct).ConfigureAwait(false);
             cacheId = await _cache.FindIdAsync(key, ct).ConfigureAwait(false);

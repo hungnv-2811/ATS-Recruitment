@@ -6,7 +6,8 @@ Tài liệu này là bản phác màn hình **ở mức bố cục và hành vi*
 Mục đích: để TV2 biết API cần trả gì, và để TV3 không phải chờ API xong mới bắt đầu dựng.
 
 Nguyên tắc: **mỗi màn hình ghi rõ nó thuộc tuần nào.** UI bám theo API ngay trong tuần API
-xong, không dồn sang tuần 9.
+xong, không dồn sang tuần 9 — xem [`weekly-plan.md`](weekly-plan.md), mục "Hai điều chỉnh so
+với bản nháp đầu".
 
 ---
 
@@ -89,6 +90,32 @@ là biếu không cho kẻ tấn công công cụ dò tài khoản (UC-06).
 CV không trích xuất được text **vẫn cho giữ và vẫn cho nộp** — chỉ đánh dấu là AI không chấm
 được (UC-01).
 
+### UV-2b · Tạo CV trên trang (mới, 24/12/2026 — UC-14)
+
+```
+┌──────────────────────────────────────────────┐
+│ Tạo CV                          ← CV của tôi │
+│ Không lưu nháp; CV đã tạo không sửa được.    │
+│ ┌ Thông tin liên hệ ───────────────────────┐ │
+│ │ Tên gợi nhớ · Họ và tên · Email          │ │
+│ │ Điện thoại · Ngày sinh · Địa chỉ         │ │
+│ │ Mục tiêu nghề nghiệp [_________________] │ │
+│ └──────────────────────────────────────────┘ │
+│ ┌ Học vấn ──────────── [+ Thêm học vấn] ───┐ │
+│ │ Trường · Chuyên ngành · Thời gian · Mô tả│ │
+│ └──────────────────────────────────────────┘ │
+│ ┌ Kinh nghiệm ──── [+ Thêm kinh nghiệm] ───┐ │
+│ │ Công ty · Vị trí · Thời gian · Công việc │ │
+│ └──────────────────────────────────────────┘ │
+│ ┌ Kỹ năng (mỗi dòng) │ Chứng chỉ (mỗi dòng)┐ │
+│ └──────────────────────────────────────────┘ │
+│ ⚠ lỗi từ máy chủ (nếu có)                    │
+│ [ Tạo CV ]                                   │
+└──────────────────────────────────────────────┘
+```
+
+Vào từ nút "Tạo CV trực tiếp" ở UV-2 (và lời nhắc khi chưa có CV). Lỗi hiện ngay trên nút, form giữ nguyên.
+
 ### UV-3 · Danh sách tin — **tuần 4**
 
 ```
@@ -105,6 +132,11 @@ CV không trích xuất được text **vẫn cho giữ và vẫn cho nộp** �
 ### UV-4 · Chi tiết tin + Xem độ phù hợp + Ứng tuyển — **tuần 5, hoàn thiện tuần 7**
 
 Đây là **màn hình bán hàng của cả đồ án**. Ứng viên biết % phù hợp *trước khi* nộp.
+
+Phần đầu trang còn hiển thị ảnh tin (nếu có), quyền lợi, hạn ứng tuyển và HR đăng tin. Ứng viên đã đăng nhập
+có thể lưu/bỏ lưu tin hoặc theo dõi/bỏ theo dõi HR. Bên dưới hiển thị tối đa 5 tin liên quan còn mở và chưa
+hết hạn; gợi ý dựa trên hình thức, địa điểm và từ khoá, không dùng AI. Tin hết hạn không nhận ứng tuyển.
+Ứng viên chỉ mở được tin đóng nếu đã nộp đơn; HR chủ tin có thể xem tin đóng của mình.
 
 ```
 ┌───────────────────────────────────────────────────────────────────┐
@@ -161,6 +193,10 @@ Xem lại cùng CV + tin đã chấm → trả cache, **không trừ lượt**, 
 └────────────────────────────────────────────────────────────────┘
 ```
 
+Khi tin đã đóng, ứng viên vẫn có thể mở trang chi tiết từ đơn của mình để xem lại nội dung; ứng viên không
+thấy đánh giá phỏng vấn nội bộ. Trạng thái hồ sơ hiển thị ở màn này; lịch phỏng vấn **chưa có màn hình ứng viên**
+(API đã trả, ứng viên nhận lời mời qua email).
+
 Ứng viên **chỉ xem**, không tự chuyển trạng thái được.
 
 ---
@@ -178,6 +214,10 @@ Xem lại cùng CV + tin đã chấm → trả cache, **không trừ lượt**, 
 │  QA Engineer                  ○ Đã đóng    54 hồ sơ    [⋯]      │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+Ảnh tin (trang sửa tin `/hr/jobs/{id}/edit`, chưa có ở trang đăng tin mới): HR chủ tin tải PNG/JPEG/WebP ≤ 2 MB,
+xem ảnh hiện tại, thay hoặc xoá. Máy chủ kiểm cấu trúc file và bỏ EXIF/GPS, XMP, comment trước khi lưu (không nén lại
+điểm ảnh). Tin đã đóng: ẩn ô tải lên, chỉ còn nút xoá; ảnh của tin đóng không phục vụ công khai.
 
 ### HR-2 · Ứng viên của một tin — **tuần 6, hoàn thiện tuần 7**
 
@@ -322,7 +362,8 @@ làm việc không.
 | HR-5 | Nhập đánh giá | 8 | UC-04 | Không |
 | HR-6 | Dashboard | 9 | — | **Có** (vị trí 1 trong danh sách cắt) |
 
-Nếu chậm tiến độ: bỏ HR-6 trước, sau đó hạ toàn bộ UI xuống form thô + Swagger. **Không cắt**
+Nếu chậm tiến độ, thứ tự cắt bám theo [`weekly-plan.md`](weekly-plan.md) mục "Fallback nếu
+chậm tiến độ": bỏ HR-6 trước, sau đó hạ toàn bộ UI xuống form thô + Swagger. **Không cắt**
 nhãn nguồn điểm ở mục 0.1 và quy tắc RB9 ở mục 0.2 — hai thứ đó là nghiệp vụ, không phải
 trang trí.
 
@@ -346,9 +387,13 @@ trang trí.
 |---|---|---|---|
 | UV-1 | `/login`, `/register`, `/forgot-password`, `/reset-password?token=` | ẩn danh | `Pages/Auth/*` |
 | UV-2 | `/me/cvs` | Ứng viên | `Pages/Candidate/MyCvs.razor` |
+| UV-2b | `/me/cvs/new` (tạo CV) | Ứng viên | `Pages/Candidate/CvBuilder.razor` |
 | UV-3 | `/jobs` | ẩn danh | `Pages/Candidate/Jobs.razor` |
-| UV-4 | `/jobs/{id}` | ẩn danh xem; Ứng viên xem độ phù hợp + nộp | `Pages/Candidate/JobDetail.razor` |
+| UV-4 | `/jobs/{id}` | ẩn danh xem; Ứng viên xem độ phù hợp + nộp | `Pages/Candidate/JobDetailPage.razor` → `JobDetail.razor` |
 | UV-5 | `/me/applications` | Ứng viên | `Pages/Candidate/MyApplications.razor` |
+| — | `/me/saved-jobs` | Ứng viên | `Pages/Candidate/SavedJobs.razor` |
+| — | `/me/followed-hrs` | Ứng viên | `Pages/Candidate/FollowedHrs.razor` |
+| — | `/job-images/{jobId}` (proxy ảnh tin đang mở, không phải trang) | ẩn danh | `Program.cs` |
 | HR-1 | `/hr/jobs`, `/hr/jobs/new`, `/hr/jobs/{id}/edit` | HR | `Pages/Hr/HrJobs.razor`, `JobEditor.razor` |
 | HR-2 | `/hr/jobs/{id}/applications` | HR | `Pages/Hr/JobApplications.razor` |
 | HR-3 | `/hr/applications/{id}` | HR | `Pages/Hr/ApplicationDetail.razor` |

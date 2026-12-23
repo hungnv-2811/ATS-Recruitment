@@ -230,9 +230,9 @@ với định vị "mở ngành mới chỉ cần thêm 1 Industry Pack".
   sang `SkillVocabulary` (mỗi instance một pack).
 - **Pack IT giữ nguyên tuyệt đối**: danh mục chuyển nguyên văn sang `it.json` (test
   `Pack_IT_giu_dung_danh_muc_cu_va_thu_tu_cu`), `promptContext` rỗng nên prompt IT giữ từng byte,
-  `PromptVersion` là phiên bản trần (lúc thêm Industry Pack là `scoring-v1`; từ 19/12/2026 là `scoring-v2`,
-  từ 23/12/2026 là `scoring-v3` — xem `ai-integration.md` mục 2.3, 2.4). Pack khác có `PromptVersion`
-  riêng (`scoring-v3+marketing.v1`) → điểm ngành này không bao giờ trúng cache của ngành kia.
+  `PromptVersion` là phiên bản trần (lúc thêm Industry Pack là `scoring-v1`; từ 19/12/2026 là `scoring-v2`
+  sau khi chống prompt injection — xem `ai-integration.md` mục 2.3). Pack khác có `PromptVersion`
+  riêng (`scoring-v2+marketing.v1`) → điểm ngành này không bao giờ trúng cache của ngành kia.
 - Pack `marketing` ở mức **demo**: chứng minh kiến trúc, **chưa benchmark** độ chính xác.
 
 **Phương án đã cân nhắc và loại bỏ:**
@@ -251,6 +251,17 @@ với định vị "mở ngành mới chỉ cần thêm 1 Industry Pack".
 chuyển sang cột `industry` trên `Job` + vocabulary chèn qua DI.
 
 ## 3. Cấu trúc code
+
+### 3.0. Các luồng Recruitment bổ sung
+
+Các tiện ích job board vẫn nằm trong `Recruitment` của modular monolith: `saved_jobs` và `followed_hrs`
+là quan hệ ứng viên–tin/HR; truy vấn liên quan dùng quy tắc từ khoá, hình thức và địa điểm ở Application,
+không gọi AI. Ảnh tin lưu qua `IFileStorage`; trước đó `JobImage.Clean` (Domain) kiểm cấu trúc PNG/JPEG/WebP và chỉ
+giữ các đoạn dữ liệu cho phép để bỏ metadata, không giải mã hay nén lại điểm ảnh. Quyền xem tin đóng được kiểm ở service theo HR sở hữu tin hoặc ứng viên
+đã có đơn. Đánh giá phỏng vấn là dữ liệu nội bộ HR; API ẩn trường này trong DTO trả cho ứng viên.
+
+Tạo CV từ biểu mẫu thuộc luồng Recruitment CV: `CvForm.Normalize` (Domain) kiểm dữ liệu, port `ICvDocumentWriter`
+(adapter `OpenXmlCvWriter` ở Infrastructure) sinh DOCX, sau đó dùng cùng cơ chế lưu và trích văn bản CV. Dữ liệu biểu mẫu không được lưu thành bản nháp riêng.
 
 Solution `ATS.sln` chia làm **4 vùng**: `Shared`, `Modules`, `Hosts`, `Tests`.
 
@@ -511,4 +522,4 @@ sau này scale được. Worker bắt buộc riêng để không ngốn CPU/RAM 
 - Contracts và DTO chi tiết: [`contracts.md`](contracts.md)
 - ERD: [`database-design.md`](database-design.md)
 - Prompt và fallback AI: [`ai-integration.md`](ai-integration.md)
-- Phân công và việc còn nợ: [`phan-cong.md`](phan-cong.md), [`phan-tich.md`](phan-tich.md) §3.11
+- Kế hoạch triển khai: [`weekly-plan.md`](weekly-plan.md)

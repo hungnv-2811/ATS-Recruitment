@@ -1,0 +1,88 @@
+@page "/me/saved-jobs"
+@inherits SecurePage
+@inject JobApi JobsApi
+
+<PageTitle>Tin đã lưu · ATS</PageTitle>
+
+<PageGuard State="Guard">
+    <div class="page-head">
+        <h1>Tin đã lưu</h1>
+    </div>
+
+    <ErrorAlert Message="@_error" OnDismiss="() => _error = null" />
+
+    @if (_jobs is null)
+    {
+        @if (_loadError is null)
+        {
+            <Spinner Text="Đang tải…" />
+        }
+        else
+        {
+            <ErrorAlert Message="@_loadError" />
+            <button type="button" class="btn" @onclick="LoadAsync">Thử lại</button>
+        }
+    }
+    else if (_jobs.Count == 0)
+    {
+        <EmptyState Title="Bạn chưa lưu tin nào"><a href="jobs">Xem việc làm đang tuyển</a></EmptyState>
+    }
+    else
+    {
+        <ul class="card-list">
+            @foreach (var job in _jobs)
+            {
+                <li class="card">
+                    @if (job.ImageVersion is { } image)
+                    {
+                        <img class="job-thumb" src="@Labels.JobImageUrl(job.JobId, image)" alt="" loading="lazy" />
+                    }
+                    <div class="card-row">
+                        @if (job.CanView)
+                        {
+                            <a class="card-title" href="jobs/@job.JobId">@job.Title</a>
+                        }
+                        else
+                        {
+                            <span class="card-title">@job.Title</span>
+                        }
+                        <span class="muted">@job.Location · @Labels.EmploymentType(job.EmploymentType)</span>
+                    </div>
+                    <div class="card-row">
+                        <StatusPill Status="@(job is { Status: "Open", IsExpired: true } ? "Expired" : job.Status)" Kind="job" />
+                        @if (job.Deadline is { } deadline)
+                        {
+                            <span class="muted">Hạn ứng tuyển: @Labels.Date(deadline)</span>
+                        }
+                    </div>
+                    <div class="card-actions">
+                        <button type="button" class="link-button text-danger" @onclick="() => UnsaveAsync(job)">Bỏ lưu</button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</PageGuard>
+
+@code {
+    private List<SavedJobDto>? _jobs;
+    private string? _loadError;
+    private string? _error;
+
+    protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
+
+    protected override Task OnAuthorizedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await JobsApi.ListSavedAsync();
+        _loadError = result.Error;
+        _jobs = result.Value ?? _jobs;
+    }
+
+    private async Task UnsaveAsync(SavedJobDto job)
+    {
+        _error = (await JobsApi.UnsaveAsync(job.JobId)).Error;
+        await LoadAsync();
+    }
+}

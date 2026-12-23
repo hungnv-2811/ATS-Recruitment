@@ -11,9 +11,4 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Tap mau an danh (NFR-04), sinh boi tools/experiments/anonymizer/gen_samples.py. -->
-    <None Update="Data/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

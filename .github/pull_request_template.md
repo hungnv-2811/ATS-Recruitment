@@ -11,7 +11,7 @@ Closes #
 - [ ] `ATS.SharedKernel` / `ATS.Persistence` (migration → **TV1 review bắt buộc**)
 - [ ] `ATS.Recruitment.*` / `ATS.Identity.*` / `ATS.Api`
 - [ ] `ATS.Web`
-- [ ] `ATS.AiScreening.*` / `src/Tests/` (`ArchitectureTests` → **TV2 review bắt buộc**)
+- [ ] `ATS.AiScreening.*` / `src/Tests/` (→ **TV4 review bắt buộc**)
 - [ ] `docker/` / `.github/` / `Directory.*.props`
 - [ ] Chỉ tài liệu (`docs/`, `*.md`) — được bỏ qua yêu cầu test
 

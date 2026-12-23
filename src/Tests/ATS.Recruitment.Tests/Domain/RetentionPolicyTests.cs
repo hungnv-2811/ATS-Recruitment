@@ -35,6 +35,17 @@ public sealed class RetentionPolicyTests
         Assert.True(_policy.IsDue(ApplicationStatus.Rejected, RejectedAt, consentToKeep: false, now));
     }
 
+    [Fact]
+    public void Rut_sau_khi_bi_tu_choi_thi_den_han_ngay_nhung_khong_qua_moc_30_ngay()
+    {
+        DateTimeOffset? Due(int withdrawnDay)
+            => _policy.DueAt(ApplicationStatus.Rejected, RejectedAt, consentToKeep: false, RejectedAt.AddDays(withdrawnDay));
+
+        Assert.Equal(RejectedAt.AddDays(5), Due(5));
+        Assert.Equal(RejectedAt.AddDays(30), Due(45));
+        Assert.Equal(RejectedAt.AddDays(30), Due(-1)); // rut truoc khi bi tu choi = chua tung dong y
+    }
+
     [Theory]
     [InlineData(ApplicationStatus.Applied)]
     [InlineData(ApplicationStatus.Screening)]

@@ -137,6 +137,45 @@ public sealed class JobTests
         Assert.True(job.Update("Tieu de moi", "Mo ta", "", "", EmploymentType.PartTime).IsFailure);
     }
 
+    [Theory]
+    [InlineData("2026-11-16T16:59:59Z", false)] // 23:59:59 ngay 16 gio Viet Nam
+    [InlineData("2026-11-16T17:00:00Z", true)] // 00:00 ngay 17 gio Viet Nam
+    public void Han_tinh_den_het_ngay_theo_gio_Viet_Nam(string instant, bool expired)
+    {
+        var job = NewJob(publish: true);
+        Assert.True(job.SetTerms(null, new DateOnly(2026, 11, 16), Now).IsSuccess);
+        var at = DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(expired, job.IsExpired(at));
+        Assert.Equal(!expired, job.IsAcceptingApplications(at));
+        Assert.Equal(JobStatus.Open, job.Status);
+    }
+
+    [Fact]
+    public void Khong_han_thi_khong_bao_gio_qua_han_va_chuoi_trang_xoa_quyen_loi()
+    {
+        var job = NewJob(publish: true);
+        Assert.True(job.SetTerms("  Bao hiem  ", null, Now).IsSuccess);
+        Assert.Equal("Bao hiem", job.Benefits);
+
+        Assert.True(job.SetTerms("   ", null, Now).IsSuccess);
+
+        Assert.Null(job.Benefits);
+        Assert.False(job.IsExpired(Now.AddYears(10)));
+    }
+
+    [Fact]
+    public void Han_qua_khu_bi_tu_choi_nhung_giu_nguyen_han_cu_thi_duoc()
+    {
+        var job = NewJob();
+        var today = Job.VietnamDate(Now);
+        Assert.True(job.SetTerms(null, today.AddDays(-1), Now).IsFailure);
+        Assert.True(job.SetTerms(null, today, Now).IsSuccess);
+
+        Assert.True(job.SetTerms("Them quyen loi", today, Now.AddDays(5)).IsSuccess);
+        Assert.True(job.Publish(Now.AddDays(5)).IsFailure);
+    }
+
     [Fact]
     public void Tao_tin_thieu_tieu_de_bi_tu_choi()
     {

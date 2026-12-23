@@ -61,7 +61,7 @@ sequenceDiagram
 | 7 | Trượt cache: **trừ lượt trước khi chấm**, nguyên tử | 429, kèm giờ cấp lại | [TL] RB2, NFR-06 · [CODE] |
 | 8 | Chấm qua pipeline; trần thời gian trong pipeline, quá trần thì tầng Từ khoá trả điểm | không bao giờ trả lỗi timeout | [TL] NFR-07 · [CODE] |
 | 9 | Ghi cache nếu nguồn không phải Từ khoá | — | [CODE] |
-| 10 | Ghi nhật ký lần chấm (cả trúng cache) | — | [TL] FR-19 — `scoring_logs` |
+| 10 | Ghi nhật ký lần chấm (cả trúng cache) | — | [TL] FR-19 — **chưa có** |
 
 **Vì sao bước 6 phải trước bước 7:** đã có điểm trong cache tức là đã trả tiền rồi; xem lại không tốn gì
 nên không được tính lượt (RB2).
@@ -96,10 +96,10 @@ hay chưa có.
 
 | # | Câu hỏi | Vì sao quan trọng | Ai quyết |
 |---|---|---|---|
-| M1 | Ứng viên xem trước được điểm **AI** (đã vào cache) trong khi hồ sơ của HR đang giữ điểm **Từ khoá tạm thời** cho cùng CV và tin. HR thấy điểm AI ở **lần đọc kế tiếp** (đọc cache khi hiển thị) hay phải đợi **chạy lô** lại? | Điểm khác biệt số 1 của sản phẩm: "hai phía thấy cùng một điểm". Hai cách đều hợp QĐ-D5 (không tự chấm lại) | Nhóm, **đã chốt 23/12/2026**: đổi ngay khi ứng viên xem trước, xem QĐ-D5 |
+| M1 | Ứng viên xem trước được điểm **AI** (đã vào cache) trong khi hồ sơ của HR đang giữ điểm **Từ khoá tạm thời** cho cùng CV và tin. HR thấy điểm AI ở **lần đọc kế tiếp** (đọc cache khi hiển thị) hay phải đợi **chạy lô** lại? | Điểm khác biệt số 1 của sản phẩm: "hai phía thấy cùng một điểm". Hai cách đều hợp QĐ-D5 (không tự chấm lại) | Nhóm, trước khi code FR-22 tiếp (kế hoạch #11) |
 | M2 | Lượt được cấp lại lúc 00:00 UTC [CODE], tức **07:00 giờ Việt Nam**. Giữ, hay đổi sang 00:00 giờ Việt Nam? | Thông báo cho người dùng phải khớp giờ họ sống | Nhóm |
 | M3 | Trần thời gian 30 giây chia cho các tầng thế nào (AI được bao nhiêu giây, còn lại bao nhiêu cho tầng dưới)? | NFR-07: toàn request ≤ 30 s, kể cả khi AI hết trần | Đọc `AiScoringPipeline` ở bước đánh giá code |
-| M4 | Nhật ký FR-19 ghi ở handler hay trong `CachedScoringService`? | Phải ghi được cả trường hợp trúng cache, và dùng chung cho lô (UC-03) | **Đã chốt**: ở handler, vì chỉ handler biết đây là xem trước hay lô và điểm có được áp vào đơn không |
+| M4 | Nhật ký FR-19 ghi ở handler hay trong `CachedScoringService`? | Phải ghi được cả trường hợp trúng cache, và dùng chung cho lô (UC-03) | Thiết kế FR-19 (kế hoạch #1) |
 
 ## 6. Bảng chạm dữ liệu
 
@@ -109,4 +109,4 @@ hay chưa có.
 | `recruitment.jobs` | đọc (trạng thái, JD) | [TL] |
 | `aiscreening.ai_score_cache` | đọc, ghi | [TL] UC-05 bước 4 |
 | `aiscreening.ai_usage_quotas` | ghi nguyên tử | [TL] NFR-06 |
-| Nhật ký lần chấm (FR-19) | ghi | [TL] FR-19, QĐ-D4, QĐ-D6 — `scoring_logs` |
+| Nhật ký lần chấm (FR-19) | ghi | [TL] FR-19, QĐ-D4, QĐ-D6 — **bảng chưa có** |

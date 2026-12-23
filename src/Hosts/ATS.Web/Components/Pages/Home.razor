@@ -1,20 +1,19 @@
-@page "/"
+﻿@page "/"
 @implements IDisposable
 @inject AuthSession Session
 
 <PageTitle>ATS Recruitment</PageTitle>
 
 <section class="hero">
-    <div>
-    <h1>Biết mình hợp đến đâu trước khi nộp CV</h1>
+    <h1>Tuyển dụng có AI trợ lý hai chiều</h1>
     <p>
-        Chọn một tin, chọn CV và xem điểm phù hợp cùng kỹ năng còn thiếu. Nhà tuyển dụng nhận danh sách
-        đã xếp hạng và câu hỏi phỏng vấn gợi ý.
+        Ứng viên biết mức độ phù hợp <em>trước khi</em> nộp CV. HR nhận danh sách đã xếp hạng và bộ
+        câu hỏi phỏng vấn gợi ý từ CV + JD. CV luôn được ẩn danh trước khi gửi lên AI.
     </p>
 
     @if (Session.Current is { } user)
     {
-        <div class="hero-greeting">Xin chào <strong>@user.FullName</strong></div>
+        <div class="hero-greeting">Xin chào <strong>@user.FullName</strong> 👋</div>
         <div class="actions">
             @if (user.IsCandidate)
             {
@@ -42,33 +41,29 @@
             <a class="btn btn-ghost btn-lg" href="register">Tạo tài khoản</a>
         </div>
     }
-    </div>
-    <figure class="hero-sample">
-        <figcaption class="muted small">Ví dụ kết quả: Backend .NET Developer</figcaption>
-        <ScoreMeter Score="82" AdapterUsed="OpenAI" Threshold="75" />
-        <SkillList Title="Điểm mạnh" Items="@(["C#", "ASP.NET Core", "PostgreSQL"])" />
-        <SkillList Title="Còn thiếu" Kind="gap" Items="@(["Redis"])" />
-    </figure>
 </section>
 
 <section class="feature-grid" aria-label="Tính năng chính">
     <div class="feature">
-        <h3>Cho ứng viên</h3>
-        <p>Điểm 0–100 kèm điểm mạnh và kỹ năng còn thiếu. Xem lại cùng một CV không tốn lượt.</p>
+        <div class="feature-icon" aria-hidden="true">🎯</div>
+        <h3>Biết độ phù hợp trước khi nộp</h3>
+        <p>Chọn CV, bấm xem — AI chấm 0–100 kèm điểm mạnh và kỹ năng còn thiếu. Xem lại không tốn lượt.</p>
     </div>
     <div class="feature">
-        <h3>Cho nhà tuyển dụng</h3>
+        <div class="feature-icon" aria-hidden="true">📊</div>
+        <h3>HR nhận danh sách đã xếp hạng</h3>
         <p>Sàng lọc hàng loạt chạy nền, xếp theo điểm. Hẹn phỏng vấn kèm bộ câu hỏi gợi ý từ CV + JD.</p>
     </div>
     <div class="feature">
-        <h3>CV được ẩn danh</h3>
-        <p>Tên, liên hệ, tuổi, giới tính, địa chỉ và tên trường được gỡ khỏi CV trước khi gửi tới AI.</p>
+        <div class="feature-icon" aria-hidden="true">🛡️</div>
+        <h3>Ẩn danh trước khi gửi AI</h3>
+        <p>Email, số điện thoại, địa chỉ, tên trường bị gỡ khỏi CV — ép bằng kiểu dữ liệu ngay từ lúc biên dịch.</p>
     </div>
 </section>
 
 <section class="panel score-legend">
     <h2>Điểm phù hợp luôn kèm nguồn</h2>
-    <p class="muted small">Ba tầng chấm cho ba thang điểm khác nhau — nên điểm khác nguồn không so sánh với nhau.</p>
+    <p class="muted small">Ba tầng chấm cho ba thang điểm khác nhau — không bao giờ hiện con số trần.</p>
     <div class="legend-row">
         <ScoreBadge Score="82" AdapterUsed="OpenAI" />
         <span class="legend-text">AI chấm theo ngữ cảnh của CV và mô tả công việc.</span>

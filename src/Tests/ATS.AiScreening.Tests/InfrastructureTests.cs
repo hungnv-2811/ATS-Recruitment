@@ -113,11 +113,8 @@ public sealed class EfRepositoryTests
         var job = ScreeningJob.Start(Guid.NewGuid(), Guid.NewGuid(), 2, DateTimeOffset.UtcNow);
         await repo.AddAsync(job);
 
-        var first = Guid.NewGuid();
-        await repo.RecordResultAsync(job.Id, first, succeeded: true);
-        await repo.RecordResultAsync(job.Id, first, succeeded: true); // viec giao lai: khong dem nua
-        Assert.True(await repo.IsRecordedAsync(job.Id, first));
-        await repo.RecordResultAsync(job.Id, Guid.NewGuid(), succeeded: false);
+        await repo.UpdateProgressAsync(job.Id, done: 1, failed: 0);
+        await repo.UpdateProgressAsync(job.Id, done: 0, failed: 1);
 
         var saved = await repo.GetByIdAsync(job.Id);
         Assert.Equal(1, saved!.DoneCount);
@@ -156,9 +153,9 @@ public sealed class EfRepositoryTests
         await trigger.RequestScreeningAsync(applicationId);
 
         Assert.Equal(ScreeningStatus.Pending, (await repo.GetByApplicationAsync(applicationId))!.ScreeningStatus);
-        var delivery = await queue.ReceiveAsync();
-        Assert.Equal(new ScreeningTask(applicationId, Guid.Empty), delivery!.Task);
-        Assert.Null(await queue.ReceiveAsync());
+        var task = await queue.DequeueAsync();
+        Assert.Equal(new ScreeningTask(applicationId, Guid.Empty), task);
+        Assert.Null(await queue.DequeueAsync());
     }
 }
 
