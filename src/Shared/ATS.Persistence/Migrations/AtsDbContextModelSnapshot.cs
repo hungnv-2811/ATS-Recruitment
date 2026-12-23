@@ -65,6 +65,11 @@ namespace ATS.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("model_version");
 
+                    b.Property<string>("RequirementChecks")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("requirement_checks");
+
                     b.Property<int?>("Score")
                         .HasColumnType("integer")
                         .HasColumnName("score");
@@ -153,6 +158,11 @@ namespace ATS.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("prompt_version");
+
+                    b.Property<string>("RequirementChecks")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("requirement_checks");
 
                     b.Property<int>("Score")
                         .HasColumnType("integer")
@@ -554,6 +564,10 @@ namespace ATS.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cv_id");
 
+                    b.Property<DateTimeOffset?>("FirstViewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_viewed_at");
+
                     b.Property<string>("HrNote")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -574,6 +588,15 @@ namespace ATS.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RejectedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rejected_at");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ResultEmailSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("result_email_sent_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
