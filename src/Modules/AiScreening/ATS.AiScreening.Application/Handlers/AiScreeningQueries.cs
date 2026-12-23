@@ -1,5 +1,7 @@
 using ATS.AiScreening.Application.Contracts;
 using ATS.AiScreening.Application.Ports;
+using ATS.AiScreening.Application.Scoring;
+using ATS.AiScreening.Domain.Entities;
 using ATS.AiScreening.Domain.Ports;
 using ATS.SharedKernel;
 
@@ -13,6 +15,7 @@ public sealed class AiScreeningQueries
     private readonly IScreeningJobRepository _jobs;
     private readonly IAiUsageQuota _quota;
     private readonly IScoringLogRepository _log;
+    private readonly IAnonymizer _anonymizer;
     private readonly TimeProvider _clock;
 
     public AiScreeningQueries(
@@ -21,6 +24,7 @@ public sealed class AiScreeningQueries
         IScreeningJobRepository jobs,
         IAiUsageQuota quota,
         IScoringLogRepository log,
+        IAnonymizer anonymizer,
         TimeProvider clock)
     {
         _recruitment = recruitment;
@@ -28,6 +32,7 @@ public sealed class AiScreeningQueries
         _jobs = jobs;
         _quota = quota;
         _log = log;
+        _anonymizer = anonymizer;
         _clock = clock;
     }
 
@@ -61,7 +66,24 @@ public sealed class AiScreeningQueries
         }
 
         var score = await _scores.GetByApplicationAsync(applicationId, ct).ConfigureAwait(false);
-        return score is null ? AiScoreDto.PendingFor(applicationId) : AiScoreDto.From(score);
+        return score is null
+            ? AiScoreDto.PendingFor(applicationId)
+            : AiScoreDto.From(score, await EvidenceTextAsync(application, score, ct).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Ban CV da an danh de cat trich dan, CHI khi no dung la ban da cham (cung InputHash). CV da xoa, tin da
+    /// sua hoac bo an danh da doi thi tra null: tha khong co trich dan con hon trich nham cho.
+    /// </summary>
+    private async Task<string?> EvidenceTextAsync(ApplicationInfo application, AiScore score, CancellationToken ct)
+    {
+        if (score.RequirementChecks.Count == 0 || string.IsNullOrWhiteSpace(application.Cv.ExtractedText))
+        {
+            return null;
+        }
+
+        var cv = await _anonymizer.AnonymizeAsync(application.Cv.ExtractedText, ct).ConfigureAwait(false);
+        return CachedScoringService.InputHash(cv, JobRequirementParser.Parse(application.Job)) == score.InputHash ? cv.Text : null;
     }
 
     /// <summary>Chi HR da khoi chay lo moi xem duoc; nguoi khac nhan 404 (khong lo id).</summary>

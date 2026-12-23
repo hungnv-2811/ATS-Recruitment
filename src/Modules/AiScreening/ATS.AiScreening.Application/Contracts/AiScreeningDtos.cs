@@ -16,7 +16,25 @@ public sealed record ScorePreviewResponse(
     string AdapterUsed,
     bool CacheHit,
     int PreviewRemainingToday,
-    FitGuidanceDto Guidance);
+    FitGuidanceDto Guidance,
+    IReadOnlyList<RequirementCheckDto> Requirements,
+    IReadOnlyList<OtherCvMatchDto> OtherCvMatches);
+
+/// <param name="Status">"Met" | "Unclear" | "NotFound" (khong thay trong CV, khong phai "khong biet").</param>
+/// <param name="Evidence">Doan trich nguyen van tu CV DA AN DANH; null neu khong co hoac CV khong con.</param>
+public sealed record RequirementCheckDto(string Requirement, bool IsRequired, string Status, string? Evidence)
+{
+    /// <param name="cvText">Van ban CV da an danh da dung de doi chieu; null thi khong tra trich dan.</param>
+    public static IReadOnlyList<RequirementCheckDto> From(IReadOnlyList<RequirementCheck> checks, string? cvText)
+    {
+        ArgumentNullException.ThrowIfNull(checks);
+        return [.. checks.Select(c => new RequirementCheckDto(
+            c.Requirement, c.IsRequired, c.Status.ToString(), cvText is null ? null : c.Quote(cvText)))];
+    }
+}
+
+/// <summary>CV khac cua CHINH ung vien co ghi ky nang ma CV dang xem chua ghi. Khong bao gio tra cho HR.</summary>
+public sealed record OtherCvMatchDto(Guid CvId, string CvName, IReadOnlyList<string> Skills);
 
 /// <param name="Level">"Strong" (&gt;= nguong) | "Partial" (50–nguong) | "Low" (&lt; 50).</param>
 /// <param name="RecommendThreshold">Nguong khuyen nghi nop (75), gui kem de UI khong viet cung con so.</param>
@@ -87,9 +105,11 @@ public sealed record AiScoreDto(
     IReadOnlyList<string> Gaps,
     string? AdapterUsed,
     string ScreeningStatus,
-    DateTimeOffset? ScoredAt)
+    DateTimeOffset? ScoredAt,
+    IReadOnlyList<RequirementCheckDto> Requirements)
 {
-    public static AiScoreDto From(AiScore score)
+    /// <param name="cvText">Xem <see cref="RequirementCheckDto.From"/>.</param>
+    public static AiScoreDto From(AiScore score, string? cvText)
     {
         ArgumentNullException.ThrowIfNull(score);
         return new AiScoreDto(
@@ -100,12 +120,13 @@ public sealed record AiScoreDto(
             score.Gaps,
             score.AdapterUsed,
             score.ScreeningStatus.ToString(),
-            score.ScoredAt);
+            score.ScoredAt,
+            RequirementCheckDto.From(score.RequirementChecks, cvText));
     }
 
     /// <summary>Don chua tung duoc xep hang doi — van hien, cot diem trong (RB9).</summary>
     public static AiScoreDto PendingFor(Guid applicationId)
-        => new(applicationId, null, null, [], [], null, nameof(Domain.ScreeningStatus.Pending), null);
+        => new(applicationId, null, null, [], [], null, nameof(Domain.ScreeningStatus.Pending), null, []);
 }
 
 /// <param name="Category">"technical" | "behavioral" | "situational".</param>

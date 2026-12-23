@@ -1,4 +1,4 @@
-﻿namespace ATS.AiScreening.Domain;
+namespace ATS.AiScreening.Domain;
 
 /// <summary>Ket qua cham diem. <paramref name="AdapterUsed"/> la mot phan cua ket qua, khong phai cot debug.</summary>
 public sealed record ScreeningResult(
@@ -6,7 +6,11 @@ public sealed record ScreeningResult(
     string Summary,
     IReadOnlyList<string> Strengths,
     IReadOnlyList<string> Gaps,
-    string AdapterUsed);
+    string AdapterUsed)
+{
+    /// <summary>Doi chieu tung yeu cau cua tin. Rong thi CachedScoringService tu dien bang so khop tu khoa.</summary>
+    public IReadOnlyList<RequirementCheck> Requirements { get; init; } = [];
+}
 
 /// <summary>Mot dong trong kho cache, doc ra tu <c>ai_score_cache</c>.</summary>
 public sealed record CachedScore(
@@ -17,7 +21,10 @@ public sealed record CachedScore(
     string AdapterUsed,
     string ModelVersion,
     string PromptVersion,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    public IReadOnlyList<RequirementCheck> Requirements { get; init; } = [];
+}
 
 /// <summary>Yeu cau cua mot tin tuyen dung, dua vao prompt.</summary>
 public sealed record JobRequirement(

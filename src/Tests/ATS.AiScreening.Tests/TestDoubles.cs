@@ -73,6 +73,9 @@ internal sealed class FakeRecruitmentReader : IRecruitmentReader
     public Task<CvInfo?> GetCvAsync(Guid cvId, CancellationToken ct = default)
         => Task.FromResult(Cvs.GetValueOrDefault(cvId));
 
+    public Task<IReadOnlyList<CvInfo>> ListCvsOfCandidateAsync(Guid candidateUserId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<CvInfo>>(Cvs.Values.Where(c => c.CandidateUserId == candidateUserId).ToArray());
+
     public Task<ApplicationInfo?> GetApplicationAsync(Guid applicationId, CancellationToken ct = default)
         => Task.FromResult(Applications.TryGetValue(applicationId, out var a)
             ? new ApplicationInfo(applicationId, "Applied", Jobs[a.JobId], Cvs[a.CvId])
@@ -155,7 +158,10 @@ internal sealed class InMemoryCacheRepository : IAiScoreCacheRepository
     public Task SaveAsync(CacheKey key, ScreeningResult result, string modelVersion, string promptVersion, CancellationToken ct = default)
     {
         _rows.TryAdd(key.Value, (Guid.NewGuid(), new CachedScore(
-            result.Score, result.Summary, result.Strengths, result.Gaps, result.AdapterUsed, modelVersion, promptVersion, DateTimeOffset.UtcNow)));
+            result.Score, result.Summary, result.Strengths, result.Gaps, result.AdapterUsed, modelVersion, promptVersion, DateTimeOffset.UtcNow)
+        {
+            Requirements = result.Requirements,
+        }));
         return Task.CompletedTask;
     }
 

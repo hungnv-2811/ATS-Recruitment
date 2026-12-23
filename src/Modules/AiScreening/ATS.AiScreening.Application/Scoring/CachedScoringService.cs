@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ATS.AiScreening.Domain;
 using ATS.AiScreening.Domain.Ports;
+using ATS.AiScreening.Domain.Services;
 using Microsoft.Extensions.Logging;
 
 namespace ATS.AiScreening.Application.Scoring;
@@ -72,7 +73,10 @@ public sealed partial class CachedScoringService
         var cacheId = await _cache.FindIdAsync(key, ct).ConfigureAwait(false);
         LogScoring(_logger, true, cached.AdapterUsed, 0, cached.Score.Value, key.Value, cached.ModelVersion, cached.PromptVersion);
 
-        var result = new ScreeningResult(cached.Score, cached.Summary, cached.Strengths, cached.Gaps, cached.AdapterUsed);
+        var result = new ScreeningResult(cached.Score, cached.Summary, cached.Strengths, cached.Gaps, cached.AdapterUsed)
+        {
+            Requirements = cached.Requirements,
+        };
         return new ScoringOutcome(result, CacheHit: true, cacheId, cached.ModelVersion, cached.PromptVersion);
     }
 
@@ -82,6 +86,12 @@ public sealed partial class CachedScoringService
         var watch = Stopwatch.StartNew();
         var result = await _scoring.ScoreAsync(cv, jd, ct).ConfigureAwait(false);
         watch.Stop();
+
+        if (result.Requirements.Count == 0)
+        {
+            // Chi tang OpenAI tu doi chieu; cac tang khac dung so khop tu khoa.
+            result = result with { Requirements = RequirementMatcher.Match(cv, jd) };
+        }
 
         LogScoring(_logger, false, result.AdapterUsed, watch.ElapsedMilliseconds, result.Score.Value, key.Value, _options.ModelVersion, _options.PromptVersion);
 
