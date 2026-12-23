@@ -50,6 +50,15 @@ public sealed class Application : Entity<Guid>
     /// <summary>Luc HR chuyen sang Tu choi — moc tinh thoi han luu tru (QĐ-C1). Khong dung UpdatedAt vi cot do con doi vi viec khac.</summary>
     public DateTimeOffset? RejectedAt { get; private set; }
 
+    /// <summary>Ly do tu choi; null khi chua bi tu choi, hoac bi tu choi ma HR khong chon ly do.</summary>
+    public RejectionReason? RejectionReason { get; private set; }
+
+    /// <summary>Lan dau HR chu tin mo ho so. Ung vien thay moc nay.</summary>
+    public DateTimeOffset? FirstViewedAt { get; private set; }
+
+    /// <summary>Luc email bao ket qua (Nhan / Tu choi) gui thanh cong; null = chua gui.</summary>
+    public DateTimeOffset? ResultEmailSentAt { get; private set; }
+
     /// <summary>Luc ung vien tich "giu ho so 12 thang" (FR-23). Null = khong dong y (mac dinh).</summary>
     public DateTimeOffset? KeepConsentAt { get; private set; }
 
@@ -89,7 +98,7 @@ public sealed class Application : Entity<Guid>
     }
 
     /// <summary>HR chuyen trang thai theo dung luat; kem ghi chu (tuy chon).</summary>
-    public Result ChangeStatus(ApplicationStatus to, string? note, DateTimeOffset now)
+    public Result ChangeStatus(ApplicationStatus to, string? note, DateTimeOffset now, RejectionReason? rejectionReason = null)
     {
         if (!Enum.IsDefined(to))
         {
@@ -99,6 +108,11 @@ public sealed class Application : Entity<Guid>
         if (!CanTransition(Status, to))
         {
             return Result.Failure(Error.Validation($"Khong the chuyen tu {Status} sang {to}."));
+        }
+
+        if (rejectionReason is not null && to != ApplicationStatus.Rejected)
+        {
+            return Result.Failure(Error.Validation("Chi chon ly do khi chuyen sang Rejected."));
         }
 
         var noteResult = SetNote(note);
@@ -112,10 +126,26 @@ public sealed class Application : Entity<Guid>
         if (to == ApplicationStatus.Rejected)
         {
             RejectedAt = now;
+            RejectionReason = rejectionReason;
         }
 
         return Result.Success();
     }
+
+    /// <summary>HR mo ho so. Chi ghi lan dau; khong dung toi UpdatedAt vi trang thai khong doi.</summary>
+    /// <returns>true neu day la lan dau.</returns>
+    public bool MarkViewed(DateTimeOffset now)
+    {
+        if (FirstViewedAt is not null)
+        {
+            return false;
+        }
+
+        FirstViewedAt = now;
+        return true;
+    }
+
+    public void MarkResultEmailSent(DateTimeOffset now) => ResultEmailSentAt = now;
 
     /// <summary>Hen phong van: Applied/Screening → Interview; dang Interview thi giu nguyen.</summary>
     public Result EnterInterviewStage(DateTimeOffset now)

@@ -3,6 +3,7 @@ using ATS.Recruitment.Application.Ports;
 using ATS.Recruitment.Domain;
 using ATS.Recruitment.Domain.Ports;
 using ATS.SharedKernel;
+using ATS.SharedKernel.Ports;
 using Microsoft.Extensions.Logging;
 using JobApplication = ATS.Recruitment.Domain.Application;
 
@@ -27,6 +28,7 @@ public sealed class ApplicationService : IApplicationService
     private readonly IApplicationScreeningTrigger _screening;
     private readonly IApplicationScoreReader _scores;
     private readonly IUserDirectory _userDirectory;
+    private readonly IEmailSender _email;
     private readonly IUnitOfWork _uow;
     private readonly TimeProvider _clock;
     private readonly ILogger<ApplicationService> _logger;
@@ -41,6 +43,7 @@ public sealed class ApplicationService : IApplicationService
         IApplicationScreeningTrigger screening,
         IApplicationScoreReader scores,
         IUserDirectory userDirectory,
+        IEmailSender email,
         IUnitOfWork uow,
         TimeProvider clock,
         ILogger<ApplicationService> logger)
@@ -53,6 +56,7 @@ public sealed class ApplicationService : IApplicationService
         _screening = screening;
         _scores = scores;
         _userDirectory = userDirectory;
+        _email = email;
         _uow = uow;
         _clock = clock;
         _logger = logger;
@@ -227,6 +231,11 @@ public sealed class ApplicationService : IApplicationService
 
         var (application, job, candidate, isHrOwner) = access.Value;
         var hidden = isHrOwner && application.IsAnonymized;
+        if (isHrOwner && application.MarkViewed(_clock.GetUtcNow()))
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+
         var cv = await _cvs.GetByIdAsync(application.CvId, ct);
         var score = (await ReadScoresAsync([application.Id], ct)).GetValueOrDefault(application.Id);
         var email = hidden ? null : await _userDirectory.GetEmailAsync(candidate.UserId, ct);
@@ -250,7 +259,9 @@ public sealed class ApplicationService : IApplicationService
             score?.ScreeningStatus ?? PendingScreeningStatus,
             lastActive,
             isHrOwner && !hidden ? CandidateActivity.IsRecentlyActive(lastActive, _clock.GetUtcNow()) : null,
-            application.IsAnonymized);
+            application.IsAnonymized,
+            application.RejectionReason?.ToString(),
+            isHrOwner ? application.ResultEmailSentAt : null);
     }
 
     private async Task<DateTimeOffset?> CandidateLastActiveAtAsync(Guid candidateId, CancellationToken ct)
@@ -311,28 +322,100 @@ public sealed class ApplicationService : IApplicationService
             return Result.Failure(StatusError);
         }
 
+        RejectionReason? reason = null;
+        if (!string.IsNullOrWhiteSpace(request.RejectionReason))
+        {
+            if (!TryParseName<RejectionReason>(request.RejectionReason, out var parsed))
+            {
+                return Result.Failure(Error.Validation(
+                    "Ly do phai la MissingSkills, InsufficientExperience, PositionFilled, LocationOrSchedule hoac Other."));
+            }
+
+            reason = parsed;
+        }
+
         var access = await _access.LoadAsync(hrUserId, applicationId, hrOwnerOnly: true, ct);
         if (access.IsFailure)
         {
             return access;
         }
 
-        var changed = access.Value.Application.ChangeStatus(target, request.Note, _clock.GetUtcNow());
+        var application = access.Value.Application;
+        var changed = application.ChangeStatus(target, request.Note, _clock.GetUtcNow(), reason);
         if (changed.IsFailure)
         {
             return changed;
         }
 
+        // Luu TRUOC, gui email SAU va ngoai transaction — nhu loi moi phong van (UC-04).
         await _uow.SaveChangesAsync(ct);
+        if (request.NotifyCandidate && application.IsFinal)
+        {
+            await TrySendResultEmailAsync(access.Value, ct);
+        }
+
         return Result.Success();
+    }
+
+    public async Task<Result> SendResultEmailAsync(Guid hrUserId, Guid applicationId, CancellationToken ct = default)
+    {
+        var access = await _access.LoadAsync(hrUserId, applicationId, hrOwnerOnly: true, ct);
+        if (access.IsFailure)
+        {
+            return access;
+        }
+
+        var application = access.Value.Application;
+        if (!application.IsFinal || application.IsAnonymized)
+        {
+            return Result.Failure(Error.Validation("Chi gui ket qua cho don da Hired hoac Rejected va chua bi an danh."));
+        }
+
+        if (application.ResultEmailSentAt is not null)
+        {
+            return Result.Failure(Error.Conflict("Email ket qua cua don nay da duoc gui."));
+        }
+
+        return await TrySendResultEmailAsync(access.Value, ct)
+            ? Result.Success()
+            : Result.Failure(Error.External("Khong gui duoc email ket qua. Thu lai sau."));
+    }
+
+    private async Task<bool> TrySendResultEmailAsync(ApplicationContext context, CancellationToken ct)
+    {
+        var (application, job, candidate, _) = context;
+        try
+        {
+            var to = await _userDirectory.GetEmailAsync(candidate.UserId, ct);
+            if (string.IsNullOrWhiteSpace(to) || candidate.FullName == Candidate.ErasedFullName)
+            {
+                _logger.LogWarning("Don {ApplicationId}: ung vien khong con email, khong gui ket qua.", application.Id);
+                return false;
+            }
+
+            await _email.SendAsync(ResultEmail.Build(to, candidate.FullName, job.Title, application.Status, application.RejectionReason), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Gui email ket qua cua don {ApplicationId} that bai.", application.Id);
+            return false;
+        }
+
+        application.MarkResultEmailSent(_clock.GetUtcNow());
+        await _uow.SaveChangesAsync(ct);
+        return true;
     }
 
     private static readonly Error StatusError =
         Error.Validation("Trang thai phai la Applied, Screening, Interview, Hired hoac Rejected.");
 
-    private static bool TryParseStatus(string? value, out ApplicationStatus status)
-        => Enum.TryParse(value?.Trim(), ignoreCase: true, out status)
-           && Enum.IsDefined(status)
+    private static bool TryParseStatus(string? value, out ApplicationStatus status) => TryParseName(value, out status);
+
+    /// <summary>Chi nhan TEN enum, khong nhan so.</summary>
+    private static bool TryParseName<T>(string? value, out T parsed)
+        where T : struct, Enum
+        => Enum.TryParse(value?.Trim(), ignoreCase: true, out parsed)
+           && Enum.IsDefined(parsed)
            && !int.TryParse(value, out _);
 
     private static string SafeFileName(string name)
@@ -354,7 +437,9 @@ public sealed class ApplicationService : IApplicationService
         score?.Summary,
         score?.AdapterUsed,
         score?.ScreeningStatus ?? PendingScreeningStatus,
-        a.ConsentsToKeep);
+        a.ConsentsToKeep,
+        a.FirstViewedAt,
+        a.RejectionReason?.ToString());
 
     private static RankedApplicationDto ToRankedDto(ApplicationRow row, ApplicationAiScore? score) => new(
         row.Id,

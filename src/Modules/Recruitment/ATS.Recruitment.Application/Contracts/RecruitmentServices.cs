@@ -62,7 +62,11 @@ public interface IApplicationService
 
     Task<Result<CvFile>> GetCvFileAsync(Guid callerUserId, Guid applicationId, CancellationToken ct = default);
 
+    /// <summary>Email bao ket qua loi khong lam hong viec chuyen trang thai: ResultEmailSentAt de trong, HR gui lai sau.</summary>
     Task<Result> ChangeStatusAsync(Guid hrUserId, Guid applicationId, ChangeStatusRequest request, CancellationToken ct = default);
+
+    /// <summary>Gui email bao ket qua cho don da Hired/Rejected ma chua gui duoc.</summary>
+    Task<Result> SendResultEmailAsync(Guid hrUserId, Guid applicationId, CancellationToken ct = default);
 }
 
 /// <summary>UC-13 — Worker goi hang ngay.</summary>

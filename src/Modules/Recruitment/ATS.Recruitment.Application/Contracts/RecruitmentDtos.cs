@@ -68,7 +68,16 @@ public sealed record CvFile(Stream Content, string ContentType, string FileName)
 /// <param name="KeepForFuture">Dong y giu ho so 12 thang de xet tin khac; khong gui = khong dong y (QĐ-C1).</param>
 public sealed record ApplyRequest(Guid JobId, Guid CvId, bool KeepForFuture = false);
 
-public sealed record ChangeStatusRequest(string Status, string? Note);
+/// <param name="RejectionReason">
+/// "MissingSkills" | "InsufficientExperience" | "PositionFilled" | "LocationOrSchedule" | "Other"; chi khi Status = Rejected.
+/// Ung vien thay ly do nay.
+/// </param>
+/// <param name="NotifyCandidate">Gui email bao ket qua; chi co tac dung voi Hired va Rejected.</param>
+public sealed record ChangeStatusRequest(
+    string Status,
+    string? Note,
+    string? RejectionReason = null,
+    bool NotifyCandidate = false);
 
 public sealed record ApplicationDto(
     Guid Id,
@@ -82,7 +91,9 @@ public sealed record ApplicationDto(
     string? AiSummary,
     string? AiAdapterUsed,
     string ScreeningStatus,
-    bool KeepForFuture = false);
+    bool KeepForFuture = false,
+    DateTimeOffset? ViewedAt = null,
+    string? RejectionReason = null);
 
 /// <param name="IsAnonymized">Ho so Tu choi da het thoi han luu tru (UC-13): ten la gia tri thay the, khong tai duoc CV.</param>
 public sealed record RankedApplicationDto(
@@ -121,7 +132,9 @@ public sealed record ApplicationDetailDto(
     string ScreeningStatus,
     DateTimeOffset? CandidateLastActiveAt = null,
     bool? CandidateRecentlyActive = null,
-    bool IsAnonymized = false);
+    bool IsAnonymized = false,
+    string? RejectionReason = null,
+    DateTimeOffset? ResultEmailSentAt = null);
 
 // ---- Interview ------------------------------------------------------------------------
 
