@@ -135,8 +135,33 @@ else
                             <p class="muted small">Đã xem trước đó, không trừ lượt.</p>
                         }
                         <p>@_preview.Summary</p>
-                        <SkillList Title="Điểm mạnh" Items="_preview.Strengths" />
-                        <SkillList Title="Còn thiếu" Kind="gap" Items="_preview.Gaps" />
+                        @if (_preview.Requirements is { Count: > 0 })
+                        {
+                            <RequirementList Items="_preview.Requirements" />
+                        }
+                        else
+                        {
+                            <SkillList Title="Điểm mạnh" Items="_preview.Strengths" />
+                            <SkillList Title="Còn thiếu" Kind="gap" Items="_preview.Gaps" />
+                        }
+
+                        @if (_preview.OtherCvMatches is { Count: > 0 } others)
+                        {
+                            <div class="alert alert-info">
+                                <strong>Bạn đã ghi kỹ năng này ở CV khác</strong>
+                                @foreach (var other in others)
+                                {
+                                    <div>
+                                        "@other.CvName" có @string.Join(", ", other.Skills).
+                                        @if (_applied is null)
+                                        {
+                                            <button type="button" class="link-button" @onclick="() => SelectCv(other.CvId)">Chọn CV này</button>
+                                        }
+                                    </div>
+                                }
+                                <div class="small">Nếu đúng là bạn có kỹ năng đó, hãy bổ sung vào CV đang chọn hoặc đổi CV.</div>
+                            </div>
+                        }
 
                         @if (_preview.AdapterUsed == "Fake")
                         {
@@ -258,9 +283,11 @@ else
         }
     }
 
-    private void OnCvChanged(ChangeEventArgs e)
+    private void OnCvChanged(ChangeEventArgs e) => SelectCv(Guid.TryParse(e.Value?.ToString(), out var id) ? id : null);
+
+    private void SelectCv(Guid? id)
     {
-        _selectedCvId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        _selectedCvId = id;
         _preview = null;
         _previewError = null;
     }
@@ -326,7 +353,7 @@ else
     private static string GuidanceText(FitGuidanceDto guidance) => guidance.Level switch
     {
         "Strong" => $"Điểm từ {guidance.RecommendThreshold} trở lên — CV đã thể hiện phần lớn yêu cầu của tin.",
-        "Partial" => $"Dưới mức khuyến nghị {guidance.RecommendThreshold}. Xem mục \"Còn thiếu\": nếu bạn có kỹ năng đó mà CV chưa ghi, hãy bổ sung bằng dự án cụ thể rồi xem lại.",
+        "Partial" => $"Dưới mức khuyến nghị {guidance.RecommendThreshold}. Xem các yêu cầu chưa thấy trong CV: nếu bạn có kỹ năng đó mà CV chưa ghi, hãy bổ sung bằng dự án cụ thể rồi xem lại.",
         _ => "CV mới thể hiện ít yêu cầu của tin. Bạn vẫn có thể nộp, nhưng nên cân nhắc tin khác hoặc bổ sung CV trước.",
     };
 

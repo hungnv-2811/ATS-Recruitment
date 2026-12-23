@@ -138,8 +138,10 @@ public sealed class ApplicationApi(ApiClient api)
     public Task<ApiResult<ApplicationDetailDto>> GetAsync(Guid id)
         => api.GetAsync<ApplicationDetailDto>($"api/applications/{id}");
 
-    public Task<ApiResult> ChangeStatusAsync(Guid id, string status, string? note)
-        => api.PatchAsync($"api/applications/{id}/status", new ChangeStatusRequest(status, note));
+    public Task<ApiResult> ChangeStatusAsync(Guid id, ChangeStatusRequest request)
+        => api.PatchAsync($"api/applications/{id}/status", request);
+
+    public Task<ApiResult> SendResultEmailAsync(Guid id) => api.PostAsync($"api/applications/{id}/send-result", null);
 
     public Task<ApiResult<DownloadedFile>> DownloadCvAsync(Guid id)
         => api.DownloadAsync($"api/applications/{id}/cv-file");

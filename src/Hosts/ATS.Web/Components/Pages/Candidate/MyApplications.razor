@@ -32,6 +32,10 @@
                         <span class="kv-key">Trạng thái</span>
                         <StatusTrack Status="@app.Status" />
                     </div>
+                    @if (ProgressNote(app) is { } note)
+                    {
+                        <p class="muted small">@note</p>
+                    }
                     <div class="kv">
                         <span class="kv-key">Độ phù hợp</span>
                         <ScoreBadge Score="app.AiScore" AdapterUsed="@app.AiAdapterUsed" ScreeningStatus="@app.ScreeningStatus" />
@@ -60,6 +64,15 @@
     protected override IReadOnlyCollection<string> AllowedRoles => [Roles.Candidate];
 
     protected override Task OnAuthorizedAsync() => LoadAsync();
+
+    private static string? ProgressNote(ApplicationDto app) => app.Status switch
+    {
+        "Rejected" => $"Lý do: {Labels.RejectionReason(app.RejectionReason).ToLowerInvariant()}.",
+        "Applied" => app.ViewedAt is { } viewed
+            ? $"Nhà tuyển dụng đã xem hồ sơ ngày {Labels.Date(viewed)}."
+            : "Nhà tuyển dụng chưa mở hồ sơ này.",
+        _ => null,
+    };
 
     private async Task WithdrawAsync(ApplicationDto app)
     {

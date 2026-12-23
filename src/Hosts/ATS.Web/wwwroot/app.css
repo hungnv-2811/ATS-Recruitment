@@ -557,6 +557,18 @@ input[type=file]::file-selector-button {
 .chip { padding: 0.1rem 0.55rem; border-radius: 6px; font-size: 0.83rem; background: var(--surface-2); border: 1px solid var(--border); color: var(--fg-soft); overflow-wrap: anywhere; }
 .chip-good { background: var(--success-bg); border-color: transparent; color: var(--success); }
 .chip-gap { border-style: dashed; border-color: var(--border-strong); }
+
+/* Doi chieu tung yeu cau */
+.req-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1rem; }
+.req-list { list-style: none; padding: 0; margin: 0.4rem 0 0.8rem; border-top: 1px solid var(--border); }
+.req { display: flex; gap: 0.6rem; padding: 0.55rem 0; border-bottom: 1px solid var(--border); }
+.req > div { flex: 1; min-width: 0; }
+.req-icon { width: 1.1rem; text-align: center; font-weight: 700; color: var(--muted); }
+.req-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem; }
+.req-status { margin-left: auto; font-size: 0.83rem; color: var(--muted); }
+.req-met .req-icon, .req-met .req-status { color: var(--success); }
+.req-quote { display: block; margin-top: 0.15rem; font-size: 0.86rem; color: var(--fg-soft); overflow-wrap: anywhere; }
+.finish-form { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); max-width: 34rem; }
 .tag { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.5rem; border-radius: 6px; background: var(--primary-soft); color: var(--primary); font-size: 0.78rem; font-weight: 600; }
 
 /* ---- Bo cuc trang tin ---- */

@@ -1,0 +1,46 @@
+@* Doi chieu tung yeu cau cua tin voi CV. Trich dan lay tu ban CV da an danh. *@
+
+@if (Items is { Count: > 0 })
+{
+    <div class="req-head">
+        <span class="skill-title">@Title</span>
+        <span class="muted small">Có @Items.Count(i => i.Status == "Met")/@Items.Count</span>
+    </div>
+    <ul class="req-list">
+        @foreach (var item in Items.OrderByDescending(i => i.IsRequired))
+        {
+            <li class="req req-@item.Status.ToLowerInvariant()">
+                <span class="req-icon" aria-hidden="true">@Icon(item.Status)</span>
+                <div>
+                    <div class="req-line">
+                        <strong>@item.Requirement</strong>
+                        @if (!item.IsRequired)
+                        {
+                            <span class="muted small">ưu tiên</span>
+                        }
+                        <span class="req-status">@Labels.RequirementStatus(item.Status)</span>
+                    </div>
+                    @if (item.Evidence is { Length: > 0 })
+                    {
+                        <q class="req-quote">@item.Evidence</q>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter]
+    public string Title { get; set; } = "Kỹ năng và kinh nghiệm tin yêu cầu";
+
+    [Parameter]
+    public IReadOnlyList<RequirementCheckDto>? Items { get; set; }
+
+    private static string Icon(string status) => status switch
+    {
+        "Met" => "✓",
+        "Unclear" => "?",
+        _ => "–",
+    };
+}
